@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>C · Zone board</title>
+<link rel="stylesheet" href="/node_modules/@fontsource-variable/big-shoulders-display/wght.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource-variable/inter-tight/wght.css" />
+<style>
+  :root {
+    --bg: #141412;
+    --cell: #1c1c19;
+    --ink: #f3efe6;
+    --dim: #6b685f;
+    --amber: #ffb020;
+    --sign: 'Big Shoulders Display Variable', sans-serif;
+    --text: 'Inter Tight Variable', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 400 15px/1.4 var(--text); overflow: hidden; }
+  header { display: flex; align-items: center; gap: 32px; height: 64px; padding: 0 32px; }
+  .mark { font: 800 22px var(--sign); text-transform: uppercase; letter-spacing: .04em; }
+  nav { display: flex; gap: 22px; }
+  nav a { color: var(--dim); text-decoration: none; font-weight: 500; }
+  nav a.on { color: var(--ink); }
+  .clock { margin-left: auto; font: 700 34px var(--sign); font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+  .ask { background: transparent; color: var(--ink); border: 1.5px solid var(--dim); border-radius: 8px; height: 38px; padding: 0 16px; font: 600 14px var(--text); }
+
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 28px; padding: 8px 32px 32px; height: calc(100% - 64px); }
+  .board { display: grid; grid-auto-rows: 1fr; gap: 4px; }
+  .row {
+    display: grid; grid-template-columns: 300px minmax(0, 1fr) 190px 90px; align-items: center; gap: 0;
+    background: var(--cell); border-radius: 4px; padding: 0 22px; min-height: 0; position: relative;
+  }
+  .row .zone { font: 700 30px/1 var(--sign); text-transform: uppercase; letter-spacing: .05em; color: var(--dim); }
+  .row .state { font: 700 26px/1 var(--sign); text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
+  .row .who, .row .since { color: var(--dim); font-variant-numeric: tabular-nums; }
+  .row .since { text-align: right; font: 700 24px var(--sign); }
+  .row.hot { background: #2a1d0b; }
+  .row.hot::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--amber); border-radius: 4px 0 0 4px; }
+  .row.hot .zone, .row.hot .state, .row.hot .since { color: var(--amber); }
+  .row.hot .who { color: var(--ink); }
+  .row.warm .zone, .row.warm .state { color: var(--ink); }
+  .row.warm .who, .row.warm .since { color: #b5b0a5; }
+  .flip { display: inline-block; animation: flip .5s steps(4) 1; }
+  @keyframes flip { 0% { transform: rotateX(90deg); } 100% { transform: none; } }
+
+  aside { display: grid; grid-template-rows: auto 1fr; gap: 20px; min-height: 0; }
+  .guess { border: 1.5px dashed var(--amber); border-radius: 10px; padding: 20px; }
+  .guess .tag { font: 700 14px var(--sign); letter-spacing: .12em; text-transform: uppercase; color: var(--amber); }
+  .guess h2 { font: 600 22px/1.2 var(--text); margin: 10px 0 8px; }
+  .guess p { margin: 0 0 16px; color: #c8c3b8; }
+  .guess button { height: 40px; border-radius: 8px; border: 0; padding: 0 16px; font: 600 14px var(--text); }
+  .yes { background: var(--amber); color: #141412; }
+  .no { background: transparent; color: var(--ink); }
+  .wire { overflow: hidden; }
+  .wire h3 { font: 700 14px var(--sign); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); margin: 0 0 10px; }
+  .msg { padding: 10px 0; border-top: 1px solid #2a2a26; }
+  .msg b { font-weight: 600; }
+  .msg span { color: var(--dim); }
+  @media (prefers-reduced-motion: reduce) { .flip { animation: none } }
+</style>
+</head>
+<body>
+  <header>
+    <div class="mark">Cortex</div>
+    <nav><a class="on" href="#">Board</a><a href="#">Incidents</a><a href="#">Map</a><a href="#">People</a><a href="#">Plan</a></nav>
+    <div class="clock">21:42</div>
+    <button class="ask">Ask Cortex</button>
+  </header>
+  <main>
+    <section class="board" aria-label="Status by zone">
+      <div class="row hot"><div class="zone">Food Court B</div><div class="state">Card payments down</div><div class="who">Mihai · on his way</div><div class="since">9m</div></div>
+      <div class="row hot"><div class="zone">Food Court A</div><div class="state">Card payments down</div><div class="who">same incident</div><div class="since">7m</div></div>
+      <div class="row hot"><div class="zone">Makers Market</div><div class="state">Card payments down</div><div class="who">Larisa · not confirmed</div><div class="since">2m</div></div>
+      <div class="row warm"><div class="zone">Main Stage</div><div class="state">Barrier loose</div><div class="who">Cristian · fixing</div><div class="since">27m</div></div>
+      <div class="row warm"><div class="zone">Forest Stage</div><div class="state">Monitor fault</div><div class="who">nobody yet</div><div class="since">12m</div></div>
+      <div class="row warm"><div class="zone">Main Entrance</div><div class="state">Slow gate</div><div class="who">Bogdan · on it</div><div class="since">22m</div></div>
+      <div class="row"><div class="zone">Camping</div><div class="state">Supplies low</div><div class="who">George</div><div class="since">15m</div></div>
+      <div class="row"><div class="zone">Hangar</div><div class="state">Clear</div><div class="who"></div><div class="since"></div></div>
+      <div class="row"><div class="zone">Backstage</div><div class="state">Clear</div><div class="who"></div><div class="since"></div></div>
+      <div class="row"><div class="zone">Parking P1</div><div class="state">Clear</div><div class="who"></div><div class="since"></div></div>
+    </section>
+    <aside>
+      <div class="guess">
+        <div class="tag">Cortex guesses · 78%</div>
+        <h2>The three payment failures are one fault</h2>
+        <p>All three sit behind the switch at Network Hub East.</p>
+        <button class="yes">Merge into one</button>
+        <button class="no">Not the same</button>
+      </div>
+      <div class="wire">
+        <h3>WhatsApp, live</h3>
+        <div class="msg"><b>Luca</b> <span>Makers Market · now</span><br />POS says “No connection”</div>
+        <div class="msg"><b>Oana</b> <span>Food Court A · 7m</span><br />Voice: card doesn't go through, cash only</div>
+        <div class="msg"><b>Teodora</b> <span>Food Court B · 9m</span><br />Card terminals stopped working</div>
+      </div>
+    </aside>
+  </main>
+</body>
+</html>
