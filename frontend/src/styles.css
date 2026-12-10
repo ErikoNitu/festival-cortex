@@ -512,6 +512,9 @@ li {
   width: 100%;
   height: 100%;
   display: block;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
 }
 .map .path {
   fill: none;
@@ -519,6 +522,7 @@ li {
   stroke-width: 12;
   stroke-linecap: round;
   stroke-linejoin: round;
+  pointer-events: none;
 }
 .map .zone {
   fill: rgb(29 36 51 / 0.025);
@@ -546,6 +550,125 @@ li {
 .map .zlabel.minor {
   font-size: 13px;
   fill: var(--ink-2);
+}
+.map-tools {
+  position: absolute;
+  top: 16px;
+  display: flex;
+  gap: 8px;
+  z-index: 6;
+}
+.map-tools .btn,
+.map-rail .btn.icon {
+  background: var(--paper-2);
+  border: 1.5px solid var(--ink);
+}
+.map-rail {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 6;
+}
+.map-rail .rail-gap {
+  height: 6px;
+}
+.map-rail .btn.icon.on {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+.map-rail .compass .needle {
+  display: grid;
+  place-items: center;
+  will-change: transform;
+}
+
+/* close-up (WebGL) */
+.z3 {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.z3-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  touch-action: none;
+}
+.z3-overlay {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.z3-overlay > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+.z3-label {
+  font: 800 34px/1 var(--sign);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink);
+  white-space: nowrap;
+  text-shadow: 0 0 6px var(--paper), 0 0 2px var(--paper);
+}
+.z3-poi {
+  pointer-events: auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--paper-2);
+  color: var(--ink);
+  border: 1.2px solid var(--ink);
+  cursor: pointer;
+  padding: 0;
+}
+.z3-pin {
+  pointer-events: auto;
+  border-radius: 50%;
+  padding: 0;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font: 800 17px var(--sign);
+  color: var(--ink);
+}
+.z3-pin.critical {
+  background: var(--signal);
+  border: 1.5px solid var(--ink);
+}
+.z3-pin.high {
+  background: var(--ink);
+  border: 1.5px solid var(--paper);
+}
+.z3-pin.medium {
+  background: var(--paper);
+  border: 2.5px solid var(--ink);
+}
+.z3-pin.low {
+  background: var(--ink-2);
+  border: 1.2px solid var(--paper);
+}
+.z3-pin.selected,
+.z3-pin:focus-visible {
+  outline: 2px dashed var(--ink);
+  outline-offset: 5px;
+}
+.z3-pin .unowned {
+  position: absolute;
+  right: -5px;
+  top: -5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--signal);
+  border: 1.5px solid var(--paper);
 }
 .map .poi {
   cursor: pointer;

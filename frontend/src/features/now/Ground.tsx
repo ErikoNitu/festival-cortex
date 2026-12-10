@@ -1,12 +1,18 @@
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { Cpu, DoorOpen, HeartPulse, Mic, Shield, type LucideIcon } from 'lucide-react'
+import React, { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { Cpu, DoorOpen, HeartPulse, Mic, Minus, Navigation2, Orbit, Plus, RotateCcw, RotateCw, Shield, type LucideIcon } from 'lucide-react'
 import type { EntityRef, Incident, PointKind, Snapshot } from '../../api'
 import { PRIORITIES } from '../../api'
 import { lookup, useData, useStore } from '../../state/store'
 import { isOpen, useNow } from '../../lib/derive'
+import { bbox } from './scenery'
+import type { Frame, PlanTransform, Zone3DControls } from './Zone3D'
+
+// The close-up is WebGL: loaded on first use, and prefetched while the plan is idle.
+const loadZone3D = () => import('./Zone3D')
+const Zone3D = lazy(loadZone3D)
 
 const ICON: Partial<Record<PointKind, LucideIcon>> = { stage: Mic, entrance: DoorOpen, medical: HeartPulse, security: Shield, tech: Cpu }
-const MINOR = new Set(['food', 'commercial', 'parking', 'entrance', 'backstage'])
+const MINOR = new Set(['food', 'commercial', 'parking', 'entrance', 'backstage', 'service'])
 
 function centroid(poly: [number, number][]) {
   return { x: poly.reduce((s, p) => s + p[0], 0) / poly.length, y: poly.reduce((s, p) => s + p[1], 0) / poly.length }
@@ -28,14 +34,30 @@ export interface Reserve {
   bottom: number
 }
 
-/** The festival grounds, printed site-plan style. The map fits whatever space the deck and sheet leave free, and glides when that space changes. */
+/**
+ * The festival grounds, printed site-plan style. Choosing a zone hands over to a
+ * WebGL close-up that flies down to that zone alone; Back (or Esc) flies home.
+ * The map fits whatever space the deck and sheet leave free, and glides when that space changes.
+ */
 export function Ground({ scope, highlight, reserve }: { scope: string[] | null; highlight?: EntityRef; reserve: Reserve }) {
   const d = useData()
   const { inspector, open, fresh } = useStore()
   const now = useNow(4_000)
   const box = useRef<HTMLDivElement>(null)
+  const svg = useRef<SVGSVGElement>(null)
   const [size, setSize] = useState<{ w: number; h: number } | null>(null)
   const [glide, setGlide] = useState(false)
+  // focus: the zone in close-up. flying: the 3D view is on screen (entering, shown or leaving).
+  const [focus, setFocus] = useState<string | null>(null)
+  const [flying, setFlying] = useState(false)
+  // While the 3D view is up, the plan stays exactly where it was when the flight began.
+  const [frozen, setFrozen] = useState<PlanTransform | null>(null)
+  // The viewer's own zoom and pan on the plan, on top of the fit.
+  const [view, setView] = useState({ s: 1, ux: 0, uy: 0 })
+  const [dragging, setDragging] = useState(false)
+  const controls = useRef<Zone3DControls | null>(null)
+  const needle = useRef<HTMLSpanElement>(null)
+  const [tour, setTour] = useState(false)
 
   useLayoutEffect(() => {
     const el = box.current
@@ -58,14 +80,152 @@ export function Ground({ scope, highlight, reserve }: { scope: string[] | null; 
     }
   }, [])
 
+  // Fetch the 3D code and build its scene while nothing is happening, so the first flight starts at once.
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    const idle = (window as Window & { requestIdleCallback?: (f: () => void) => number }).requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 1500))
+    idle(() => void loadZone3D().then(() => setReady(true)))
+  }, [])
+
   const { width: GW, height: GH, paths } = d.festival.grounds
-  const pad = 24
   const { w: W, h: H } = size ?? { w: 0, h: 0 }
   const availW = Math.max(200, W - reserve.left - reserve.right)
   const availH = Math.max(200, H - reserve.bottom - 16)
-  const k = Math.min(availW / (GW + pad * 2), availH / (GH + pad * 2))
-  const tx = reserve.left + (availW - (GW + pad * 2) * k) / 2 + pad * k
-  const ty = 8 + (availH - (GH + pad * 2) * k) / 2 + pad * k
+  // Fit what the plan shows (zones and paths), keeping clear of the stats line at the top.
+  const extent = useMemo(() => {
+    const all = [...d.zones.flatMap((z) => z.polygon), ...paths.flat()] as [number, number][]
+    return all.length ? bbox(all) : { x0: 0, y0: 0, x1: GW, y1: GH }
+  }, [d.zones, paths, GW, GH])
+  const top = 48
+  const pad = 24
+  const k = Math.min(availW / (extent.x1 - extent.x0 + pad * 2), (availH - top) / (extent.y1 - extent.y0 + pad * 2))
+  const cx = reserve.left + availW / 2
+  const cy = 8 + top + (availH - top) / 2
+  const fit: PlanTransform = { k, tx: cx - ((extent.x0 + extent.x1) / 2) * k, ty: cy - ((extent.y0 + extent.y1) / 2) * k }
+  const live: PlanTransform = { k: fit.k * view.s, tx: cx + (fit.tx - cx) * view.s + view.ux, ty: cy + (fit.ty - cy) * view.s + view.uy }
+  /** Zoom the plan by f around screen point (px, py), keeping the ground under it in place. */
+  const zoomPlan = (f: number, px = cx, py = cy) => {
+    setView((v) => {
+      const k0 = fit.k * v.s
+      const t0x = cx + (fit.tx - cx) * v.s + v.ux
+      const t0y = cy + (fit.ty - cy) * v.s + v.uy
+      const s = Math.max(0.6, Math.min(8, v.s * f))
+      const k1 = fit.k * s
+      const gx = (px - t0x) / k0
+      const gy = (py - t0y) / k0
+      return { s, ux: px - gx * k1 - cx - (fit.tx - cx) * s, uy: py - gy * k1 - cy - (fit.ty - cy) * s }
+    })
+  }
+  const moved = view.s !== 1 || view.ux !== 0 || view.uy !== 0
+  const plan = frozen ?? live
+  // The close-up keeps its zone clear of the decision card: beside it when there is room, else above it.
+  const deckW = Math.min(480, W - 56) + 48
+  const besideDeck = W - reserve.right - deckW >= 380
+  // (and clear of the navigation rail on its right).
+  const frame: Frame = besideDeck
+    ? { x: Math.max(reserve.left, deckW), y: 56, w: W - reserve.right - Math.max(reserve.left, deckW) - 64, h: Math.max(200, availH - 64) }
+    : { x: reserve.left, y: 56, w: availW - 64, h: Math.max(160, availH - 64 - (reserve.bottom ? 0 : 290)) }
+
+  const go = (zoneId: string | null) => {
+    if (zoneId === focus) return
+    if (zoneId && !focus) {
+      setFrozen(live)
+      setFlying(true)
+    }
+    if (!zoneId) setFrozen(null)
+    setFocus(zoneId)
+  }
+
+  // Plan navigation: wheel zooms at the pointer, dragging pans (a drag never counts as a click on a zone).
+  const zoomRef = useRef(zoomPlan)
+  zoomRef.current = zoomPlan
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const wheel = (e: WheelEvent) => {
+      if (focus || flying) return
+      e.preventDefault()
+      const r = el.getBoundingClientRect()
+      const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY
+      zoomRef.current(Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0016)), e.clientX - r.left, e.clientY - r.top)
+    }
+    el.addEventListener('wheel', wheel, { passive: false })
+    return () => el.removeEventListener('wheel', wheel)
+  }, [focus, flying])
+  const pan = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null)
+  const onDown = (e: React.PointerEvent) => {
+    if (focus || flying || e.button !== 0) return
+    pan.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
+  }
+  const onMove = (e: React.PointerEvent) => {
+    const p = pan.current
+    if (!p || p.id !== e.pointerId) return
+    const dx = e.clientX - p.x
+    const dy = e.clientY - p.y
+    if (!p.moved && Math.hypot(dx, dy) < 5) return
+    if (!p.moved) {
+      p.moved = true
+      setDragging(true)
+      ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
+    }
+    p.x = e.clientX
+    p.y = e.clientY
+    setView((v) => ({ ...v, ux: v.ux + dx, uy: v.uy + dy }))
+  }
+  const onUp = () => {
+    if (pan.current?.moved) window.setTimeout(() => setDragging(false), 0)
+    pan.current = null
+  }
+  const swallowDragClick = (e: React.MouseEvent) => {
+    if (dragging) {
+      e.stopPropagation()
+      e.preventDefault()
+    }
+  }
+
+  // Keys in the close-up: Esc flies back (after any open sheet has taken its own Esc), arrows turn and tilt,
+  // + and − zoom, N faces north, T tours, 0 resets. Never while typing.
+  const toggleTour = (on = !tour) => {
+    setTour(on)
+    controls.current?.setTour(on)
+  }
+  useEffect(() => {
+    if (!focus) return
+    const k = (e: globalThis.KeyboardEvent) => {
+      const t = e.target as HTMLElement | null
+      if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      const c = controls.current
+      const act: Record<string, () => void> = {
+        Escape: () => !e.defaultPrevented && go(null),
+        ArrowLeft: () => c?.rotateBy(Math.PI / 8),
+        ArrowRight: () => c?.rotateBy(-Math.PI / 8),
+        ArrowUp: () => c?.tiltBy(0.1),
+        ArrowDown: () => c?.tiltBy(-0.1),
+        '+': () => c?.zoomBy(0.75),
+        '=': () => c?.zoomBy(0.75),
+        '-': () => c?.zoomBy(1 / 0.75),
+        n: () => c?.faceNorth(),
+        t: () => toggleTour(),
+        '0': () => c?.resetView(),
+      }
+      const f = act[e.key]
+      if (!f) return
+      if (e.key !== 'Escape') e.preventDefault()
+      f()
+    }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  })
+  useEffect(() => {
+    if (!focus) setTour(false)
+  }, [focus])
+
+  // A different site starts from the plan.
+  useEffect(() => {
+    setFocus(null)
+    setFrozen(null)
+  }, [d.festival.id])
 
   const sel = inspector[inspector.length - 1]
   const incidents = useMemo(
@@ -89,22 +249,39 @@ export function Ground({ scope, highlight, reserve }: { scope: string[] | null; 
   const uniqueSpots = spots.filter((s, n) => spots.findIndex((o) => Math.hypot(o.x - s.x, o.y - s.y) < 12) === n)
 
   const isSel = (type: string, id: string) => (sel?.type === type && sel.id === id) || (highlight?.type === type && highlight.id === id)
+  const choose = (zoneId: string) => {
+    go(zoneId)
+    open({ type: 'zone', id: zoneId })
+  }
   const key = (type: 'zone' | 'point' | 'incident', id: string) => (e: KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
-      open({ type, id })
+      if (type === 'zone') choose(id)
+      else open({ type, id })
     }
   }
+  const focusZone = focus ? d.zones.find((z) => z.id === focus) : undefined
+  // Map tools sit top right of the map; when that would reach the stats line, they drop below it.
+  const toolsEdge = focusZone ? frame.x + frame.w + 64 : reserve.left + availW
+  const toolsRight = W - toolsEdge + 20
+  const toolsW = focusZone ? 300 : moved ? 130 : 0
+  const toolsTop = toolsEdge - 20 - toolsW < 360 ? 64 : 16
+  // The navigation rail runs down the right edge of the map, centred on it.
+  const railH = focusZone ? 6 * 44 + 5 * 6 + 12 : 2 * 44 + 6
+  const railMid = focusZone ? frame.y + frame.h / 2 + 20 : cy
+  // Never under the decision card: when the map sits above the card, so does the rail.
+  const railFloor = H - 16 - (reserve.bottom || (!besideDeck && focusZone ? 300 : 0))
+  const railTop = Math.max(toolsTop + 56, Math.min(railFloor - railH, railMid - railH / 2))
 
   return (
     <div className="ground" ref={box}>
-      {size && <svg className="map" viewBox={`0 0 ${W} ${H}`} role="group" aria-label={`Map of ${d.festival.venue}`}>
+      {size && <svg ref={svg} className="map" viewBox={`0 0 ${W} ${H}`} role="group" aria-label={`Map of ${d.festival.venue}`} aria-hidden={flying || undefined} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClickCapture={swallowDragClick} style={{ cursor: dragging ? 'grabbing' : undefined }}>
         <defs>
           <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
             <line x1="0" y1="0" x2="0" y2="7" stroke="#ff4f1a" strokeWidth="2" opacity=".6" />
           </pattern>
         </defs>
-        <g style={{ transform: `translate(${tx}px, ${ty}px) scale(${k})`, transition: glide ? 'transform 360ms cubic-bezier(.2,.8,.2,1)' : 'none' }}>
+        <g style={{ transform: `translate(${plan.tx}px, ${plan.ty}px) scale(${plan.k})`, transition: glide && !flying && !dragging ? 'transform 280ms cubic-bezier(.2,.8,.2,1)' : 'none' }}>
           {paths.map((p, n) => <polyline key={n} className="path" points={p.map((x) => x.join(',')).join(' ')} />)}
 
           {d.zones.map((z) => {
@@ -116,11 +293,11 @@ export function Ground({ scope, highlight, reserve }: { scope: string[] | null; 
                 <polygon
                   className={`zone${troubled.has(z.id) ? ' trouble' : ''}${isSel('zone', z.id) ? ' selected' : ''}`}
                   points={z.polygon.map((p) => p.join(',')).join(' ')}
-                  onClick={() => open({ type: 'zone', id: z.id })}
+                  onClick={() => choose(z.id)}
                   onKeyDown={key('zone', z.id)}
                   tabIndex={0}
                   role="button"
-                  aria-label={`${z.name}${count ? `, ${count} open` : ''}`}
+                  aria-label={`${z.name}${count ? `, ${count} open` : ''}. Show close-up`}
                 />
                 <text className={`zlabel${MINOR.has(z.kind) ? ' minor' : ''}`} x={c.x} y={top + (MINOR.has(z.kind) ? 18 : 26)} textAnchor="middle">{z.name}</text>
               </g>
@@ -177,6 +354,71 @@ export function Ground({ scope, highlight, reserve }: { scope: string[] | null; 
           })}
         </g>
       </svg>}
+
+      {size && (ready || flying) && (
+        <Suspense fallback={null}>
+          <Zone3D
+            zones={d.zones}
+            points={d.points}
+            incidents={incidents}
+            troubled={troubled}
+            focus={focus}
+            W={W}
+            H={H}
+            plan={plan}
+            frame={frame}
+            svg={svg}
+            selected={sel}
+            onOpen={open}
+            onIdle={() => setFlying(false)}
+            controls={controls}
+            paths={paths as [number, number][][]}
+            compass={needle}
+            onTourEnd={() => setTour(false)}
+          />
+        </Suspense>
+      )}
+
+      <div className="map-tools" style={{ right: toolsRight, top: toolsTop }}>
+        {focusZone && (
+          <button className="btn sm" onClick={() => go(null)}>
+            Back to site plan
+          </button>
+        )}
+        {(focusZone || moved) && (
+          <button className="btn sm" onClick={() => (focusZone ? controls.current?.resetView() : setView({ s: 1, ux: 0, uy: 0 }))}>
+            {focusZone ? 'Reset view' : 'Fit to screen'}
+          </button>
+        )}
+      </div>
+
+      <div className="map-rail" style={{ right: toolsRight, top: railTop }} role="toolbar" aria-label="Map view">
+        {focusZone && (
+          <>
+            <button className="btn icon sm compass" aria-label="Face north (N)" title="Face north (N)" onClick={() => controls.current?.faceNorth()}>
+              <span ref={needle} className="needle">
+                <Navigation2 size={18} strokeWidth={1.75} />
+              </span>
+            </button>
+            <button className="btn icon sm" aria-label="Turn left (←)" title="Turn left (←)" onClick={() => controls.current?.rotateBy(Math.PI / 4)}>
+              <RotateCcw size={18} strokeWidth={1.75} />
+            </button>
+            <button className="btn icon sm" aria-label="Turn right (→)" title="Turn right (→)" onClick={() => controls.current?.rotateBy(-Math.PI / 4)}>
+              <RotateCw size={18} strokeWidth={1.75} />
+            </button>
+            <button className={`btn icon sm${tour ? ' on' : ''}`} aria-pressed={tour} aria-label="Tour around the zone (T)" title="Tour around the zone (T)" onClick={() => toggleTour()}>
+              <Orbit size={18} strokeWidth={1.75} />
+            </button>
+            <span className="rail-gap" />
+          </>
+        )}
+        <button className="btn icon sm" aria-label="Zoom in (+)" title="Zoom in (+)" onClick={() => (focusZone ? controls.current?.zoomBy(0.7) : zoomPlan(1.4))}>
+          <Plus size={18} strokeWidth={1.75} />
+        </button>
+        <button className="btn icon sm" aria-label="Zoom out (−)" title="Zoom out (−)" onClick={() => (focusZone ? controls.current?.zoomBy(1.4) : zoomPlan(1 / 1.4))}>
+          <Minus size={18} strokeWidth={1.75} />
+        </button>
+      </div>
     </div>
   )
 }
