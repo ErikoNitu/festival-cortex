@@ -74,5 +74,7 @@ export interface CortexApi {
     injectInbound(personId: string, text: string, kind?: 'text' | 'voice' | 'image'): void
     /** Throw away demo changes and start from the seed again. */
     reset(): void
+    /** Run the demo on another site (e.g. 'beach-please', 'nibiru'). Restarts from that site's seed. */
+    setVenue(key: string): void
   }
 }

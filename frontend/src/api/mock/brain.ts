@@ -9,29 +9,12 @@ const CATEGORY_KEYWORDS: [string, string[]][] = [
   ['c-power', ['curent', 'power', 'generator', 'electric', 'siguran', 'blackout']],
   ['c-network', ['wifi', 'wi-fi', 'internet', 'retea', 'rețea', 'network', 'semnal']],
   ['c-crowd', ['barier', 'barrier', 'imbulz', 'îmbulz', 'crowd', 'bataie', 'bătaie', 'fight', 'aglomer']],
-  ['c-access', ['poarta', 'poartă', 'gate', 'coada', 'coadă', 'queue', 'scanner', 'bilet', 'ticket', 'bratar', 'brățar']],
+  ['c-transport', ['autobuz', 'shuttle', 'navet', 'microbuz', 'statia', 'stația', 'bus station', 'taxi', 'trenul', 'train']],
+  ['c-access', ['poarta', 'poartă', 'gate', 'coada', 'coadă', 'queue', 'scanner', 'bilet', 'ticket', 'bratar', 'brățar', 'minor', 'acord parental', 'buletin', 'pasaport', 'pașaport']],
   ['c-stage', ['monitor', 'sunet', 'sound', 'scena', 'scenă', 'microfon', 'wedge', 'lumini', 'lights', 'stage', 'rigging']],
   ['c-stock', ['gheata', 'gheață', 'ice', 'bere', 'beer', 'stoc', 'stock', 'pahare', 'cups']],
   ['c-sanitation', ['toalet', 'toilet', 'hartie', 'hârtie', 'sapun', 'săpun', 'wc', 'gunoi', 'trash', 'waste']],
 ]
-
-const POINT_ALIASES: Record<string, string[]> = {
-  'p-fcb-pos': ['food court b', 'foodcourt b', 'fcb', 'zona b'],
-  'p-fca-pos': ['food court a', 'foodcourt a', 'fca', 'zona a'],
-  'p-merch': ['merch'],
-  'p-main-stage': ['scena mare', 'scena principal', 'main stage'],
-  'p-forest-stage': ['forest'],
-  'p-hangar-stage': ['hangar'],
-  'p-gate-main': ['poarta a', 'gate a'],
-  'p-gate-camp': ['poarta b', 'gate b'],
-  'p-gate-east': ['poarta c', 'gate c'],
-  'p-toilets-camp': ['toaletele de la camping', 'toilets camping'],
-  'p-toilets-c': ['toalete central', 'toilets central'],
-  'p-bar-main': ['main bar', 'barul mare'],
-  'p-bar-forest': ['forest bar'],
-  'p-info': ['info point', 'info'],
-  'p-netcore': ['hub', 'network hub'],
-}
 
 const URGENT = ['urgent', 'repede', 'asap', 'nimic nu merge', 'nothing works', 'toate', 'all of them', 'panic']
 
@@ -51,11 +34,10 @@ export function classify(text: string, categories: Category[]): { category: Cate
 
 export function locate(text: string, reporter: Person | undefined, points: Point[]): { point?: Point; zoneId: string; confidence: number; via: string } {
   const t = normalize(text)
-  for (const [pid, aliases] of Object.entries(POINT_ALIASES)) {
-    const hit = aliases.find((a) => t.includes(normalize(a)))
-    const point = points.find((p) => p.id === pid)
-    if (hit && point) return { point, zoneId: point.zoneId, confidence: 0.9, via: `mentioned “${hit}”` }
-  }
+  // Longest alias first, so "food court b" wins over "food court".
+  const aliases = points.flatMap((point) => [point.name, ...(point.aliases ?? [])].map((a) => ({ point, a: normalize(a) }))).sort((x, y) => y.a.length - x.a.length)
+  const hit = aliases.find(({ a }) => t.includes(a))
+  if (hit) return { point: hit.point, zoneId: hit.point.zoneId, confidence: 0.9, via: `mentioned “${hit.a}”` }
   const fallback = points.find((p) => p.zoneId === reporter?.zoneId)
   return { point: fallback, zoneId: reporter?.zoneId ?? points[0].zoneId, confidence: 0.55, via: `reporter's last known zone` }
 }

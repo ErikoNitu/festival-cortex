@@ -20,6 +20,7 @@ import type {
 } from '../types'
 import { ApiError, OPEN_STATUSES } from '../types'
 import { buildSeed } from './seed'
+import { DEFAULT_VENUE, getVenue, type VenueKey } from './venues'
 import { classify, detectIntent, distance, findCorrelated, locate, pickAssignee, prioritize, raise, titleFor, type Intent } from './brain'
 import { ask } from './copilot'
 
@@ -29,6 +30,16 @@ const jitter = (a: number, b: number) => a + Math.random() * (b - a)
 const clone = <T,>(x: T): T => structuredClone(x)
 
 const STORE_KEY = 'cortex.mock.v1'
+const VENUE_KEY = 'cortex.mock.venue'
+
+/** Which site the demo runs on (survives reloads and resets in this tab). */
+export function currentVenue(): VenueKey {
+  try {
+    return getVenue(sessionStorage.getItem(VENUE_KEY)).key
+  } catch {
+    return DEFAULT_VENUE
+  }
+}
 
 /** Demo state survives page reloads within the tab (sessionStorage). */
 function loadSaved(): { db: Snapshot; incCode: number; taskCode: number } | null {
@@ -44,8 +55,13 @@ function loadSaved(): { db: Snapshot; incCode: number; taskCode: number } | null
 }
 
 export function createMockApi(): CortexApi {
-  const saved = loadSaved()
-  const db: Snapshot = saved?.db ?? buildSeed()
+  const venue = getVenue(currentVenue())
+  // A saved demo from another site (or an older build) is thrown away.
+  const saved = ((s) => (s?.db.festival.id === venue.festival.id ? s : null))(loadSaved())
+  const db: Snapshot = saved?.db ?? buildSeed(Date.now(), venue.key)
+  /** Live place name by zone or point id, for the story text. */
+  const N = (id: string) => db.zones.find((z) => z.id === id)?.name ?? db.points.find((p) => p.id === id)?.name ?? id
+  const paymentZones = () => `${N('z-food-a')}, ${N('z-food-b')} and ${N('z-market')}`
   let userId = 'u-elena'
   let seq = 0
   let incCode = saved?.incCode ?? 2040
@@ -213,14 +229,14 @@ export function createMockApi(): CortexApi {
     const from = primary.priority
     primary.priority = raise(primary.priority)
     if (primary.categoryId === 'c-payments' || primary.categoryId === 'c-network') {
-      primary.ai.probableCause = 'Network Hub East access switch (serves Food Court A, Food Court B and Makers Market)'
-      primary.ai.suggestedActions = ['Send Network Lead to Network Hub East', 'Tell vendors to switch terminals to offline mode', 'Open cash fallback at Info Point']
+      primary.ai.probableCause = `${N('p-netcore')} access switch (serves ${paymentZones()})`
+      primary.ai.suggestedActions = [`Send Network Lead to ${N('p-netcore')}`, 'Tell vendors to switch terminals to offline mode', `Open cash fallback at ${N('p-info')}`]
     }
     primary.ai.confidence = Math.max(primary.ai.confidence, 0.78)
     history(primary, { kind: 'ai' }, 'escalated', `Priority ${from} → ${primary.priority}: ${clusterSize(primary)} correlated reports (rule “${rule.name}”)`)
     const head = person(db.departments.find((d) => d.id === primary.departmentId)?.leadId)
     if (head) {
-      sendOutbound(head.id, `Escalation ${primary.code}: ${clusterSize(primary)} reports of payment failures across Food Court A, Food Court B and Makers Market. Probable shared cause: ${primary.ai.probableCause ?? 'unknown'}. ${person(primary.assigneeId)?.name ?? 'Nobody'} is assigned.`, { authorId: 'cortex', incidentId: primary.id })
+      sendOutbound(head.id, `Escalation ${primary.code}: ${clusterSize(primary)} reports of payment failures across ${paymentZones()}. Probable shared cause: ${primary.ai.probableCause ?? 'unknown'}. ${person(primary.assigneeId)?.name ?? 'Nobody'} is assigned.`, { authorId: 'cortex', incidentId: primary.id })
       history(primary, { kind: 'ai' }, 'escalated', `Notified ${head.name} (department head) on WhatsApp`)
     }
     push('incidents', primary)
@@ -234,9 +250,9 @@ export function createMockApi(): CortexApi {
     const ins: Insight = {
       id: uid('ins'), kind: 'correlation', status: 'open', createdAt: Date.now(), confidence: 0.78,
       title: `${other.code} looks like the same outage as ${primary.code}`,
-      body: `Payment failures reported in ${zones} within ${Math.round((other.createdAt - primary.createdAt) / MIN) || 1} min. All three locations sit behind the Network Hub East access switch, so a shared network fault is more likely than three separate terminal faults. Merging keeps one owner and one thread.`,
+      body: `Payment failures reported in ${zones} within ${Math.round((other.createdAt - primary.createdAt) / MIN) || 1} min. All three locations sit behind the ${N('p-netcore')} access switch, so a shared network fault is more likely than three separate terminal faults. Merging keeps one owner and one thread.`,
       refs: [{ type: 'incident', id: primary.id }, { type: 'incident', id: other.id }, { type: 'point', id: 'p-netcore' }],
-      evidence: [`${clusterSize(primary)} reports in under 20 min`, 'Same category: Payments', 'Locations share one upstream switch (Network Hub East)', 'No power incidents in the area'],
+      evidence: [`${clusterSize(primary)} reports in under 20 min`, 'Same category: Payments', `Locations share one upstream switch (${N('p-netcore')})`, 'No power incidents in the area'],
       action: { label: `Merge ${other.code} into ${primary.code}`, kind: 'merge_incidents', params: { targetId: primary.id, sourceIds: [other.id] } },
     }
     db.insights.push(ins)
@@ -405,12 +421,12 @@ export function createMockApi(): CortexApi {
   }, 10_000)
 
   const AMBIENT: [string, string, Message['kind']][] = [
-    ['u-oana', 'Se termina gheata la Main Bar, mai avem pentru 20 min', 'text'],
-    ['u-maria', 'O persoana a gasit un portofel, il duc la Info Point', 'text'],
-    ['u-bianca', 'Cosurile de gunoi de la Makers Market sunt pline', 'text'],
-    ['u-stefan', 'Lume multa la intrarea in Hangar, aglomerat dar ok deocamdata', 'voice'],
-    ['u-victor', 'Am un pacient cu glezna luxata la Forest, il duc la Medical Post East', 'text'],
-    ['u-luca', 'S-au terminat tricourile marimea M la merch', 'text'],
+    ['u-oana', `Se termina gheata la ${N('p-bar-main')}, mai avem pentru 20 min`, 'text'],
+    ['u-maria', `O persoana a gasit un portofel, il duc la ${N('p-info')}`, 'text'],
+    ['u-bianca', `Cosurile de gunoi de la ${N('z-market')} sunt pline`, 'text'],
+    ['u-stefan', `Lume multa la intrarea in ${N('p-hangar-stage')}, aglomerat dar ok deocamdata`, 'voice'],
+    ['u-victor', `Am un pacient cu glezna luxata la ${N('p-forest-stage')}, il duc la ${N('p-medical-2')}`, 'text'],
+    ['u-luca', `S-au terminat tricourile marimea M la ${N('p-merch')}`, 'text'],
   ]
   let ambientIdx = 0
   function scheduleAmbient() {
@@ -704,11 +720,11 @@ export function createMockApi(): CortexApi {
     simulation: {
       runScenario() {
         const steps: [number, string, string, Message['kind']][] = [
-          [0, 'u-teo', 'Terminalele de card de la Food Court B nu mai merg, oamenii nu pot plati', 'text'],
-          [9000, 'u-oana', 'Nici la Food Court A nu mai trece plata cu cardul, doar cash', 'voice'],
-          [18000, 'u-luca', 'POS-ul de la merch zice “No connection” de 5 minute', 'image'],
-          [27000, 'u-mihai', 'Am primit, merg la hub-ul de retea East', 'text'],
-          [41000, 'u-mihai', 'Switch-ul din hub East era picat, l-am repornit. Terminalele merg din nou', 'text'],
+          [0, 'u-teo', `Terminalele de card de la ${N('p-fcb-pos')} nu mai merg, oamenii nu pot plati`, 'text'],
+          [9000, 'u-oana', `Nici la ${N('p-fca-pos')} nu mai trece plata cu cardul, doar cash`, 'voice'],
+          [18000, 'u-luca', `POS-ul de la ${N('p-merch')} zice “No connection” de 5 minute`, 'image'],
+          [27000, 'u-mihai', `Am primit, merg la hub-ul de retea ${venue.hubShort}`, 'text'],
+          [41000, 'u-mihai', `Switch-ul din hub-ul ${venue.hubShort} era picat, l-am repornit. Terminalele merg din nou`, 'text'],
           [50000, 'u-luca', 'Da, merge acum, plata trece', 'text'],
         ]
         for (const [at, pid, text, kind] of steps) later(at, () => ingest(pid, text, kind))
@@ -719,6 +735,10 @@ export function createMockApi(): CortexApi {
       },
       injectInbound(personId, text, kind = 'text') {
         ingest(personId, text, kind)
+      },
+      setVenue(key) {
+        sessionStorage.setItem(VENUE_KEY, key)
+        api.simulation.reset()
       },
       reset() {
         timers.forEach((t) => window.clearTimeout(t))
