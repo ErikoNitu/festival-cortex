@@ -74,6 +74,6 @@ export function createHttpApi(baseUrl: string, wsUrl: string): CortexApi {
       ask: (question) => call('POST', '/copilot/ask', { question }),
       execute: (action) => call<{ message: string }>('POST', '/copilot/execute', action).then((r) => r.message),
     },
-    simulation: { runScenario() {}, setAmbient() {}, injectInbound() {}, reset() {} },
+    simulation: { runScenario() {}, setAmbient() {}, injectInbound() {}, reset() {}, setVenue() {} },
   }
 }

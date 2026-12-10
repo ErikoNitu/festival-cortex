@@ -42,6 +42,8 @@ export interface Point {
   zoneId: string
   x: number
   y: number
+  /** How staff refer to this place in messages ("scena mare", "promenada"). Used to locate reports. */
+  aliases?: string[]
 }
 
 export interface Festival {

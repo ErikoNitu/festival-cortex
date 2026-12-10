@@ -8,7 +8,7 @@ import { CortexMark, RichText } from '../../components/ui'
 const SUGGESTIONS = [
   'What should we prioritize in the next 30 minutes?',
   'What are the most critical problems right now?',
-  'Why is the Main Stage preparation delayed?',
+  'Why is the headliner preparation delayed?',
   'Which departments are overloaded?',
   'Which projects are behind schedule?',
   'What incidents could affect the attendee experience?',

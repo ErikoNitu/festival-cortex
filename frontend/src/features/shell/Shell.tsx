@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { Inbox, ListChecks, Map as MapIcon, MessagesSquare, Siren, X } from 'lucide-react'
 import { api } from '../../api'
+import { VENUES } from '../../api/mock/venues'
+import { currentVenue } from '../../api/mock/mockApi'
 import { useCan, useData, useMe, useScopeDepartments, useStore } from '../../state/store'
 import { CortexMark } from '../../components/ui'
 import { ErrorBoundary } from '../../components/ErrorBoundary'
@@ -166,6 +168,12 @@ function UserMenu() {
                 <span>Background chatter<span className="sub">A minor report every minute</span></span>
               </label>
               <button role="menuitem" onClick={() => api.simulation.reset()}>Reset demo data</button>
+              <hr />
+              {VENUES.map((v) => (
+                <button key={v.key} role="menuitemradio" aria-checked={v.key === currentVenue()} disabled={v.key === currentVenue()} onClick={() => api.simulation.setVenue(v.key)}>
+                  <span>{v.label}<span className="sub">{v.key === currentVenue() ? 'Running now' : v.sub}</span></span>
+                </button>
+              ))}
             </>
           )}
           <hr />
