@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { ArrowLeft, ArrowRight, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronUp, X } from 'lucide-react'
 import { api } from '../../api'
 import { lookup, useData, useScopeDepartments, useStore } from '../../state/store'
 import { AIMark, CortexMark, Ref } from '../../components/ui'
@@ -19,6 +19,11 @@ export function Now() {
   const [hover, setHover] = useState(false)
   const [shift, setShift] = useState(false)
   const [width, setWidth] = useState(window.innerWidth)
+  // In the map's close-up the decision card steps aside into a compact strip; the viewer can open it again.
+  const [closeup, setCloseup] = useState(false)
+  const [opened, setOpened] = useState(false)
+  useEffect(() => setOpened(false), [closeup])
+  const compact = closeup && !opened
 
   useEffect(() => {
     const onR = () => setWidth(window.innerWidth)
@@ -36,18 +41,18 @@ export function Now() {
   const reserve = {
     left: narrow ? 0 : Math.max(0, Math.min(540, width - right - 900)),
     right,
-    bottom: narrow ? 330 : 0,
+    bottom: narrow ? (compact ? 120 : 330) : 0,
   }
 
   return (
     <>
       <h1 className="sr-only">Now</h1>
-      <Ground scope={scope} highlight={hover ? current?.ref : undefined} reserve={reserve} />
+      <Ground scope={scope} highlight={hover ? current?.ref : undefined} reserve={reserve} onCloseup={setCloseup} />
       {!narrow && <ShiftLine scope={scope} onOpen={() => setShift(true)} />}
-      <section className="deck" aria-label="Needs you now" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onFocus={() => setHover(true)} onBlur={() => setHover(false)}>
-        {current ? <DecisionCard key={current.key} decision={current} hasMore={queue.length > 1} /> : <AllClear scope={scope} />}
+      <section className={`deck${compact ? ' compact' : ''}`} aria-label="Needs you now" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onFocus={() => setHover(true)} onBlur={() => setHover(false)}>
+        {current ? <DecisionCard key={current.key} decision={current} hasMore={queue.length > 1} compact={compact} onExpand={() => setOpened(true)} /> : <AllClear scope={scope} />}
         {queue.length > 1 && (
-          <div className="deck-foot">
+          <div className="deck-foot" inert={compact || undefined}>
             <Link to="/needs" className="link">{queue.length - 1} more need{queue.length - 1 === 1 ? 's' : ''} you</Link>
             <span className="pager">
               <button className="btn icon sm" onClick={() => setIdx((idx - 1 + queue.length) % queue.length)} aria-label="Previous">
@@ -67,7 +72,7 @@ export function Now() {
   )
 }
 
-function DecisionCard({ decision: x, hasMore }: { decision: Decision; hasMore: boolean }) {
+function DecisionCard({ decision: x, hasMore, compact = false, onExpand }: { decision: Decision; hasMore: boolean; compact?: boolean; onExpand?: () => void }) {
   const d = useData()
   const { run, open } = useStore()
   const navigate = useNavigate()
@@ -95,11 +100,21 @@ function DecisionCard({ decision: x, hasMore }: { decision: Decision; hasMore: b
           )}
         </div>
         <h2 className="title">{x.title}</h2>
-        <p>{x.body}</p>
-        <div className="actions">
-          <button className="btn primary" disabled={busy} aria-busy={busy || undefined} onClick={() => act(x.primary)}>{x.primary.label}</button>
-          {x.secondary && <button className="btn" onClick={() => act(x.secondary!)}>{x.secondary.label}</button>}
+        {/* Body and actions fold away in the compact strip (the grid row animates to zero). */}
+        <div className="card-more" inert={compact || undefined}>
+          <div>
+            <p>{x.body}</p>
+            <div className="actions">
+              <button className="btn primary" disabled={busy} aria-busy={busy || undefined} onClick={() => act(x.primary)}>{x.primary.label}</button>
+              {x.secondary && <button className="btn" onClick={() => act(x.secondary!)}>{x.secondary.label}</button>}
+            </div>
+          </div>
         </div>
+        {compact && (
+          <button className="card-expand" onClick={onExpand} aria-label={`Show the decision: ${x.title}`}>
+            <ChevronUp size={18} strokeWidth={1.75} />
+          </button>
+        )}
       </article>
       {inc && <AssignDialog incident={inc} onClose={() => setAssigning(null)} />}
     </div>
@@ -126,7 +141,7 @@ function ShiftLine({ scope, onOpen }: { scope: string[] | null; onOpen: () => vo
   const now = useNow(15_000)
   const s = incidentStats(inScope(d.incidents, scope), now)
   return (
-    <div style={{ position: 'fixed', top: 'calc(var(--top-h) + 16px)', left: 28, zIndex: 10, maxWidth: 480 }}>
+    <div className="now-stats" style={{ position: 'fixed', top: 'calc(var(--top-h) + 16px)', left: 28, zIndex: 10, maxWidth: 480, padding: '4px 8px', marginLeft: -8 }}>
       <p className="num" style={{ margin: 0, fontSize: 15 }}>
         <strong>{s.open} open</strong>
         {s.critical ? <span className="on-paper-needs">, {s.critical} critical</span> : null}
@@ -136,6 +151,9 @@ function ShiftLine({ scope, onOpen }: { scope: string[] | null; onOpen: () => vo
     </div>
   )
 }
+
+/** Keep codes like INC-2039 on one line (non-breaking hyphen). */
+const noBreakCodes = (t: string) => t.replace(/\b([A-Z]{2,5})-(\d)/g, '$1‑$2')
 
 function Wire() {
   const d = useData()
@@ -149,8 +167,8 @@ function Wire() {
     <button className={`wire${live ? ' live' : ''}`} onClick={() => navigate(`/messages/${m.personId}`)} aria-label={`Latest WhatsApp from ${p?.name}`}>
       <span className="dot" />
       <span>
-        <b>{p?.name.split(' ')[0]}, {lookup.zone(d, p?.zoneId)?.name}:</b> “{m.transcript ?? m.text}”
-        {m.ai?.state === 'done' && m.ai.note ? <> → {m.ai.note}</> : m.ai?.state === 'processing' ? <> → reading…</> : null}
+        <b>{p?.name.split(' ')[0]}, {lookup.zone(d, p?.zoneId)?.name}:</b> “{noBreakCodes(m.transcript ?? m.text)}”
+        {m.ai?.state === 'done' && m.ai.note ? <> → {noBreakCodes(m.ai.note)}</> : m.ai?.state === 'processing' ? <> → reading…</> : null}
         <span className="muted"> · {ago(m.at, now)}</span>
       </span>
     </button>

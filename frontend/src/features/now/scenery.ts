@@ -3,28 +3,18 @@
 // trees, fencing, walkways and the crowd. Generated from the zone's kind,
 // shape, places, the site's paths and the zone's occupancy. Pure data:
 // Zone3D turns it into instanced meshes.
-import type { Point, Zone, ZoneKind } from '../../api'
+import type { Point, Zone } from '../../api'
 
 export type XY = [number, number]
 
-// ---------- palette (muted, nothing near the signal orange) ----------
+// ---------- base palette (look.ts recolours each kind of piece) ----------
 
-export const ZONE_FILL: Record<ZoneKind, string> = {
-  stage: '#B5D394',
-  food: '#E6D3A1',
-  commercial: '#D8CDE8',
-  camping: '#A9CF8A',
-  backstage: '#C6C3BA',
-  entrance: '#DCD4C2',
-  parking: '#BFC2C8',
-  service: '#F0DFAF',
-}
 export const ROOFS = ['#4FA3A5', '#8C7BC4', '#E1C35E', '#6FA8DC', '#7CC4A4', '#C58FB8']
-const CARS = ['#EEEAE2', '#6D7A91', '#B7C3D6', '#3D4763', '#D8C7A0', '#9BB5A0']
-const CONTAINERS = ['#6D7A91', '#8EA3B8', '#A3B09A', '#B9A27E', '#7E93A8']
-const SHIRTS = ['#3D4763', '#6D7A91', '#8C7BC4', '#4FA3A5', '#E1C35E', '#EEEAE2', '#C58FB8', '#7CC4A4', '#1D2433']
-const SKIN = ['#F1D3B8', '#E2B793', '#C99872', '#A87754', '#7D5A40']
-const CANOPY = ['#6E9F5C', '#7FAE6A', '#5E8F50', '#8DBB74']
+export const CARS = ['#EEEAE2', '#6D7A91', '#B7C3D6', '#3D4763', '#D8C7A0', '#9BB5A0']
+export const CONTAINERS = ['#6D7A91', '#8EA3B8', '#A3B09A', '#B9A27E', '#7E93A8']
+export const SHIRTS = ['#3D4763', '#6D7A91', '#8C7BC4', '#4FA3A5', '#E1C35E', '#EEEAE2', '#C58FB8', '#7CC4A4', '#1D2433']
+export const SKIN = ['#F1D3B8', '#E2B793', '#C99872', '#A87754', '#7D5A40']
+export const CANOPY = ['#6E9F5C', '#7FAE6A', '#5E8F50', '#8DBB74']
 
 // ---------- geometry helpers ----------
 
@@ -81,6 +71,9 @@ export function inset(poly: XY[], by: number): XY[] {
 // ---------- zone contents ----------
 
 /** One thing standing on the island. Ground units: x east, y south; rot in radians about the vertical. */
+/** Most people one island shows (a full camping would otherwise ask for several thousand). */
+const MAX_CROWD = 1100
+
 export type Piece =
   | { t: 'stage'; x: number; y: number; w: number; d: number; h: number; rot: number }
   | { t: 'tower'; x: number; y: number; h: number }
@@ -96,12 +89,14 @@ export type Piece =
   | { t: 'umbrella'; x: number; y: number; color: string }
   | { t: 'lounger'; x: number; y: number; rot: number }
   | { t: 'gate'; x: number; y: number; w: number; rot: number }
-  | { t: 'tree'; x: number; y: number; s: number; color: string }
+  | { t: 'tree'; x: number; y: number; s: number; color: string; palm?: boolean }
+  /** A model from the CC0 kits, by name (cones, barrels, ambulance, bushes, flowers…). */
+  | { t: 'prop'; x: number; y: number; name: string; h: number; rot: number; color?: string }
 
 export interface ZoneContents {
   pieces: Piece[]
   /** Attendees: position, shirt and skin color, height. */
-  crowd: { x: number; y: number; shirt: string; skin: string; h: number }[]
+  crowd: { x: number; y: number; shirt: string; skin: string; h: number; face: number }[]
   /** Walkways crossing the island, as straight segments. */
   walks: [XY, XY][]
   /** The fence line, just inside the island's edge. */
@@ -249,14 +244,53 @@ export function zoneContents(z: Zone, points: Point[], sitePaths: XY[][]): ZoneC
       const y = ay + ((by - ay) * s) / len
       if (onWalk(x, y, 6) || occupied(x, y, 9) || nearPlace(x, y, 10)) continue
       if (z.kind === 'service' && rand() < 0.6) continue
-      pieces.push({ t: 'tree', x, y, s: 5 + rand() * 3.5, color: pick(CANOPY) })
+      pieces.push({ t: 'tree', x, y, s: 5 + rand() * 3.5, color: pick(CANOPY), palm: z.kind === 'service' })
     }
   }
+
+  // Props from the kits: what you would expect to see around each kind of place, and small planting.
+  const free = (x: number, y: number, gap: number) => insideBy([x, y], poly, 4) && !occupied(x, y, gap) && !onWalk(x, y, 4)
+  const near = (x: number, y: number, dist: number): XY | null => {
+    for (let k = 0; k < 10; k++) {
+      const a = rand() * Math.PI * 2
+      const p: XY = [x + Math.cos(a) * dist, y + Math.sin(a) * dist]
+      if (free(p[0], p[1], 8)) return p
+    }
+    return null
+  }
+  for (const pt of own) {
+    if (pt.kind === 'medical') {
+      const at = near(pt.x, pt.y, 14)
+      if (at) pieces.push({ t: 'prop', x: at[0], y: at[1], name: 'ambulance', h: 6, rot: rand() * Math.PI * 2 })
+    }
+    if (pt.kind === 'security') {
+      const at = near(pt.x, pt.y, 13)
+      if (at) pieces.push({ t: 'prop', x: at[0], y: at[1], name: 'police', h: 4.2, rot: rand() * Math.PI * 2 })
+    }
+    if (pt.kind === 'info') pieces.push({ t: 'prop', x: pt.x + 5, y: pt.y + 4, name: 'signpost', h: 7, rot: rand() * Math.PI })
+    if (pt.kind === 'entrance') for (let k = -2; k <= 2; k++) pieces.push({ t: 'prop', x: pt.x + k * 6, y: pt.y + 9, name: 'cone', h: 2.2, rot: 0 })
+  }
+  const scatter = (count: number, names: string[], h: [number, number], gap: number) => {
+    for (let n = 0, tries = 0; n < count && tries < count * 12; tries++) {
+      const x = b.x0 + rand() * (b.x1 - b.x0)
+      const y = b.y0 + rand() * (b.y1 - b.y0)
+      if (!free(x, y, gap)) continue
+      pieces.push({ t: 'prop', x, y, name: pick(names), h: h[0] + rand() * (h[1] - h[0]), rot: rand() * Math.PI * 2 })
+      n++
+    }
+  }
+  const lawn = ((b.x1 - b.x0) * (b.y1 - b.y0)) / 2600
+  if (z.kind === 'backstage') scatter(Math.round(lawn * 2), ['barrel', 'box-large', 'barrel'], [3, 4.5], 6)
+  if (z.kind === 'camping') scatter(Math.max(1, Math.round(lawn * 0.25)), ['campfire_logs'], [2, 2.5], 7)
+  if (z.kind === 'service') scatter(Math.round(lawn * 0.8), ['rock_smallA'], [1.4, 2.4], 6)
+  if (z.kind === 'stage' || z.kind === 'camping' || z.kind === 'commercial' || z.kind === 'food' || z.kind === 'entrance')
+    scatter(Math.round(lawn * (z.kind === 'stage' ? 2.2 : 1.2)), ['plant_bush', 'plant_bushLarge', 'plant_bushSmall', 'flower_purpleA', 'flower_yellowA', 'flower_redA', 'grass_large'], [1.6, 3.4], 5)
 
   // The crowd: as dense as the zone's measured occupancy (a quiet scatter where it is not measured).
   const area = (b.x1 - b.x0) * (b.y1 - b.y0)
   const fill = z.capacity ? Math.min(1, (z.occupancy ?? 0) / z.capacity) : z.kind === 'parking' || z.kind === 'backstage' ? 0.05 : 0.25
-  const want = Math.round((area / 24) * fill)
+  // Capped: every person is a ~800-triangle model, drawn twice (colour and shadow).
+  const want = Math.min(MAX_CROWD, Math.round((area / 24) * fill))
   const crowd: ZoneContents['crowd'] = []
   const blocked = (x: number, y: number) =>
     (stageBox !== null && ((s) => Math.abs(s.u) < stageBox!.w / 2 + 3 && s.v > -stageBox!.d / 2 - 3 && s.v < stageBox!.d / 2 + 6)(toStage(x, y))) ||
@@ -269,7 +303,9 @@ export function zoneContents(z: Zone, points: Point[], sitePaths: XY[][]): ZoneC
       ;[x, y] = fromStage((rand() - 0.5) * stageBox.w * 2.3, stageBox.d / 2 + 9 + Math.abs(rand() - rand()) * span * 0.8)
     }
     if (!insideBy([x, y], poly, 3) || blocked(x, y)) continue
-    crowd.push({ x, y, shirt: pick(SHIRTS), skin: pick(SKIN), h: 0.9 + rand() * 0.22 })
+    // Facing the stage where there is one, else any way.
+    const face = stageBox ? Math.atan2(stageBox.x - x, stageBox.y - y) + (rand() - 0.5) * 0.6 : rand() * Math.PI * 2
+    crowd.push({ x, y, shirt: pick(SHIRTS), skin: pick(SKIN), h: 0.9 + rand() * 0.22, face })
     n++
   }
 

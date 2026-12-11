@@ -8,7 +8,8 @@ export type GeoKey = 'box' | 'cyl' | 'cone4' | 'cone8' | 'hemi' | 'prism' | 'ico
 
 /** A part: one unit shape, scaled and placed in its piece's frame. `glow` parts are unlit (screens, lamps). */
 export interface Part {
-  geo: GeoKey
+  /** A unit shape, or `asset:<name>` for a model from the CC0 kits (see assets.ts). */
+  geo: GeoKey | `asset:${string}`
   color: string
   glow?: boolean
   m: THREE.Matrix4
@@ -23,6 +24,8 @@ export interface Model {
   rot: number
   parts: Part[]
   entrance: Entrance
+  /** What the piece is (stage, truck, tent… ground, person), so a look can colour it by category. */
+  kind: string
   /** 0 at the island's middle, 1 at its edge: the pop-up wave runs outwards. */
   delay: number
 }
@@ -49,7 +52,7 @@ export function unitGeometries(): Record<GeoKey, THREE.BufferGeometry> {
     cone8: unitize(new THREE.ConeGeometry(0.5, 1, 10)),
     hemi: unitize(new THREE.SphereGeometry(1, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2)),
     prism: unitize(prism.toNonIndexed()),
-    ico: unitize(new THREE.IcosahedronGeometry(1, 0).toNonIndexed()),
+    ico: unitize(new THREE.IcosahedronGeometry(1, 0)),
     ball: unitize(new THREE.SphereGeometry(1, 10, 8)),
     body: unitize(new THREE.CapsuleGeometry(0.5, 1, 3, 8)),
   }
@@ -57,7 +60,7 @@ export function unitGeometries(): Record<GeoKey, THREE.BufferGeometry> {
 
 const tmpQ = new THREE.Quaternion()
 const up = new THREE.Vector3(0, 1, 0)
-function part(geo: GeoKey, color: string, pos: [number, number, number], size: [number, number, number], rotY = 0, glow = false): Part {
+function part(geo: Part['geo'], color: string, pos: [number, number, number], size: [number, number, number], rotY = 0, glow = false): Part {
   tmpQ.setFromAxisAngle(up, rotY)
   return { geo, color, glow, m: new THREE.Matrix4().compose(new THREE.Vector3(...pos), tmpQ.clone(), new THREE.Vector3(...size)) }
 }
@@ -179,8 +182,54 @@ export function shadeHex(hex: string, f: number) {
   return `#${c.getHexString()}`
 }
 
+// No sedan or taxi: they come red and orange, the signal's hues.
+const CAR_MODELS = ['suv', 'suv-luxury', 'hatchback-sports']
+const TENT_MODELS = ['tent_detailedClosed', 'tent_smallClosed', 'tent_detailedOpen', 'tent_smallOpen']
+const TREE_MODELS = ['tree_oak', 'tree_default', 'tree_fat', 'tree_detailed', 'tree_simple', 'tree_cone']
+const PALM_MODELS = ['tree_palmTall', 'tree_palmBend', 'tree_palmShort']
+const PEOPLE_MODELS = ['character-female-a', 'character-female-b', 'character-female-c', 'character-female-d', 'character-female-e', 'character-female-f', 'character-male-a', 'character-male-b', 'character-male-c', 'character-male-d', 'character-male-e', 'character-male-f', 'character-male-g']
+const pickBy = (list: string[], seed: string) => {
+  let h = 0
+  for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) | 0
+  return list[Math.abs(h) % list.length]
+}
+/** A kit model standing on the piece's spot, `h` units tall. */
+const asset = (name: string, h: number, color = '#FFFFFF', rotY = 0): Part => part(`asset:${name}`, color, [0, 0, 0], [h, h, h], rotY)
+
+/** The piece as kit models, where the kits have one; null falls back to the drawn shapes. */
+function assetParts(p: Piece, has: (n: string) => boolean): Part[] | null {
+  const seed = `${p.t}${p.x.toFixed(1)}${p.y.toFixed(1)}`
+  switch (p.t) {
+    case 'prop':
+      return has(p.name) ? [asset(p.name, p.h, p.color)] : []
+    case 'car': {
+      const n = pickBy(CAR_MODELS, seed)
+      return has(n) ? [asset(n, 4)] : null
+    }
+    case 'truck': {
+      // A van or a delivery truck turned side-on, with a coloured awning over its serving hatch.
+      const n = pickBy(['van', 'delivery', 'van'], seed)
+      if (!has(n)) return null
+      return [asset(n, 6.6, '#FFFFFF', Math.PI / 2), part('box', shadeHex(p.color, 1.1), [0, 5.2, 4.2], [8, 0.35, 2.6]), part('box', p.color, [0, 0, 5.4], [8.4, 0.25, 0.25])]
+    }
+    case 'dome':
+    case 'ridge': {
+      const n = pickBy(TENT_MODELS, seed)
+      return has(n) ? [asset(n, p.t === 'dome' ? 5.6 : 6.4, p.color)] : null
+    }
+    case 'tree': {
+      const n = pickBy(p.palm ? PALM_MODELS : TREE_MODELS, seed)
+      return has(n) ? [asset(n, p.s * (p.palm ? 2.8 : 2.3))] : null
+    }
+    default:
+      return null
+  }
+}
+
 function pieceParts(p: Piece): Part[] {
   switch (p.t) {
+    case 'prop':
+      return []
     case 'stage':
       return stage(p.w, p.d, p.h)
     case 'tower':
@@ -215,9 +264,9 @@ function pieceParts(p: Piece): Part[] {
 }
 
 /** Everything on one island, as models ready for batching. */
-export function islandModels(c: ZoneContents, center: { x: number; y: number }, radius: number): Model[] {
+export function islandModels(c: ZoneContents, center: { x: number; y: number }, radius: number, has: ((name: string) => boolean) | null = null): Model[] {
   const delay = (x: number, y: number) => Math.min(1, Math.hypot(x - center.x, y - center.y) / Math.max(1, radius))
-  const out: Model[] = c.pieces.map((p) => ({ x: p.x, z: p.y, rot: 'rot' in p ? p.rot : 0, parts: pieceParts(p), entrance: 'pop' as const, delay: delay(p.x, p.y) }))
+  const out: Model[] = c.pieces.map((p) => ({ x: p.x, z: p.y, rot: 'rot' in p ? p.rot : 0, parts: (has && assetParts(p, has)) || pieceParts(p), entrance: 'pop' as const, kind: p.t, delay: delay(p.x, p.y) }))
 
   // Walkways and fence rise with the island.
   const ground: Part[] = []
@@ -251,16 +300,18 @@ export function islandModels(c: ZoneContents, center: { x: number; y: number }, 
       ground.push(part('box', '#9AA2B3', [x - center.x, 1.1, y - center.y], [len / n, 0.25, 0.2], rot))
     }
   }
-  out.push({ x: center.x, z: center.y, rot: 0, parts: ground, entrance: 'rise', delay: 0 })
+  out.push({ x: center.x, z: center.y, rot: 0, parts: ground, entrance: 'rise', kind: 'ground', delay: 0 })
 
   // People: a body and a head each.
   for (const q of c.crowd) {
+    const who = pickBy(PEOPLE_MODELS, `${q.x.toFixed(2)}${q.y.toFixed(2)}`)
     out.push({
       x: q.x,
       z: q.y,
-      rot: 0,
-      parts: [part('body', q.shirt, [0, 0, 0], [1.7, 3.1 * q.h, 1.45]), part('ball', q.skin, [0, 2.95 * q.h, 0], [1.15, 1.2, 1.15])],
+      rot: q.face,
+      parts: has?.(who) ? [asset(who, 4.4 * q.h)] : [part('body', q.shirt, [0, 0, 0], [1.7, 3.1 * q.h, 1.45]), part('ball', q.skin, [0, 2.95 * q.h, 0], [1.15, 1.2, 1.15])],
       entrance: 'people',
+      kind: 'person',
       delay: delay(q.x, q.y),
     })
   }
