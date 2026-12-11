@@ -22,6 +22,15 @@ export function ago(at: number, now = Date.now()) {
   return `${Math.round(d / (24 * 60 * MIN))}d`
 }
 
+/** "5m ago", or "just now" (never "now ago") for use inside a sentence. */
+/** Every report on an incident: staff on WhatsApp and people in the festival app. */
+export const reportCount = (i: { reporterIds: string[]; publicReports?: unknown[] }) => i.reporterIds.length + (i.publicReports?.length ?? 0)
+
+export function agoPhrase(at: number, now = Date.now()) {
+  const a = ago(at, now)
+  return a === 'now' ? 'just now' : `${a} ago`
+}
+
 export function until(at: number, now = Date.now()) {
   const d = at - now
   const abs = Math.abs(d)

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { api, type Availability, type EntityRef, type Insight, type Message, type Task } from '../../api'
 import { lookup, useCan, useData, useStore } from '../../state/store'
 import { AIMark, Empty, Ref, Sev } from '../../components/ui'
-import { ago, byPriority, cap, clock, deptLoads, isOpen, personLoad, projectState, taskBlocked, until, useNow } from '../../lib/derive'
+import { agoPhrase, byPriority, cap, clock, deptLoads, isOpen, personLoad, projectState, taskBlocked, until, useNow } from '../../lib/derive'
 import { MessageDialog, TaskFormDialog } from '../dialogs'
 import { Thread } from './IncidentSheet'
 import { Block, MoreMenu } from './Sheet'
@@ -170,7 +170,7 @@ export function PersonSheet({ id }: { id: string }) {
         <p className="lead">
           {p.availability === 'on_shift' ? 'On shift' : p.availability === 'break' ? 'On a break' : 'Off shift'}
           {p.zoneId && p.availability !== 'off_shift' ? <>, last seen in <Ref r={{ type: 'zone', id: p.zoneId }} /></> : null}
-          {lastIn ? <span className="muted">. Wrote {ago(lastIn.at, now)} ago.</span> : '.'}
+          {lastIn ? <span className="muted">. Wrote {agoPhrase(lastIn.at, now)}.</span> : '.'}
         </p>
       </header>
       <div className="actions">
@@ -329,7 +329,7 @@ export function InsightBody({ x, full }: { x: Insight; full?: boolean }) {
         )
       ) : (
         <p className="small muted" style={{ margin: '10px 0 0' }}>
-          {x.status === 'accepted' ? 'Accepted' : 'Dismissed'}{decidedBy ? ` by ${decidedBy.name}` : ''}{x.decidedAt ? `, ${ago(x.decidedAt, now)} ago` : ''}
+          {x.status === 'accepted' ? 'Accepted' : 'Dismissed'}{decidedBy ? ` by ${decidedBy.name}` : ''}{x.decidedAt ? `, ${agoPhrase(x.decidedAt, now)}` : ''}
         </p>
       )}
     </div>

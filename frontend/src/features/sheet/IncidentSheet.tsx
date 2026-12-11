@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { api, type Incident, type Message } from '../../api'
 import { lookup, useCan, useData, useStore } from '../../state/store'
 import { AIMark, CortexMark, Empty, Ref, Sev } from '../../components/ui'
-import { ago, clock, isOpen, useNow } from '../../lib/derive'
+import { agoPhrase, clock, isOpen, useNow } from '../../lib/derive'
+import { impactOf } from '../../lib/impact'
 import { AssignDialog, EscalateDialog, IncidentFormDialog, MergeDialog, ResolveDialog, TaskFormDialog } from '../dialogs'
 import { Block, MoreMenu } from './Sheet'
 
@@ -30,6 +31,7 @@ export function IncidentSheet({ id }: { id: string }) {
   const d = useData()
   const can = useCan()
   const run = useStore((s) => s.run)
+  const userId = useStore((s) => s.userId)
   const now = useNow(10_000)
   const [dialog, setDialog] = useState<DialogKind>(null)
   const i = lookup.incident(d, id)
@@ -52,7 +54,20 @@ export function IncidentSheet({ id }: { id: string }) {
 
   // One primary action, chosen by state.
   let primary: { label: string; onClick: () => void } | null = null
-  if (open && !i.assigneeId && canAssign) primary = { label: 'Assign', onClick: () => setDialog('assign') }
+  // The person it is assigned to moves it on themselves (staff and volunteers have only this).
+  const ownWork = open && i.assigneeId === userId && can('work.own') && !canEdit
+  if (ownWork) {
+    const step = (status: 'acknowledged' | 'in_progress', label: string) => () => run(() => api.incidents.update(i.id, { status }), label)
+    primary =
+      i.status === 'assigned' || i.status === 'new'
+        ? { label: "I'm on my way", onClick: step('acknowledged', "On your way") }
+        : i.status === 'acknowledged'
+          ? { label: "I'm fixing it", onClick: step('in_progress', 'Fixing it') }
+          : { label: "It's fixed", onClick: () => setDialog('resolve') }
+  }
+  if (ownWork) {
+    /* set above */
+  } else if (open && !i.assigneeId && canAssign) primary = { label: 'Assign', onClick: () => setDialog('assign') }
   else if (open && i.status === 'assigned' && can('message.send')) primary = { label: `Nudge ${assignee?.name.split(' ')[0]}`, onClick: nudge }
   else if (open && canEdit) primary = { label: 'Close it', onClick: () => setDialog('resolve') }
 
@@ -75,7 +90,7 @@ export function IncidentSheet({ id }: { id: string }) {
         <h1 className="h1" tabIndex={-1} style={{ marginTop: 10, outline: 'none' }}>{i.title}</h1>
         {i.description && i.description !== i.title && <p className="lead">{i.description}</p>}
         {i.mergedIntoId && <p className="lead">Now part of <Ref r={{ type: 'incident', id: i.mergedIntoId }} /></p>}
-        {!open && i.resolvedAt && <p className="lead muted">Closed {ago(i.resolvedAt, now)} ago, {Math.max(1, Math.round((i.resolvedAt - i.createdAt) / 60_000))} min after the first report.</p>}
+        {!open && i.resolvedAt && <p className="lead muted">Closed {agoPhrase(i.resolvedAt, now)}, {Math.max(1, Math.round((i.resolvedAt - i.createdAt) / 60_000))} min after the first report.</p>}
       </header>
 
       {(primary || more.length > 0) && (
@@ -84,7 +99,7 @@ export function IncidentSheet({ id }: { id: string }) {
           <MoreMenu items={more} />
         </div>
       )}
-      {open && !canEdit && <p className="muted small">Read only. This belongs to {lookup.dept(d, i.departmentId)?.name}.</p>}
+      {open && !canEdit && !ownWork && <p className="muted small">Read only. This belongs to {lookup.dept(d, i.departmentId)?.name}.</p>}
 
       <div className="ai">
         <AIMark sure={i.ai.confidence} />
@@ -105,6 +120,8 @@ export function IncidentSheet({ id }: { id: string }) {
         )}
       </div>
 
+      {open && <ImpactBlock i={i} canEdit={canEdit} />}
+
       <dl className="facts">
         <dt>Who</dt>
         <dd>
@@ -115,9 +132,18 @@ export function IncidentSheet({ id }: { id: string }) {
         <dt>Where</dt>
         <dd>{i.pointId ? <><Ref r={{ type: 'point', id: i.pointId }} />, </> : null}<Ref r={{ type: 'zone', id: i.zoneId }} /></dd>
         <dt>Reported by</dt>
-        <dd>{i.reporterIds.map((r, k) => <span key={r}>{k > 0 && ', '}<Ref r={{ type: 'person', id: r }} /></span>)}{i.source === 'web' ? ' (web)' : ''}</dd>
+        <dd>
+          {i.reporterIds.map((r, k) => <span key={r}>{k > 0 && ', '}<Ref r={{ type: 'person', id: r }} /></span>)}
+          {i.source === 'web' ? ' (web)' : ''}
+          {(i.publicReports ?? []).map((g, k) => (
+            <span key={g.guestId + g.at}>
+              {(k > 0 || i.reporterIds.length > 0) && ', '}
+              {g.name} <span className="muted">({g.role}, festival app)</span>
+            </span>
+          ))}
+        </dd>
         <dt>When</dt>
-        <dd className="num">{clock(i.createdAt)}, {ago(i.createdAt, now)} ago{open && <span className={now > resolveBy ? 'on-paper-needs' : 'muted'}> · {now > resolveBy ? `${Math.round((now - resolveBy) / 60_000)} min past target` : `target ${clock(resolveBy)}`}</span>}</dd>
+        <dd className="num">{clock(i.createdAt)}, {agoPhrase(i.createdAt, now)}{open && <span className={now > resolveBy ? 'on-paper-needs' : 'muted'}> · {now > resolveBy ? `${Math.round((now - resolveBy) / 60_000)} min past target` : `target ${clock(resolveBy)}`}</span>}</dd>
         <dt>Team</dt>
         <dd><Ref r={{ type: 'department', id: i.departmentId }} /></dd>
         <dt>Kind</dt>
@@ -215,5 +241,68 @@ export function Thread({ messages }: { messages: Message[] }) {
         )
       })}
     </div>
+  )
+}
+
+/** Who this touches and why it has this priority (feature list §7), with a human override. */
+function ImpactBlock({ i, canEdit }: { i: Incident; canEdit: boolean }) {
+  const d = useData()
+  const run = useStore((s) => s.run)
+  const im = impactOf(d, i)
+  const differs = im.suggested !== i.priority
+  return (
+    <section className="impact" aria-labelledby={`impact-${i.id}`}>
+      <h2 id={`impact-${i.id}`} className="h2">Impact</h2>
+      <dl className="facts">
+        <dt>People</dt>
+        <dd className="num">
+          About {im.people.toLocaleString('en-GB')} <span className="muted">· {im.peopleWhy}</span>
+        </dd>
+        <dt>Groups</dt>
+        <dd>{im.groups.join(', ')}</dd>
+        {im.safety && (
+          <>
+            <dt>Safety</dt>
+            <dd>Health and safety: ahead of everything commercial.</dd>
+          </>
+        )}
+        {im.money && (
+          <>
+            <dt>Money</dt>
+            <dd className="num">{im.money}</dd>
+          </>
+        )}
+        {im.delays && (
+          <>
+            <dt>Delays</dt>
+            <dd>{im.delays}</dd>
+          </>
+        )}
+      </dl>
+      <div className="ai ai-quiet">
+        <AIMark label="Why this priority" />
+        <p style={{ margin: '8px 0 0' }}>
+          {differs ? (
+            <>
+              It is <strong>{i.priority}</strong>; by impact Cortex would make it <strong>{im.suggested}</strong>.
+            </>
+          ) : (
+            <>
+              <strong>{i.priority}</strong> matches its impact.
+            </>
+          )}
+        </p>
+        <ul className="small" style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+          {im.reasons.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+        {differs && canEdit && (
+          <button className="btn sm" style={{ marginTop: 10 }} onClick={() => run(() => api.incidents.update(i.id, { priority: im.suggested }, `Set to ${im.suggested} by impact`), `Now ${im.suggested}`)}>
+            Make it {im.suggested}
+          </button>
+        )}
+      </div>
+    </section>
   )
 }

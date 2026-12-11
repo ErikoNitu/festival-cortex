@@ -37,7 +37,10 @@ export function Messages() {
     <div className={`chat${active ? ' has-thread' : ''}`}>
       <div className="chat-list">
         <h1 className="h1">Messages</h1>
-        <p className="muted" style={{ margin: '6px 0 14px' }}>Every WhatsApp exchange, so you never have to open the groups.</p>
+        <p className="muted" style={{ margin: '6px 0 14px' }}>
+          Every WhatsApp exchange, so you never have to open the groups.{' '}
+          {(d.groups?.length ?? 0) > 0 && <Link to="/messages/groups">What the groups said ({d.groups!.length})</Link>}
+        </p>
         <Tabs label="Show" value={filter} onChange={setFilter} options={[{ value: 'all', label: 'Everyone' }, { value: 'needs', label: <>Need a reply{needCount ? <span className="count" style={{ marginLeft: 6 }}>{needCount}</span> : null}</> }]} />
         <div className="rows" role="list" style={{ marginTop: 10 }}>
           {threads.length === 0 && <Empty title="Nobody is waiting for a reply" />}

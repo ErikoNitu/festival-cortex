@@ -1,3 +1,4 @@
+import { NavLink } from 'react-router'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
@@ -204,4 +205,17 @@ function inline(s: string): ReactNode[] {
   }
   if (last < s.length) out.push(s.slice(last))
   return out
+}
+
+/** Tabs that are pages: each one has its own address (back/forward and links work), styled like Tabs. */
+export function PageTabs({ label, items }: { label: string; items: { to: string; label: ReactNode }[] }) {
+  return (
+    <nav className="tabs" aria-label={label}>
+      {items.map((i) => (
+        <NavLink key={i.to} to={i.to} end>
+          {i.label}
+        </NavLink>
+      ))}
+    </nav>
+  )
 }

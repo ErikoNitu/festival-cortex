@@ -9,6 +9,8 @@ export type DecisionAction =
   | { type: 'assign'; incidentId: string; label: string }
   | { type: 'open'; ref: EntityRef; label: string }
   | { type: 'reply'; personId: string; label: string }
+  /** Staff moving their own work on: confirm, start, finish. */
+  | { type: 'progress'; ref: EntityRef; status: 'acknowledged' | 'in_progress' | 'resolved' | 'done'; label: string }
 
 export interface Decision {
   key: string
@@ -68,7 +70,7 @@ export function buildQueue(d: Snapshot, scope: string[] | null, now = Date.now()
     const related = i.relatedIds.map((id) => lookup.incident(d, id)).filter((x): x is Incident => !!x && isOpen(x))
     const merge = insights.find((x) => x.action?.kind === 'merge_incidents' && x.action.params.targetId === i.id)
     const cluster = [i, ...related]
-    const reports = cluster.reduce((n, x) => n + x.reporterIds.length, 0)
+    const reports = cluster.reduce((n, x) => n + x.reporterIds.length + (x.publicReports?.length ?? 0), 0)
     if (merge) used.add(merge.id)
     out.push({
       key: i.id,
@@ -133,6 +135,50 @@ export function buildQueue(d: Snapshot, scope: string[] | null, now = Date.now()
       primary: { type: 'reply', personId: m.personId, label: 'Reply on WhatsApp' },
       ref: { type: 'person', id: m.personId },
       at: m.at,
+    })
+  }
+  return out
+}
+
+/**
+ * A staff member's or volunteer's own work, next first: what they have not confirmed yet, then what
+ * they are on. The only decisions that are theirs; everything else stays with their managers.
+ */
+export function buildMyQueue(d: Snapshot, userId: string, now = Date.now()): Decision[] {
+  const out: Decision[] = []
+  const incidents = d.incidents.filter((i) => i.assigneeId === userId && isOpen(i)).sort(byPriority)
+  for (const i of incidents) {
+    const place = lookup.point(d, i.pointId)?.name ?? lookup.zone(d, i.zoneId)?.name ?? ''
+    const step =
+      i.status === 'assigned' || i.status === 'new'
+        ? { status: 'acknowledged' as const, label: "I'm on my way" }
+        : i.status === 'acknowledged'
+          ? { status: 'in_progress' as const, label: "I'm fixing it" }
+          : { status: 'resolved' as const, label: "It's fixed" }
+    out.push({
+      key: `mine-${i.id}`,
+      tone: i.priority === 'critical' ? 'critical' : 'normal',
+      kicker: [i.priority === 'critical' ? 'Critical' : i.status === 'assigned' ? 'New for you' : 'Yours', `${i.code}`, `${mins(now - i.createdAt)} min ago`],
+      title: i.title,
+      body: `${place}. ${i.description && i.description !== i.title ? i.description : ''}`.trim(),
+      primary: { type: 'progress', ref: { type: 'incident', id: i.id }, ...step },
+      secondary: { type: 'open', ref: { type: 'incident', id: i.id }, label: 'Open' },
+      ref: { type: 'incident', id: i.id },
+      at: i.createdAt,
+    })
+  }
+  for (const t of d.tasks.filter((x) => x.assigneeId === userId && x.status !== 'done')) {
+    const step = t.status === 'assigned' || t.status === 'pending' ? { status: 'acknowledged' as const, label: 'OK, I have it' } : t.status === 'acknowledged' ? { status: 'in_progress' as const, label: 'Starting' } : { status: 'done' as const, label: 'Done' }
+    out.push({
+      key: `mine-${t.id}`,
+      tone: 'normal',
+      kicker: [t.status === 'assigned' ? 'New task' : 'Your task', t.code, t.dueAt ? `due ${new Date(t.dueAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''].filter(Boolean),
+      title: t.title,
+      body: t.description,
+      primary: { type: 'progress', ref: { type: 'task', id: t.id }, ...step },
+      secondary: { type: 'open', ref: { type: 'task', id: t.id }, label: 'Open' },
+      ref: { type: 'task', id: t.id },
+      at: t.createdAt,
     })
   }
   return out

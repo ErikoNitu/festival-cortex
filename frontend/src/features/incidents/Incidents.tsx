@@ -4,7 +4,7 @@ import { useState } from 'react'
 import type { Incident } from '../../api'
 import { lookup, useCan, useData, useScopeDepartments, useStore } from '../../state/store'
 import { Empty, Sev, Tabs } from '../../components/ui'
-import { ago, byPriority, isOpen, useNow } from '../../lib/derive'
+import { ago, agoPhrase, byPriority, isOpen, useNow } from '../../lib/derive'
 import { IncidentFormDialog } from '../dialogs'
 import { statusPhrase } from '../sheet/IncidentSheet'
 
@@ -50,7 +50,7 @@ export function Incidents() {
       if (kind && i.categoryId !== kind) return false
       if (team && i.departmentId !== team) return false
       if (needle) {
-        const hay = [i.code, i.title, i.description, lookup.zone(d, i.zoneId)?.name, lookup.point(d, i.pointId)?.name, lookup.person(d, i.assigneeId)?.name, lookup.category(d, i.categoryId)?.name, ...i.reporterIds.map((r) => lookup.person(d, r)?.name)].join(' ').toLowerCase()
+        const hay = [i.code, i.title, i.description, lookup.zone(d, i.zoneId)?.name, lookup.point(d, i.pointId)?.name, lookup.person(d, i.assigneeId)?.name, lookup.category(d, i.categoryId)?.name, ...i.reporterIds.map((r) => lookup.person(d, r)?.name), ...(i.publicReports ?? []).map((g) => g.name)].join(' ').toLowerCase()
         if (!hay.includes(needle)) return false
       }
       return true
@@ -126,10 +126,10 @@ export function Incidents() {
                   <span className="t">{i.title}</span>
                   <span className="c">
                     {place} · {!i.assigneeId && o ? <span className="on-paper-needs">nobody on it</span> : statusPhrase(d, i)}
-                    {i.reporterIds.length > 1 ? ` · ${i.reporterIds.length} reports` : ''}
+                    {i.reporterIds.length + (i.publicReports?.length ?? 0) > 1 ? ` · ${i.reporterIds.length + (i.publicReports?.length ?? 0)} reports` : ''}
                   </span>
                 </span>
-                <span className="age" aria-label={`opened ${ago(i.createdAt, now)} ago`}>{ago(i.createdAt, now)}</span>
+                <span className="age" aria-label={`opened ${agoPhrase(i.createdAt, now)}`}>{ago(i.createdAt, now)}</span>
               </button>
             )
           })}

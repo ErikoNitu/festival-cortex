@@ -19,10 +19,14 @@ import type {
   Task,
 } from '../types'
 import { ApiError, OPEN_STATUSES } from '../types'
-import { buildSeed } from './seed'
+import { buildSeed, DEFAULT_PERSONAS } from './seed'
 import { DEFAULT_VENUE, getVenue, type VenueKey } from './venues'
 import { classify, detectIntent, distance, findCorrelated, locate, pickAssignee, prioritize, raise, titleFor, type Intent } from './brain'
 import { ask } from './copilot'
+import { GUESTS, buildHome, type GuestRecord } from './guests'
+import { reply, type ConciergeAction } from './concierge'
+import { addRecommendations, buildGuide, defaultPrefs, FOUND_SEED, type GuestPrefs } from './public'
+import { buildPortal, defaultPortalState, REQUEST_KINDS, type PortalState } from './portals'
 
 const MIN = 60_000
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -59,6 +63,13 @@ export function createMockApi(): CortexApi {
   // A saved demo from another site (or an older build) is thrown away.
   const saved = ((s) => (s?.db.festival.id === venue.festival.id ? s : null))(loadSaved())
   const db: Snapshot = saved?.db ?? buildSeed(Date.now(), venue.key)
+  // A demo saved before groups existed gets them from the seed.
+  db.groups ??= buildSeed(Date.now(), venue.key).groups
+  db.config.personas ??= DEFAULT_PERSONAS.map((x) => ({ ...x }))
+  // Staff and volunteers can report and update their own work (saved demos predate it).
+  for (const r of db.config.roles) {
+    if (r.role === 'lead' || r.role === 'employee' || r.role === 'volunteer') for (const p of ['incident.create', 'work.own'] as Permission[]) if (!r.permissions.includes(p)) r.permissions.push(p)
+  }
   /** Live place name by zone or point id, for the story text. */
   const N = (id: string) => db.zones.find((z) => z.id === id)?.name ?? db.points.find((p) => p.id === id)?.name ?? id
   const paymentZones = () => `${N('z-food-a')}, ${N('z-food-b')} and ${N('z-market')}`
@@ -107,6 +118,11 @@ export function createMockApi(): CortexApi {
       const d = db.departments.find((x) => x.id === departmentId)
       throw new ApiError(403, `${d?.name ?? 'That department'} is outside your departments.`)
     }
+  }
+  /** Full permission for the department, or one's own assigned work with 'work.own'. */
+  const guardWork = (perm: Permission, item: { departmentId: string; assigneeId?: string }) => {
+    if (item.assigneeId === userId && perms().includes('work.own')) return
+    guard(perm, item.departmentId)
   }
   const latency = () => sleep(jitter(140, 380))
   const actorMe = (): Actor => ({ kind: 'person', id: userId })
@@ -217,6 +233,146 @@ export function createMockApi(): CortexApi {
     target.ai.summary = `${target.reporterIds.length} reports of the same ${db.config.categories.find((c) => c.id === target.categoryId)?.name.toLowerCase()} problem across nearby locations.`
     push('incidents', target)
     activity({ kind: 'ai' }, `linked a new report from ${reporter.name} to ${target.code}`, [{ type: 'incident', id: target.id }], 'ai')
+  }
+
+  // ---------- the festival app: guests' reports, alerts and requests for a person ----------
+  const RECORDS_KEY = 'cortex.mock.guestRecords'
+  const records: Record<string, GuestRecord[]> = (() => {
+    try {
+      return saved ? JSON.parse(sessionStorage.getItem(RECORDS_KEY) ?? '{}') : {}
+    } catch {
+      return {}
+    }
+  })()
+  const remember = (guestId: string, r: GuestRecord) => {
+    ;(records[guestId] ??= []).push(r)
+    try {
+      sessionStorage.setItem(RECORDS_KEY, JSON.stringify(records))
+    } catch {
+      /* the demo still works without it */
+    }
+  }
+  const PREFS_KEY = 'cortex.mock.guestPrefs'
+  const prefs: Record<string, GuestPrefs> = (() => {
+    try {
+      return saved ? JSON.parse(sessionStorage.getItem(PREFS_KEY) ?? '{}') : {}
+    } catch {
+      return {}
+    }
+  })()
+  const prefsFor = (guestId: string) => (prefs[guestId] ??= defaultPrefs(GUESTS.find((g) => g.id === guestId)!))
+  const savePrefs = () => {
+    try {
+      sessionStorage.setItem(PREFS_KEY, JSON.stringify(prefs))
+    } catch {
+      /* fine */
+    }
+  }
+  let found = FOUND_SEED(Date.now(), (id) => N(id))
+  const PORTAL_KEY = 'cortex.mock.portals'
+  const portals: Record<string, PortalState> = (() => {
+    try {
+      return saved ? JSON.parse(sessionStorage.getItem(PORTAL_KEY) ?? '{}') : {}
+    } catch {
+      return {}
+    }
+  })()
+  const portalFor = (guestId: string) => (portals[guestId] ??= defaultPortalState(GUESTS.find((g) => g.id === guestId)!, db, Date.now()))
+  const savePortals = () => {
+    try {
+      sessionStorage.setItem(PORTAL_KEY, JSON.stringify(portals))
+    } catch {
+      /* fine */
+    }
+  }
+  /** A guest's request becomes a task for the right team, assigned and sent on WhatsApp like any other. */
+  function taskFromGuest(guestId: string, departmentId: string, title: string, detail: string): Task {
+    const g = GUESTS.find((x) => x.id === guestId)!
+    const now = Date.now()
+    const zone = db.points.find((p) => p.id === buildHome(db, venue.key, guestId, now).where.placeId)?.zoneId ?? db.zones[0].id
+    const pick = pickAssignee(db, departmentId, zone)
+    const t: Task = {
+      id: uid('k'), code: `TSK-${++taskCode}`, title, description: `${detail ? detail + ' ' : ''}From ${g.name} (${g.detail}) in the festival app.`, kind: 'ops',
+      departmentId, assigneeId: pick.person?.id, status: pick.person ? 'assigned' : 'pending', priority: 'medium', createdAt: now, dueAt: now + 45 * MIN, dependsOn: [], messageIds: [],
+      requestedBy: { guestId, name: g.name, role: g.role },
+    }
+    db.tasks.push(t)
+    push('tasks', t)
+    activity({ kind: 'ai' }, `created ${t.code} from a ${g.role}'s request in the festival app${pick.person ? ` for ${pick.person.name}` : ''}`, [{ type: 'task', id: t.id }])
+    if (pick.person) {
+      sendOutbound(pick.person.id, `New task ${t.code} from the festival app (${g.name}, ${g.role}): ${t.title}. ${detail} Reply OK to confirm.`, { authorId: 'cortex', taskId: t.id })
+      const who = pick.person.id
+      later(jitter(6000, 9000), () => ingest(who, 'OK, am preluat', 'text', 'ack'))
+    }
+    return t
+  }
+
+  /** A guest's home with what they did through the app and, for fans, a couple of suggestions. */
+  const homeFor = (guestId: string) => {
+    const now = Date.now()
+    const home = buildHome(db, venue.key, guestId, now, records[guestId])
+    return addRecommendations(home, buildGuide(db, venue.key, home.guest, now, prefsFor(guestId), found), now)
+  }
+  /** Whoever is on shift at the info point: front-line people first, not department heads. */
+  const infoPerson = () => {
+    const infoZone = db.points.find((x) => x.id === 'p-info')?.zoneId
+    const onShift = db.people.filter((x) => x.zoneId === infoZone && x.availability === 'on_shift')
+    return onShift.find((x) => x.role === 'volunteer' || x.role === 'employee') ?? onShift.find((x) => x.role === 'lead') ?? onShift[0] ?? person('u-elena')!
+  }
+  const tokensOf = (t: string) => new Set(t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter((w) => w.length > 2))
+
+  /** Actions offered on answers, until the guest chooses one. */
+  const pendingActions = new Map<string, { guestId: string; action: ConciergeAction }>()
+  const clock = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+
+  /** A report from the festival app: a new incident, or one more report on the same problem nearby. */
+  function reportFromGuest(guestId: string, text: string, placeId: string, forced?: { categoryId: string; priority: Incident['priority'] }): Incident {
+    const g = GUESTS.find((x) => x.id === guestId)!
+    const now = Date.now()
+    const pt = db.points.find((p) => p.id === placeId)
+    const cls = classify(text, db.config.categories)
+    const category = db.config.categories.find((c) => c.id === (forced?.categoryId ?? cls.category.id)) ?? cls.category
+    const report = { guestId, name: g.name, role: g.role, at: now, text }
+    const at = { x: pt?.x ?? 500, y: pt?.y ?? 320 }
+    const same = forced ? undefined : findCorrelated(db, category.id, at, now, 120).find((i) => OPEN_STATUSES.includes(i.status))
+    if (same) {
+      ;(same.publicReports ??= []).push(report)
+      history(same, { kind: 'ai' }, 'linked', `Report from ${g.name} (${g.role}, festival app) linked as the same problem`)
+      same.ai.reasoning.push(`Festival app report from a ${g.role} at ${pt?.name ?? 'the same area'}: same category, ${Math.round((now - same.createdAt) / MIN)} min after the first`)
+      push('incidents', same)
+      activity({ kind: 'ai' }, `linked a ${g.role}'s report from the festival app to ${same.code}`, [{ type: 'incident', id: same.id }], 'ai')
+      return same
+    }
+    let priority = forced?.priority ?? prioritize(text, category)
+    if (category.id === 'c-medical') priority = 'critical'
+    const place = pt?.name ?? 'unknown location'
+    const i: Incident = {
+      id: uid('i'), code: `INC-${++incCode}`, title: titleFor(category.id, place, text), description: text,
+      categoryId: category.id, priority, status: 'new', pointId: pt?.id, zoneId: pt?.zoneId ?? db.zones[0].id,
+      x: at.x + jitter(-6, 6), y: at.y + jitter(-6, 6), reporterIds: [], publicReports: [report], departmentId: category.departmentId, source: 'app',
+      createdAt: now, updatedAt: now, messageIds: [], relatedIds: [], history: [], attachments: [],
+      ai: {
+        summary: `${category.name} problem reported by a ${g.role} in the festival app at ${place}.`,
+        confidence: forced ? 0.95 : Math.round(cls.confidence * 100) / 100,
+        reasoning: [
+          forced ? 'Sent as an emergency from the festival app' : cls.matched.length ? `Category ${category.name}: matched ${cls.matched.map((w) => `“${w}”`).join(', ')}` : `Category ${category.name}: no strong keywords`,
+          `Location ${place}: where the ${g.role} said they are`,
+        ],
+        suggestedActions: [],
+        overridden: [],
+      },
+    }
+    db.incidents.push(i)
+    history(i, { kind: 'ai' }, 'created', `Created from a ${g.role}'s report in the festival app (${g.name})`)
+    const pick = pickAssignee(db, i.departmentId, i.zoneId)
+    if (pick.person) assign(i, pick.person, { kind: 'ai' }, pick.why)
+    if (i.priority === 'critical') {
+      const head = person(db.departments.find((d) => d.id === i.departmentId)?.leadId)
+      if (head && head.id !== i.assigneeId) sendOutbound(head.id, `FYI critical ${i.code}: ${i.title}. From a ${g.role} in the festival app. Assigned to ${person(i.assigneeId)?.name ?? 'nobody yet'}.`, { authorId: 'cortex', incidentId: i.id })
+    }
+    push('incidents', i)
+    activity({ kind: 'ai' }, `created ${i.code} from a ${g.role}'s report in the festival app`, [{ type: 'incident', id: i.id }], i.priority)
+    return i
   }
 
   function clusterSize(i: Incident) {
@@ -459,7 +615,8 @@ export function createMockApi(): CortexApi {
         await latency()
         const cat = db.config.categories.find((c) => c.id === input.categoryId)
         const departmentId = input.departmentId ?? cat?.departmentId ?? me().departmentId
-        guard('incident.create', perms().includes('scope.all_departments') ? undefined : departmentId)
+        // Anyone who may report can report any kind of problem; acting on it stays with its team.
+        guard('incident.create')
         const point = db.points.find((p) => p.id === input.pointId)
         const zone = db.zones.find((z) => z.id === input.zoneId)
         const cx = point?.x ?? (zone ? zone.polygon.reduce((s, p) => s + p[0], 0) / zone.polygon.length : 500)
@@ -487,7 +644,10 @@ export function createMockApi(): CortexApi {
       async update(id, patch, reason) {
         await latency()
         const i = incident(id)
-        guard('incident.edit', i.departmentId)
+        // On one's own incident, only the status may change (confirm, start); the rest stays with the team.
+        if (Object.keys(patch).every((k) => k === 'status')) guardWork('incident.edit', i)
+        else guard('incident.edit', i.departmentId)
+        if (patch.status === 'acknowledged' && !i.acknowledgedAt) i.acknowledgedAt = Date.now()
         const changes: string[] = []
         for (const [k, v] of Object.entries(patch) as [keyof typeof patch, any][]) {
           if (v === undefined || (i as any)[k] === v) continue
@@ -538,7 +698,7 @@ export function createMockApi(): CortexApi {
       async resolve(id, note) {
         await latency()
         const i = incident(id)
-        guard('incident.edit', i.departmentId)
+        guardWork('incident.edit', i)
         resolve(i, actorMe(), note || 'Resolved from the command center')
         if (i.assigneeId) sendOutbound(i.assigneeId, `${i.code} closed by ${me().name}. Thanks!`, { authorId: userId, incidentId: i.id })
       },
@@ -608,7 +768,8 @@ export function createMockApi(): CortexApi {
       async update(id, patch) {
         await latency()
         const t = task(id)
-        guard('task.edit', t.departmentId)
+        if (Object.keys(patch).every((k) => k === 'status')) guardWork('task.edit', t)
+        else guard('task.edit', t.departmentId)
         const prevAssignee = t.assigneeId
         Object.assign(t, patch)
         if (patch.assigneeId && patch.assigneeId !== prevAssignee) {
@@ -715,6 +876,176 @@ export function createMockApi(): CortexApi {
         if (action.kind === 'message_person') { await api.messages.send(p.personId, p.text); return 'Message sent on WhatsApp.' }
         throw new ApiError(400, 'Unknown action')
       },
+    },
+
+    app: {
+      async signIn(guestId) {
+        await sleep(450)
+        try {
+          return clone(homeFor(guestId))
+        } catch {
+          throw new ApiError(401, 'Unknown user')
+        }
+      },
+      async home(guestId) {
+        await latency()
+        return clone(homeFor(guestId))
+      },
+      async ask(guestId, question, voice = 'persona') {
+        await sleep(650)
+        const now = Date.now()
+        const r = reply(db, venue.key, buildHome(db, venue.key, guestId, now, records[guestId]), question, voice, now)
+        for (const [id, action] of r.pending) pendingActions.set(id, { guestId, action })
+        return clone(r.answer)
+      },
+      async guide(guestId) {
+        await latency()
+        const g = GUESTS.find((x) => x.id === guestId)
+        if (!g) throw new ApiError(401, 'Unknown user')
+        const now = Date.now()
+        return clone({ ...buildGuide(db, venue.key, g, now, prefsFor(guestId), found), portal: buildPortal(db, venue.key, g, now, portalFor(guestId)) })
+      },
+      async follow(guestId, artist, on) {
+        await latency()
+        const p = prefsFor(guestId)
+        p.following = on ? [...new Set([...p.following, artist])] : p.following.filter((a) => a !== artist)
+        savePrefs()
+      },
+      async subscribe(guestId, kind, on) {
+        await latency()
+        if (kind === 'safety') throw new ApiError(400, 'Safety alerts cannot be turned off.')
+        prefsFor(guestId).subscriptions[kind] = on
+        savePrefs()
+      },
+      async reportLost(guestId, what, where) {
+        await latency()
+        const g = GUESTS.find((x) => x.id === guestId)!
+        const now = Date.now()
+        const want = tokensOf(what)
+        const match = found.find((f) => [...tokensOf(f.what)].some((w) => want.has(w)))
+        const human = infoPerson()
+        sendOutbound(human.id, `Lost item from ${g.name} (${g.role}, festival app): ${what}. Last seen: ${where || 'not sure'}.${match ? ` Possible match handed in: ${match.what} (${match.where}).` : ''}`, { authorId: 'cortex' })
+        remember(guestId, { kind: 'lost', at: now, what, where: where || 'not sure', personId: human.id })
+        return clone({
+          question: what,
+          source: `Lost and found, ${clock(now)}`,
+          sticker: match
+            ? { id: `ans-lost-${now}`, label: 'Lost and found', title: 'This might be yours', body: `${match.what}, handed in at ${match.where} ${Math.max(1, Math.round((now - match.at) / MIN))} min ago.`, placeId: 'p-info', ink: 'yellow' as const, source: 'Lost and found · live', actions: [{ id: `claim:${match.id}`, label: "It's mine", primary: true }, { id: 'dismiss', label: 'Not mine' }] }
+            : { id: `ans-lost-${now}`, label: 'Lost and found', title: 'We are looking out for it', body: `${human.name} at Info has your description. If it is handed in, you'll hear here first.`, placeId: 'p-info', ink: 'white' as const, source: `Lost and found, ${clock(now)}`, status: { text: 'Looking', done: false } },
+        })
+      },
+      async claim(guestId, itemId) {
+        await latency()
+        const item = found.find((f) => f.id === itemId)
+        if (!item) throw new ApiError(404, 'Someone has already collected it.')
+        found = found.filter((f) => f.id !== itemId)
+        const now = Date.now()
+        const pickup = N('p-info')
+        remember(guestId, { kind: 'claim', at: now, what: item.what, pickup })
+        return clone({ question: item.what, source: `Lost and found, ${clock(now)}`, sticker: { id: `ans-claim-${now}`, label: 'Lost and found', title: 'Kept for you', body: `${item.what}. Pick it up at ${pickup} with your ID and describe it to the staff.`, placeId: 'p-info', ink: 'yellow' as const, source: `Lost and found, ${clock(now)}`, status: { text: 'Ready to collect', done: true } } })
+      },
+      async requestAssistance(guestId, need) {
+        await latency()
+        const g = GUESTS.find((x) => x.id === guestId)!
+        const now = Date.now()
+        const home = buildHome(db, venue.key, guestId, now, records[guestId])
+        const human = infoPerson()
+        sendOutbound(human.id, `Accessibility help for ${g.name} (${g.role}, festival app) at ${home.where.name}: ${need}. Please go to them.`, { authorId: 'cortex' })
+        activity({ kind: 'ai' }, `asked ${human.name} to help a ${g.role} at ${home.where.name}`, [{ type: 'person', id: human.id }])
+        remember(guestId, { kind: 'assist', at: now, need, personId: human.id, placeId: home.where.placeId })
+        return clone({ question: need, source: `Cortex, ${clock(now)}`, sticker: { id: `ans-assist-${now}`, label: 'Accessibility help', title: `${human.name} is coming`, body: `To ${home.where.name}, for: ${need}. Stay where you are if you can.`, placeId: home.where.placeId, ink: 'blue' as const, source: `Cortex, ${clock(now)}`, status: { text: 'On the way', done: false } } })
+      },
+      async report(guestId, text, placeId) {
+        await latency()
+        if (!text.trim()) throw new ApiError(400, 'Say what is wrong.')
+        const now = Date.now()
+        const i = reportFromGuest(guestId, text.trim(), placeId)
+        remember(guestId, { kind: 'report', incidentId: i.id, at: now })
+        const team = db.departments.find((d) => d.id === i.departmentId)?.name ?? 'The team'
+        const many = (i.publicReports?.length ?? 0) + i.reporterIds.length > 1
+        return clone({
+          question: text,
+          source: `${i.code}, ${clock(now)}`,
+          sticker: { id: `ans-done-${i.id}`, label: 'Sent', title: many ? 'Already on it' : 'Team on it', body: many ? `Others reported this too; ${team} are on it. You'll see every step here.` : `${team} have it, at the spot you chose. You'll see every step here.`, placeId: i.pointId ?? placeId, ink: 'white' as const, source: `${i.code}, ${clock(now)}`, status: { text: 'Received', done: false } },
+        })
+      },
+      async request(guestId, kindId, detail) {
+        await latency()
+        const g = GUESTS.find((x) => x.id === guestId)!
+        if (g.role !== 'artist' && g.role !== 'partner' && g.role !== 'supplier') throw new ApiError(403, 'Requests are for artists, partners and suppliers.')
+        const kind = REQUEST_KINDS[g.role].find((k) => k.id === kindId)
+        if (!kind) throw new ApiError(400, 'Choose what it is about.')
+        const now = Date.now()
+        const t = taskFromGuest(guestId, kind.departmentId, `${kind.label}: ${detail.slice(0, 70)}`, detail)
+        portalFor(guestId).requests.push({ taskId: t.id, at: now })
+        savePortals()
+        remember(guestId, { kind: 'request', at: now, taskId: t.id })
+        const team = db.departments.find((d) => d.id === t.departmentId)?.name ?? 'The team'
+        return clone({ question: detail, source: `${t.code}, ${clock(now)}`, sticker: { id: `ans-req-${t.id}`, label: 'Request sent', title: `${team} have it`, body: `${person(t.assigneeId)?.name ?? 'Someone'} got it on WhatsApp. You'll see every step here.`, placeId: '', ink: 'white' as const, source: `${t.code}, ${clock(now)}`, status: { text: 'Received', done: false } } })
+      },
+      async addPerson(guestId, name, role) {
+        await latency()
+        const g = GUESTS.find((x) => x.id === guestId)!
+        if (!name.trim()) throw new ApiError(400, 'A name is needed.')
+        const st = portalFor(guestId)
+        const access = g.role === 'artist' ? 'Backstage' : 'Partner booth'
+        st.people.push({ name: name.trim(), role: role.trim() || 'Team', access, status: 'requested' })
+        savePortals()
+        const t = taskFromGuest(guestId, 'd-sec', `Badge for ${name.trim()} (${role.trim() || 'team'})`, `${access} access, requested by ${g.name}.`)
+        st.requests.push({ taskId: t.id, at: Date.now() })
+        savePortals()
+      },
+      async message(guestId, text) {
+        await latency()
+        const g = GUESTS.find((x) => x.id === guestId)!
+        const st = portalFor(guestId)
+        const lead = person(db.departments.find((d) => d.id === 'd-fac')?.leadId) ?? person('u-elena')!
+        st.thread.push({ at: Date.now(), mine: true, name: g.name, text })
+        savePortals()
+        sendOutbound(lead.id, `Message from ${g.name} (${g.detail}) in the festival app: “${text}”. Reply here and Cortex passes it on.`, { authorId: 'cortex' })
+        // A demo reply from the department, the way their WhatsApp answer would come back.
+        later(jitter(5000, 8000), () => {
+          st.thread.push({ at: Date.now(), mine: false, name: lead.name, text: 'Got it, thanks. I will meet you at the gate.' })
+          savePortals()
+        })
+      },
+      async act(guestId, actionId) {
+        await latency()
+        if (actionId.startsWith('claim:')) return api.app.claim(guestId, actionId.slice(6))
+        const pending = pendingActions.get(actionId)
+        if (!pending || pending.guestId !== guestId) throw new ApiError(410, 'That offer has expired. Ask again.')
+        pendingActions.delete(actionId)
+        const g = GUESTS.find((x) => x.id === guestId)!
+        const now = Date.now()
+        const a = pending.action
+        if (a.kind === 'report' || a.kind === 'alert') {
+          const forced = a.kind === 'alert' ? { categoryId: a.team === 'medical' ? 'c-medical' : 'c-crowd', priority: 'critical' as const } : undefined
+          const i = reportFromGuest(guestId, a.text, a.placeId, forced)
+          remember(guestId, { kind: 'report', incidentId: i.id, at: now })
+          const team = db.departments.find((d) => d.id === i.departmentId)?.name ?? 'The team'
+          const place = db.points.find((x) => x.id === i.pointId)?.name
+          const many = (i.publicReports?.length ?? 0) + i.reporterIds.length > 1
+          return clone({
+            question: a.text,
+            source: `${i.code}, ${clock(now)}`,
+            sticker:
+              a.kind === 'alert'
+                ? { id: `ans-done-${i.id}`, label: 'Official · Cortex', title: `${team} alerted`, body: `Someone is coming to ${place ?? 'you'}. Stay there if you can. If it gets worse, call 112.`, placeId: i.pointId ?? '', ink: 'signal' as const, source: `${i.code}, ${clock(now)}`, actions: [{ id: 'call-112', label: 'Call 112', href: 'tel:112' }], status: { text: 'Alerted', done: false } }
+                : { id: `ans-done-${i.id}`, label: 'Sent', title: many ? 'Already on it' : 'Team on it', body: many ? `Others reported this too; ${team} are on it. You'll see every step here.` : `${team} have it. You'll see every step here.`, placeId: i.pointId ?? '', ink: 'white' as const, source: `${i.code}, ${clock(now)}`, status: { text: 'Received', done: false } },
+          })
+        }
+        // A person: whoever is on shift at the info point (else the organizer on call).
+        const human = infoPerson()
+        sendOutbound(human.id, `${g.name} (${g.role}, festival app) asks for a person: “${a.text}”. Reply in the festival app.`, { authorId: 'cortex' })
+        activity({ kind: 'ai' }, `handed a ${g.role}'s question from the festival app to ${human.name}`, [{ type: 'person', id: human.id }])
+        remember(guestId, { kind: 'handover', personId: human.id, at: now, text: a.text })
+        return clone({
+          question: a.text,
+          source: `Cortex, ${clock(now)}`,
+          sticker: { id: `ans-done-h-${now}`, label: 'Handed over', title: `${human.name} will answer`, body: 'Your question is with a person now. The answer arrives here.', placeId: '', ink: 'white' as const, source: `Cortex, ${clock(now)}`, status: { text: 'Waiting', done: false } },
+        })
+      },
+
     },
 
     simulation: {

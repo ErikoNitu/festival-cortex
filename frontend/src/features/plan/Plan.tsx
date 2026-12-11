@@ -1,8 +1,8 @@
 import { useState, type KeyboardEvent } from 'react'
-import { useSearchParams } from 'react-router'
+import { useLocation } from 'react-router'
 import type { Project, Task } from '../../api'
 import { lookup, useCan, useData, useScopeDepartments, useStore } from '../../state/store'
-import { Empty, Ref, Tabs } from '../../components/ui'
+import { Empty, PageTabs, Ref } from '../../components/ui'
 import { inScope, projectState, taskBlocked, until, useNow } from '../../lib/derive'
 import { TaskFormDialog } from '../dialogs'
 import { taskPhrase } from '../sheet/OtherSheets'
@@ -12,9 +12,9 @@ export function Plan() {
   const can = useCan()
   const scope = useScopeDepartments()
   const now = useNow()
-  const [sp, setSp] = useSearchParams()
+  const location = useLocation()
   const [creating, setCreating] = useState(false)
-  const view = (sp.get('view') as 'projects' | 'live') ?? 'projects'
+  const view: 'projects' | 'live' = location.pathname.endsWith('/tasks') ? 'live' : 'projects'
 
   const projects = inScope(d.projects, scope)
     .map((p) => ({ p, s: projectState(p, d.tasks, now) }))
@@ -35,7 +35,7 @@ export function Plan() {
         {can('task.create') && <button className="btn primary" onClick={() => setCreating(true)}>Give someone a task</button>}
       </div>
 
-      <Tabs label="View" value={view} onChange={(v) => { const n = new URLSearchParams(sp); if (v === 'projects') n.delete('view'); else n.set('view', v); setSp(n, { replace: true }) }} options={[{ value: 'projects', label: 'Projects' }, { value: 'live', label: `Live tasks · ${live.filter((t) => t.status !== 'done').length}` }]} />
+      <PageTabs label="Plan" items={[{ to: '/plan', label: 'Projects' }, { to: '/plan/tasks', label: `Live tasks · ${live.filter((t) => t.status !== 'done').length}` }]} />
 
       <div style={{ marginTop: 16 }}>
         {view === 'projects' ? (

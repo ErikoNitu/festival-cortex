@@ -67,6 +67,7 @@ export const useStore = create<State>((set, get) => ({
       set({ data, userId: personId, status: 'ready', scope: all ? 'all' : 'mine', inspector: [], connection: 'connecting' })
       unsubscribe = api.subscribe((e) => get().apply(e))
       localStorage.setItem('cortex.user', personId)
+      localStorage.removeItem('cortex.guest') // one surface at a time
     } catch (e) {
       set({ status: 'error', error: e instanceof Error ? e.message : 'Could not sign in' })
     }
@@ -75,6 +76,8 @@ export const useStore = create<State>((set, get) => ({
   signOut() {
     unsubscribe?.()
     localStorage.removeItem('cortex.user')
+    // Back to the console's sign-in page (its own page, not the start page).
+    window.history.replaceState(null, '', `${(import.meta.env.BASE_URL.replace(/\/$/, '') || '')}/sign-in/console`)
     set({ status: 'signed_out', data: undefined, userId: undefined, inspector: [] })
   },
 
@@ -193,4 +196,12 @@ export const lookup = {
   project: (d: Snapshot, id?: string) => d.projects.find((x) => x.id === id),
   team: (d: Snapshot, id?: string) => d.teams.find((x) => x.id === id),
   insight: (d: Snapshot, id?: string) => d.insights.find((x) => x.id === id),
+}
+
+/** Staff and volunteers: they see the map and their own work, report problems, and decide nothing else. */
+export function useIsStaff() {
+  return useStore((s) => {
+    const me = s.data?.people.find((p) => p.id === s.userId)
+    return me?.role === 'employee' || me?.role === 'volunteer'
+  })
 }

@@ -1,6 +1,6 @@
 // Seed data for the demo. The grounds come from the chosen venue (venues.ts);
 // people and the story are fictional, and every place name is read from the venue.
-import type {
+import type { PersonaConfig, GroupDigest,
   ActivityItem,
   Config,
   Department,
@@ -21,6 +21,12 @@ import { DEFAULT_VENUE, getVenue } from './venues'
 const MIN = 60_000
 const HOUR = 60 * MIN
 const DAY = 24 * HOUR
+
+export const DEFAULT_PERSONAS: PersonaConfig[] = [
+  { id: 'p-sunny', name: 'Sunny', note: "the festival's AI character", kind: 'festival', enabled: true, authorised: true },
+  { id: 'p-artist', name: 'An artist from the line-up', note: 'speaks like the artist, with their consent', kind: 'artist', enabled: false, authorised: false },
+  { id: 'p-sponsor', name: 'Wave Energy mascot (fictional)', note: "a partner's mascot, as part of their deal", kind: 'sponsor', enabled: false, authorised: true },
+]
 
 export function buildSeed(now = Date.now(), venueKey: string = DEFAULT_VENUE): Snapshot {
   const ago = (m: number) => now - m * MIN
@@ -130,9 +136,9 @@ export function buildSeed(now = Date.now(), venueKey: string = DEFAULT_VENUE): S
     roles: [
       { role: 'organizer', label: 'Organizer', permissions: ['incident.create', 'incident.edit', 'incident.assign', 'incident.merge', 'incident.escalate', 'incident.override_ai', 'task.create', 'task.edit', 'message.send', 'insight.decide', 'org.edit', 'config.edit', 'scope.all_departments'] },
       { role: 'manager', label: 'Department manager', permissions: ['incident.create', 'incident.edit', 'incident.assign', 'incident.merge', 'incident.escalate', 'incident.override_ai', 'task.create', 'task.edit', 'message.send', 'insight.decide'] },
-      { role: 'lead', label: 'Team lead', permissions: ['incident.create', 'task.edit', 'message.send'] },
-      { role: 'employee', label: 'Employee', permissions: [] },
-      { role: 'volunteer', label: 'Volunteer', permissions: [] },
+      { role: 'lead', label: 'Team lead', permissions: ['incident.create', 'task.edit', 'message.send', 'work.own'] },
+      { role: 'employee', label: 'Employee', permissions: ['incident.create', 'work.own'] },
+      { role: 'volunteer', label: 'Volunteer', permissions: ['incident.create', 'work.own'] },
     ],
     whatsapp: { businessNumber: '+40 31 900 2026', displayName: v.opsName, connected: true, webhookUrl: 'https://api.cortex.example/whatsapp/webhook', language: 'Romanian + English', voiceTranscription: true, imageAnalysis: true },
     knowledge: [
@@ -309,8 +315,45 @@ export function buildSeed(now = Date.now(), venueKey: string = DEFAULT_VENUE): S
 
   // Site-specific operations knowledge (official sources where they exist).
   for (const d of departments) d.description = v.ops?.departmentNotes?.[d.id] ?? d.description
-  config.knowledge.unshift(...(v.ops?.knowledge ?? []).map(({ updatedDaysAgo, ...k }) => ({ ...k, updatedAt: now - updatedDaysAgo * DAY })))
+  // Knowledge that cites a published page ("(beach-please.ro/faq)") is public: the festival app may quote it.
+  config.knowledge.unshift(...(v.ops?.knowledge ?? []).map(({ updatedDaysAgo, ...k }) => ({ ...k, updatedAt: now - updatedDaysAgo * DAY, public: /\((?:[a-z0-9-]+\.)+[a-z]{2,}[^)]*\)/i.test(k.summary) })))
   config.escalationRules.push(...(v.ops?.rules ?? []))
 
-  return { festival, zones, points, departments, teams, people, incidents, tasks, projects, messages, insights, activity, config }
+  // Authorised WhatsApp groups (every member consented) and Cortex's digest of the last two hours.
+  const groups: GroupDigest[] = [
+    {
+      id: 'g-bars', name: 'Bars & Food crew', departmentId: 'd-fnb', members: 34, window: 'last 2 hours',
+      summary: `Ice ran low at ${N('p-bar-main')} from about 19:30; a delivery is due before the headliner. Card terminals at ${N('p-fcb-pos')} dropped twice for about a minute, then came back.`,
+      decisions: [{ text: `Move two bartenders from ${N('p-bar-forest')} to ${N('p-bar-main')} from 22:00.`, by: 'u-vlad', at: ago(34) }],
+      todos: [
+        { text: `Sign for the ice delivery at ${N('p-bar-main')}`, owner: 'u-alex' },
+        { text: `Restock ice at ${N('p-bar-forest')}`, owner: 'u-alex', taskId: 'k-11' },
+      ],
+      questions: [{ text: `Who takes the empty ice crates back to the truck?`, askedBy: 'u-oana', at: ago(18) }],
+      knowledge: [{ text: `Wristbands can also be topped up with cash at ${N('p-merch')}.`, saidBy: 'u-vlad' }],
+      incidentIds: [],
+    },
+    {
+      id: 'g-gates', name: 'Gates, all shifts', departmentId: 'd-sec', members: 52, window: 'last 2 hours',
+      summary: `Lane 6 scanners have been slow since about 19:40 (INC-2036); lanes 1 to 3 are fine. Several fans asked about the parental consent form; three were turned away without the original.`,
+      decisions: [{ text: 'Open lane 6 manually; check consent forms at the info point, not in the lane.', by: 'u-andrei', at: ago(22) }],
+      todos: [{ text: `Print 50 blank consent forms for ${N('p-info')}`, owner: 'u-maria' }],
+      questions: [{ text: 'Can a 15-year-old come in with a photo of the consent form instead of the original?', askedBy: 'u-maria', at: ago(9) }],
+      knowledge: [],
+      incidentIds: ['i-2036'],
+    },
+    {
+      id: 'g-prod', name: 'Production, stages', departmentId: 'd-prod', members: 21, window: 'last 2 hours',
+      summary: `A wedge on ${N('p-forest-stage')} crackled at the line check (INC-2039); a spare is coming from the FOH store. The loose barrier section at ${N('p-main-stage')} front-left was fixed.`,
+      decisions: [{ text: 'Swap wedge 3 before the soundcheck; the soundcheck keeps its time.', by: 'u-ioana', at: ago(6) }],
+      todos: [{ text: 'Bring the spare wedge from the FOH store', owner: 'u-paul' }],
+      questions: [{ text: "Has anyone checked the headliner's extra LED content?", askedBy: 'u-razvan', at: ago(14) }],
+      knowledge: [],
+      incidentIds: ['i-2039'],
+    },
+  ]
+
+  config.personas = DEFAULT_PERSONAS.map((x) => ({ ...x }))
+
+  return { festival, zones, points, departments, teams, people, incidents, tasks, projects, messages, insights, activity, config, groups }
 }

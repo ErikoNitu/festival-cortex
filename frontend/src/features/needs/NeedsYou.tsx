@@ -4,7 +4,7 @@ import { api } from '../../api'
 import { lookup, useData, useScopeDepartments, useStore } from '../../state/store'
 import { AIMark, Empty, Ref } from '../../components/ui'
 import { buildQueue, type Decision, type DecisionAction } from '../../lib/queue'
-import { ago, deptLoads, projectState, taskBlocked, until, useNow } from '../../lib/derive'
+import { agoPhrase, deptLoads, projectState, taskBlocked, until, useNow } from '../../lib/derive'
 import { AssignDialog } from '../dialogs'
 import { InsightBody } from '../sheet/OtherSheets'
 
@@ -38,7 +38,7 @@ export function NeedsYou() {
         <details className="section">
           <summary className="h2">Decided earlier</summary>
           <div style={{ display: 'grid', gap: 24 }}>
-            {decided.map((x) => <div key={x.id}><InsightBody x={x} /><span className="small muted"> {x.decidedAt ? ` ${ago(x.decidedAt, now)} ago` : ''}</span></div>)}
+            {decided.map((x) => <div key={x.id}><InsightBody x={x} /><span className="small muted"> {x.decidedAt ? ` ${agoPhrase(x.decidedAt, now)}` : ''}</span></div>)}
           </div>
         </details>
       )}
@@ -55,6 +55,7 @@ function Item({ x, n }: { x: Decision; n: number }) {
     if (a.type === 'open') return open(a.ref)
     if (a.type === 'reply') return navigate(`/messages/${a.personId}`)
     if (a.type === 'assign') return setAssigning(a.incidentId)
+    if (a.type === 'progress') return open(a.ref) // staff work never reaches Needs you; open it if it does
     await run(() => api.insights.decide(a.id, 'accepted'), `Done: ${a.label}`)
   }
   const dismiss = x.primary.type === 'insight' ? (x.primary as { id: string }).id : null
