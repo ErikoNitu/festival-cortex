@@ -74,6 +74,22 @@ export function createHttpApi(baseUrl: string, wsUrl: string): CortexApi {
       ask: (question) => call('POST', '/copilot/ask', { question }),
       execute: (action) => call<{ message: string }>('POST', '/copilot/execute', action).then((r) => r.message),
     },
+    app: {
+      signIn: (guestId) => call('POST', '/app/session', { guestId }),
+      home: (guestId) => call('GET', `/app/home?guest=${encodeURIComponent(guestId)}`),
+      ask: (guestId, question, voice) => call('POST', '/app/ask', { guestId, question, voice }),
+      act: (guestId, actionId) => call('POST', '/app/act', { guestId, actionId }),
+      guide: (guestId) => call('GET', `/app/guide?guest=${encodeURIComponent(guestId)}`),
+      follow: (guestId, artist, on) => call('POST', '/app/follow', { guestId, artist, on }),
+      subscribe: (guestId, kind, on) => call('POST', '/app/subscriptions', { guestId, kind, on }),
+      reportLost: (guestId, what, where) => call('POST', '/app/lost', { guestId, what, where }),
+      claim: (guestId, itemId) => call('POST', '/app/found/claim', { guestId, itemId }),
+      requestAssistance: (guestId, need) => call('POST', '/app/assistance', { guestId, need }),
+      report: (guestId, text, placeId) => call('POST', '/app/reports', { guestId, text, placeId }),
+      request: (guestId, kindId, detail) => call('POST', '/app/requests', { guestId, kindId, detail }),
+      addPerson: (guestId, name, role) => call('POST', '/app/people', { guestId, name, role }),
+      message: (guestId, text) => call('POST', '/app/messages', { guestId, text }),
+    },
     simulation: { runScenario() {}, setAmbient() {}, injectInbound() {}, reset() {}, setVenue() {} },
   }
 }

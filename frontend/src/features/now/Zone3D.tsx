@@ -16,6 +16,7 @@ import { bbox, centroid, inset, zoneContents, type XY } from './scenery'
 import { islandModels, shadeHex, unitGeometries, type GeoKey, type Model } from './models'
 import { createLook } from './look'
 import { loadAssets, type AssetLib } from './assets'
+import { reportCount } from '../../lib/derive'
 import { AMBIENT, animatedDepth, type Motion } from './ambient'
 
 export interface PlanTransform {
@@ -150,7 +151,7 @@ function strata(turf: string) {
   return t
 }
 
-const severityR = (i: Incident) => (i.priority === 'critical' ? 13 + Math.min(3, i.reporterIds.length - 1) * 2 : i.priority === 'high' ? 8 : i.priority === 'medium' ? 7 : 5)
+const severityR = (i: Incident) => (i.priority === 'critical' ? 13 + Math.min(3, Math.max(0, reportCount(i) - 1)) * 2 : i.priority === 'high' ? 8 : i.priority === 'medium' ? 7 : 5)
 
 export default function Zone3D(props: Zone3DProps) {
   const { zones, points, paths, incidents, focus, W, H, selected, onOpen } = props
@@ -254,7 +255,7 @@ export default function Zone3D(props: Zone3DProps) {
               aria-label={`${i.priority}: ${i.title}`}
               title={i.title}
             >
-              {i.priority === 'critical' && i.reporterIds.length > 1 && <span>{i.reporterIds.length}</span>}
+              {i.priority === 'critical' && reportCount(i) > 1 && <span>{reportCount(i)}</span>}
               {!i.assigneeId && <i className="unowned" />}
             </button>
           )

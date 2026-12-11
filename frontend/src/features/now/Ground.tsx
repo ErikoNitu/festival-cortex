@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { reportCount } from '../../lib/derive'
 import { Minus, Navigation2, Orbit, Plus, RotateCcw, RotateCw } from 'lucide-react'
 import type { EntityRef, Incident, Snapshot } from '../../api'
 import { PRIORITIES } from '../../api'
@@ -464,7 +465,7 @@ export function Ground({ scope, highlight, reserve, onCloseup }: { scope: string
 
           {incidents.map((i) => {
             const crit = i.priority === 'critical'
-            const r = crit ? 13 + Math.min(3, i.reporterIds.length - 1) * 2 : i.priority === 'high' ? 8 : i.priority === 'medium' ? 7 : 4
+            const r = crit ? 13 + Math.min(3, Math.max(0, reportCount(i) - 1)) * 2 : i.priority === 'high' ? 8 : i.priority === 'medium' ? 7 : 4
             const stamped = now - i.createdAt < 20_000 || now - (fresh[i.id] ?? 0) < 2_500
             return (
               <g key={i.id} className={`pin${isSel('incident', i.id) ? ' selected' : ''}`} onClick={() => flyTo({ type: 'incident', id: i.id })} onKeyDown={key('incident', i.id)} tabIndex={0} role="button" aria-label={`${i.priority}: ${i.title}`}>
@@ -476,7 +477,7 @@ export function Ground({ scope, highlight, reserve, onCloseup }: { scope: string
                 {crit ? (
                   <>
                     <circle cx={i.x} cy={i.y} r={r} fill="#ff4f1a" />
-                    {i.reporterIds.length > 1 && <text x={i.x} y={i.y + 6} textAnchor="middle" style={{ font: '800 17px var(--sign)', fill: '#1d2433', pointerEvents: 'none' }}>{i.reporterIds.length}</text>}
+                    {reportCount(i) > 1 && <text x={i.x} y={i.y + 6} textAnchor="middle" style={{ font: '800 17px var(--sign)', fill: '#1d2433', pointerEvents: 'none' }}>{reportCount(i)}</text>}
                   </>
                 ) : i.priority === 'high' ? (
                   <circle cx={i.x} cy={i.y} r={r} fill="#1d2433" />

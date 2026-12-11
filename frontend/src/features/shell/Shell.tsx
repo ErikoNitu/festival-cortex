@@ -4,10 +4,10 @@ import { Inbox, ListChecks, Map as MapIcon, MessagesSquare, Siren, X } from 'luc
 import { api } from '../../api'
 import { VENUES } from '../../api/mock/venues'
 import { currentVenue } from '../../api/mock/mockApi'
-import { useCan, useData, useMe, useScopeDepartments, useStore } from '../../state/store'
+import { useIsStaff, useCan, useData, useMe, useScopeDepartments, useStore } from '../../state/store'
 import { CortexMark } from '../../components/ui'
 import { ErrorBoundary } from '../../components/ErrorBoundary'
-import { buildQueue } from '../../lib/queue'
+import { buildMyQueue, buildQueue } from '../../lib/queue'
 import { clock, useNow } from '../../lib/derive'
 import { Sheet } from '../sheet/Sheet'
 import { Copilot } from '../copilot/Copilot'
@@ -17,7 +17,7 @@ export function Shell() {
   const can = useCan()
   const scope = useScopeDepartments()
   const now = useNow(10_000)
-  const { inspector, copilotOpen, setCopilot, closeInspector, toasts, dismissToast } = useStore()
+  const { inspector, copilotOpen, setCopilot, closeInspector, toasts, dismissToast, userId } = useStore()
   const location = useLocation()
   const needs = useMemo(() => buildQueue(d, scope, now).length, [d, scope, now])
 
@@ -36,14 +36,26 @@ export function Shell() {
     return () => window.removeEventListener('keydown', onKey)
   }, [setCopilot, closeInspector])
 
-  const nav = [
+  const staff = useIsStaff()
+  const role = d.people.find((p) => p.id === userId)?.role
+  const mine = useMemo(() => (userId ? buildMyQueue(d, userId, now).length : 0), [d, userId, now])
+  const full = [
     { to: '/', label: 'Now', icon: MapIcon, end: true },
     { to: '/needs', label: 'Needs you', icon: Inbox, count: needs },
     { to: '/incidents', label: 'Incidents', icon: Siren },
+    { to: '/requests', label: 'Requests', icon: null },
     { to: '/plan', label: 'Plan', icon: ListChecks },
     { to: '/people', label: 'People', icon: null },
     { to: '/messages', label: 'Messages', icon: MessagesSquare },
+    ...(role === 'lead' ? [{ to: '/work', label: 'My work', icon: null, count: mine }] : []),
   ]
+  // Staff and volunteers: the map (with the 3D close-up) and their own work. Nothing else is theirs to decide.
+  const nav = staff
+    ? [
+        { to: '/', label: 'Now', icon: MapIcon, end: true },
+        { to: '/work', label: 'My work', icon: ListChecks, count: mine },
+      ]
+    : full
 
   return (
     <div className={`app${inspector.length ? ' has-sheet' : ''}`}>
@@ -155,8 +167,9 @@ function UserMenu() {
           </div>
           <hr />
           <Link role="menuitem" className="only-sm" to="/people" onClick={() => setOpen(false)}>People</Link>
+          <Link role="menuitem" to="/reports" onClick={() => setOpen(false)}>Reports</Link>
           {can('config.edit') && (
-            <Link role="menuitem" to="/settings" onClick={() => setOpen(false)}>Settings</Link>
+            <Link role="menuitem" to="/settings" onClick={() => setOpen(false)}>Setup</Link>
           )}
           {api.mode === 'mock' && (
             <>

@@ -1,4 +1,8 @@
 import type {
+  AlertKind,
+  AppAnswer,
+  AppGuide,
+  AppHome,
   Config,
   CopilotAction,
   CopilotAnswer,
@@ -64,6 +68,35 @@ export interface CortexApi {
   copilot: {
     ask(question: string): Promise<CopilotAnswer>
     execute(action: CopilotAction): Promise<string>
+  }
+
+  /** The festival app (public roles). Separate from the console session; never returns internal data. */
+  app: {
+    /** Sign in as a guest (demo: fan, parent, artist, partner, supplier, staff). Returns their home. */
+    signIn(guestId: string): Promise<AppHome>
+    /** Refresh the home (statuses of reports and requests move on). */
+    home(guestId: string): Promise<AppHome>
+    /** Ask the concierge. `voice: 'official'` drops the persona (safety answers always do). */
+    ask(guestId: string, question: string, voice?: 'persona' | 'official'): Promise<AppAnswer>
+    /** The public guide behind the app's modules: map, schedule, alerts, lost and found, documents. */
+    guide(guestId: string): Promise<AppGuide>
+    follow(guestId: string, artist: string, on: boolean): Promise<void>
+    subscribe(guestId: string, kind: AlertKind | 'following', on: boolean): Promise<void>
+    /** Lost and found: report something lost (the info point is told), or claim a found item. */
+    reportLost(guestId: string, what: string, where: string): Promise<AppAnswer>
+    claim(guestId: string, itemId: string): Promise<AppAnswer>
+    /** Accessibility help: a person from the access team comes to where the guest is. */
+    requestAssistance(guestId: string, need: string): Promise<AppAnswer>
+    /** Report a problem on a place chosen on the map (2D or 3D). Becomes an incident, or one more report on the same one. */
+    report(guestId: string, text: string, placeId: string): Promise<AppAnswer>
+    /** Artist, partner, supplier: ask a team for something. It becomes a task in the console and is followed here. */
+    request(guestId: string, kindId: string, detail: string): Promise<AppAnswer>
+    /** Artist, partner: ask for a badge for one more person. */
+    addPerson(guestId: string, name: string, role: string): Promise<void>
+    /** Supplier: write to the responsible department (they get it on WhatsApp). */
+    message(guestId: string, text: string): Promise<void>
+    /** Carry out an action offered on an answer (send a report, alert the medical team, hand over to a person). */
+    act(guestId: string, actionId: string): Promise<AppAnswer>
   }
 
   /** Demo-only controls. The http adapter implements them as no-ops. */

@@ -1,8 +1,9 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router'
+import { useLocation, useSearchParams } from 'react-router'
 import { api, type Person, type Role, type Team } from '../../api'
 import { lookup, useCan, useData, useScopeDepartments, useStore } from '../../state/store'
-import { Dialog, Empty } from '../../components/ui'
+import { Dialog, Empty, PageTabs } from '../../components/ui'
+import { Shifts } from './Shifts'
 import { cap, deptLoads, personLoad, useNow } from '../../lib/derive'
 
 export function People() {
@@ -18,6 +19,7 @@ export function People() {
   const loads = deptLoads(d, now)
   const depts = d.departments.filter((x) => !scope || scope.includes(x.id))
   const onShift = d.people.filter((p) => p.availability === 'on_shift' && (!scope || scope.includes(p.departmentId))).length
+  const view: 'org' | 'shifts' = useLocation().pathname.endsWith('/shifts') ? 'shifts' : 'org'
 
   return (
     <div className="page">
@@ -28,6 +30,17 @@ export function People() {
         </div>
         {can('org.edit') && <button className="btn" onClick={() => setAdding(true)}>Add someone</button>}
       </div>
+      <PageTabs
+        label="People"
+        items={[
+          { to: '/people', label: 'Organisation' },
+          { to: '/people/shifts', label: 'Shifts' },
+        ]}
+      />
+      {view === 'shifts' ? (
+        <Shifts />
+      ) : (
+      <>
       <input
         className="input"
         type="search"
@@ -57,6 +70,8 @@ export function People() {
         )
       })}
       {needle && !d.people.some(match) && <Empty title={`No one matches “${q}”`} />}
+      </>
+      )}
       {adding && <AddPerson onClose={() => setAdding(false)} />}
     </div>
   )

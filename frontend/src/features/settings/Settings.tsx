@@ -1,13 +1,13 @@
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useParams } from 'react-router'
 import { api, PRIORITIES, type Config, type Permission, type Priority } from '../../api'
 import { lookup, useCan, useData, useStore } from '../../state/store'
-import { Empty, Tabs } from '../../components/ui'
+import { Empty, PageTabs } from '../../components/ui'
 import { cap } from '../../lib/derive'
 
-const TABS = ['festival', 'kinds', 'rules', 'roles', 'whatsapp', 'procedures'] as const
+const TABS = ['festival', 'kinds', 'rules', 'roles', 'whatsapp', 'procedures', 'personas'] as const
 type Tab = (typeof TABS)[number]
-const TAB_LABEL: Record<Tab, string> = { festival: 'Festival', kinds: 'Kinds of problem', rules: 'Automatic rules', roles: 'Who can do what', whatsapp: 'WhatsApp', procedures: 'Procedures' }
+const TAB_LABEL: Record<Tab, string> = { festival: 'Festival', kinds: 'Kinds of problem', rules: 'Automatic rules', roles: 'Who can do what', whatsapp: 'WhatsApp', procedures: 'Procedures', personas: 'Personas' }
 
 const PERMISSION_LABEL: Record<Permission, string> = {
   'incident.create': 'Report incidents',
@@ -23,22 +23,23 @@ const PERMISSION_LABEL: Record<Permission, string> = {
   'org.edit': 'Change the organization',
   'config.edit': 'Change these settings',
   'scope.all_departments': 'Act on every department',
+  'work.own': 'Update their own work',
 }
 
 export function Settings() {
   const can = useCan()
-  const [sp, setSp] = useSearchParams()
-  const tab = (TABS.includes(sp.get('tab') as Tab) ? sp.get('tab') : 'festival') as Tab
+  const { section } = useParams()
+  const tab = (TABS.includes(section as Tab) ? section : 'festival') as Tab
   if (!can('config.edit')) return <div className="page"><Empty title="Only organizers can change settings">Ask an organizer if a rule or category needs to change.</Empty></div>
   return (
     <div className="page">
       <div className="page-head">
         <div className="grow">
-          <h1 className="h1">Settings</h1>
+          <h1 className="h1">Setup</h1>
           <p className="muted">For this festival only. Cortex uses changes immediately.</p>
         </div>
       </div>
-      <Tabs label="Section" value={tab} onChange={(v) => setSp(v === 'festival' ? {} : { tab: v }, { replace: true })} options={TABS.map((t) => ({ value: t, label: TAB_LABEL[t] }))} />
+      <PageTabs label="Setup" items={TABS.map((t) => ({ to: t === 'festival' ? '/settings' : `/settings/${t}`, label: TAB_LABEL[t] }))} />
       <div style={{ marginTop: 28 }}>
         {tab === 'festival' && <FestivalTab />}
         {tab === 'kinds' && <KindsTab />}
@@ -46,6 +47,7 @@ export function Settings() {
         {tab === 'roles' && <RolesTab />}
         {tab === 'whatsapp' && <WhatsAppTab />}
         {tab === 'procedures' && <ProceduresTab />}
+        {tab === 'personas' && <PersonasTab />}
       </div>
     </div>
   )
@@ -254,5 +256,35 @@ function ProceduresTab() {
         <button className="btn primary" disabled={!title.trim()} style={{ justifySelf: 'start' }}>Add procedure</button>
       </form>
     </>
+  )
+}
+
+/** Personas for the festival app's concierge (feature list §17). */
+function PersonasTab() {
+  const d = useData()
+  const run = useStore((s) => s.run)
+  const list = d.config.personas ?? []
+  const set = (id: string, enabled: boolean) =>
+    run(() => api.config.update({ personas: list.map((p) => (p.id === id ? { ...p, enabled } : p)) }), enabled ? 'Persona on' : 'Persona off')
+  return (
+    <section>
+      <p className="muted" style={{ maxWidth: 640 }}>
+        Voices fans can choose in the festival app. A persona changes the wording only: facts, sources and actions stay the same, it always says it is an AI, and safety or official messages always come in the neutral official voice.
+      </p>
+      <div className="rows" role="list" style={{ marginTop: 14, maxWidth: 720 }}>
+        {list.map((p) => (
+          <label key={p.id} role="listitem" className="row" style={{ gridTemplateColumns: 'minmax(0, 1fr) auto', cursor: p.authorised ? 'pointer' : 'default' }}>
+            <span style={{ minWidth: 0 }}>
+              <span className="t">{p.name}</span>
+              <span className="c">
+                {p.note}
+                {!p.authorised && <span className="on-paper-needs"> · needs written permission before it can be used</span>}
+              </span>
+            </span>
+            <input type="checkbox" style={{ width: 22, height: 22 }} checked={p.enabled} disabled={!p.authorised} onChange={(e) => set(p.id, e.target.checked)} aria-label={`${p.name} on`} />
+          </label>
+        ))}
+      </div>
+    </section>
   )
 }

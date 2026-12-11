@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ArrowLeft, ArrowRight, ChevronUp, X } from 'lucide-react'
 import { api } from '../../api'
-import { lookup, useData, useScopeDepartments, useStore } from '../../state/store'
+import { useIsStaff, lookup, useData, useScopeDepartments, useStore } from '../../state/store'
 import { AIMark, CortexMark, Ref } from '../../components/ui'
-import { buildQueue, type Decision, type DecisionAction } from '../../lib/queue'
+import { buildMyQueue, buildQueue, type Decision, type DecisionAction } from '../../lib/queue'
 import { ago, clock, deptLoads, duration, inScope, incidentStats, isOpen, projectState, taskStats, useNow } from '../../lib/derive'
 import { AssignDialog } from '../dialogs'
 import { Ground } from './Ground'
@@ -14,7 +14,10 @@ export function Now() {
   const scope = useScopeDepartments()
   const now = useNow(5_000)
   const { inspector, copilotOpen } = useStore()
-  const queue = useMemo(() => buildQueue(d, scope, now), [d, scope, now])
+  const staff = useIsStaff()
+  const userId = useStore((s) => s.userId)
+  // Staff and volunteers get their own work in the deck; managers get the decisions.
+  const queue = useMemo(() => (staff && userId ? buildMyQueue(d, userId, now) : buildQueue(d, scope, now)), [d, scope, now, staff, userId])
   const [idx, setIdx] = useState(0)
   const [hover, setHover] = useState(false)
   const [shift, setShift] = useState(false)
@@ -83,6 +86,15 @@ function DecisionCard({ decision: x, hasMore, compact = false, onExpand }: { dec
     if (a.type === 'open') return open(a.ref)
     if (a.type === 'reply') return navigate(`/messages/${a.personId}`)
     if (a.type === 'assign') return setAssigning(a.incidentId)
+    if (a.type === 'progress') {
+      setBusy(true)
+      const r = a.ref
+      if (r.type === 'incident' && a.status === 'resolved') await run(() => api.incidents.resolve(r.id, 'Fixed, closed from the field'), 'Closed. Thanks!')
+      else if (r.type === 'incident') await run(() => api.incidents.update(r.id, { status: a.status as 'acknowledged' | 'in_progress' }), a.label)
+      else await run(() => api.tasks.update(r.id, { status: a.status as 'acknowledged' | 'in_progress' | 'done' }), a.label)
+      setBusy(false)
+      return
+    }
     setBusy(true)
     await run(() => api.insights.decide(a.id, 'accepted'), `Done: ${a.label}`)
     setBusy(false)
