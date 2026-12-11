@@ -10,10 +10,13 @@
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { Cpu, DoorOpen, HeartPulse, Mic, Shield, type LucideIcon } from 'lucide-react'
-import type { EntityRef, Incident, Point, PointKind, Zone } from '../../api'
-import { bbox, centroid, inset, ZONE_FILL, zoneContents, type XY } from './scenery'
+import { POINT_ICON } from './pointIcons'
+import type { EntityRef, Incident, Point, Zone } from '../../api'
+import { bbox, centroid, inset, zoneContents, type XY } from './scenery'
 import { islandModels, shadeHex, unitGeometries, type GeoKey, type Model } from './models'
+import { createLook } from './look'
+import { loadAssets, type AssetLib } from './assets'
+import { AMBIENT, animatedDepth, type Motion } from './ambient'
 
 export interface PlanTransform {
   k: number
@@ -45,6 +48,8 @@ export interface Zone3DProps {
   incidents: Incident[]
   troubled: Set<string>
   focus: string | null
+  /** An incident to fly in close on, within the focused zone (null = the whole zone). */
+  point?: { id: string; x: number; y: number } | null
   W: number
   H: number
   /** The transform the SVG plan is drawn with right now (screen = ground × k + t). */
@@ -62,9 +67,10 @@ export interface Zone3DProps {
   compass?: RefObject<HTMLElement | null>
   /** The slow tour stopped (the viewer took the camera). */
   onTourEnd?: () => void
+  /** WebGL could not start: the caller keeps the plan and drops the close-up. */
+  onUnavailable?: () => void
 }
 
-const ICON: Partial<Record<PointKind, LucideIcon>> = { stage: Mic, entrance: DoorOpen, medical: HeartPulse, security: Shield, tech: Cpu }
 const INK = '#1d2433'
 const SIGNAL = '#ff4f1a'
 const FOV = 30
@@ -72,10 +78,17 @@ const ENTER_MS = 1600
 const EXIT_MS = 1150
 /** Turf plus soil, above ground level. */
 const SLAB = 14
+/** The island's rounded top edge rises this far above the slab (ExtrudeGeometry puts the bevel outside its depth). */
+const BEVEL = 0.9
+/** Where things stand: the top of the island, bevel included. */
+const GROUND = SLAB + BEVEL
 /** The rocky underside below it. */
 const UNDER = 20
 // Over-the-shoulder: low above the ground, turned a little, like standing at the zone's south-east corner.
 const CLOSE = { phi: (26 * Math.PI) / 180, theta: (-22 * Math.PI) / 180 }
+/** Close on an incident: lower and tighter, with this radius of context around the spot. */
+const PIN = { phi: (30 * Math.PI) / 180, r: 38 }
+type Pin = { id: string; x: number; y: number }
 const PHI_MIN = (6 * Math.PI) / 180
 const PHI_MAX = (84 * Math.PI) / 180
 const TOUR_RAD_PER_MS = (Math.PI * 2) / 26_000
@@ -151,7 +164,7 @@ export default function Zone3D(props: Zone3DProps) {
   if (focused) lastZone.current = focused
   const zone = focused ?? lastZone.current
   const zoneIncidents = useMemo(() => (zone ? incidents.filter((i) => i.zoneId === zone.id) : []), [incidents, zone])
-  const zonePoints = useMemo(() => (zone ? points.filter((p) => p.zoneId === zone.id && ICON[p.kind]) : []), [points, zone])
+  const zonePoints = useMemo(() => (zone ? points.filter((p) => p.zoneId === zone.id) : []), [points, zone])
 
   // Overlay elements (pins, places, label) are positioned every frame from these refs.
   const pinEls = useRef(new Map<string, HTMLElement>())
@@ -163,7 +176,13 @@ export default function Zone3D(props: Zone3DProps) {
   const world = useRef<ReturnType<typeof createWorld> | null>(null)
 
   useEffect(() => {
-    const w = createWorld(host.current!, live)
+    let w: ReturnType<typeof createWorld>
+    try {
+      w = createWorld(host.current!, live)
+    } catch {
+      live.current.onUnavailable?.()
+      return
+    }
     world.current = w
     if (props.controls) props.controls.current = w.controls
     return () => {
@@ -191,11 +210,12 @@ export default function Zone3D(props: Zone3DProps) {
   useEffect(() => world.current?.resize(W, H), [W, H])
 
   // Focus changes start a flight.
-  useEffect(() => world.current?.fly(focus, live.current.plan), [focus])
+  useEffect(() => world.current?.fly(focus, live.current.plan, live.current.point ?? null), [focus, props.point?.id])
 
   // The frame loop reads the latest props through `live`.
   useEffect(() => {
-    const w = world.current!
+    const w = world.current
+    if (!w) return
     let raf = 0
     const loop = (now: number) => {
       w.frame(now, live.current, { pins: pinEls.current, pois: poiEls.current, label: labelEl.current, overlay: overlayEl.current })
@@ -214,10 +234,10 @@ export default function Zone3D(props: Zone3DProps) {
           </div>
         )}
         {zonePoints.map((p) => {
-          const Icon = ICON[p.kind]!
+          const Icon = POINT_ICON[p.kind]
           return (
             <button key={p.id} className="z3-poi" ref={(el) => void (el ? poiEls.current.set(p.id, el) : poiEls.current.delete(p.id))} onClick={() => onOpen({ type: 'point', id: p.id })} aria-label={p.name} title={p.name}>
-              <Icon size={14} strokeWidth={1.9} />
+              <Icon size={14} strokeWidth={1.75} />
             </button>
           )
         })}
@@ -257,7 +277,7 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.12
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.setClearColor(0x000000, 0)
   renderer.domElement.className = 'z3-canvas'
   host.prepend(renderer.domElement)
@@ -267,7 +287,7 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
 
   // Soft studio light: an environment for bounce, a warm sun with soft shadows, a cool rim from behind.
   const pmrem = new THREE.PMREMGenerator(renderer)
-  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+  let envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
   scene.environment = envTex
   scene.environmentIntensity = 0.55
   const hemi = new THREE.HemisphereLight(0xffffff, 0xcfc6b2, 0.6)
@@ -280,6 +300,8 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
   scene.add(sun, sun.target)
   const rim = new THREE.DirectionalLight(0xcfe0ff, 0.5)
   scene.add(rim, rim.target)
+  // Art direction: festival illustration (look.ts).
+  const look = createLook({ renderer, scene, camera, hemi, sun, rim })
 
   // The island's shadow on the paper far below.
   const floorMat = new THREE.ShadowMaterial({ opacity: 0, color: 0x1d2433 })
@@ -301,7 +323,10 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
   const zonesGroup = new THREE.Group()
   scene.add(zonesGroup)
 
+  /** Something in the scene changed: draw the next frame even if the camera is still. */
+  let dirty = true
   function setZones(zones: Zone[]) {
+    dirty = true
     for (const z of zoneObjs) {
       z.slab.geometry.dispose()
       z.line.geometry.dispose()
@@ -312,9 +337,9 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
     }
     zonesGroup.clear()
     zoneObjs = zones.map((zone) => {
-      const geo = new THREE.ExtrudeGeometry(shape(zone.polygon), { depth: SLAB, bevelEnabled: true, bevelThickness: 0.9, bevelSize: 0.9, bevelSegments: 3, steps: 1 })
+      const geo = new THREE.ExtrudeGeometry(shape(zone.polygon), { depth: SLAB, bevelEnabled: true, bevelThickness: BEVEL, bevelSize: BEVEL, bevelSegments: 3, steps: 1 })
       const top = new THREE.MeshStandardMaterial({ color: INK, roughness: 0.95, transparent: true, opacity: 0.025, depthWrite: false })
-      const side = new THREE.MeshStandardMaterial({ map: strata(ZONE_FILL[zone.kind]), roughness: 1, transparent: true, opacity: 0 })
+      const side = new THREE.MeshStandardMaterial({ map: strata(look.zoneFill(zone.kind)), roughness: 1, transparent: true, opacity: 0 })
       const slab = new THREE.Mesh(geo, [top, side])
       slab.rotation.x = -Math.PI / 2
       slab.castShadow = true
@@ -325,7 +350,7 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
       const lineMat = new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: 1, toneMapped: false })
       const line = new THREE.LineLoop(lineGeo, lineMat)
       zonesGroup.add(group, line)
-      return { zone, fill: new THREE.Color(ZONE_FILL[zone.kind]), group, slab, top, side, line, lineMat }
+      return { zone, fill: new THREE.Color(look.zoneFill(zone.kind)), group, slab, top, side, line, lineMat }
     })
   }
 
@@ -341,8 +366,31 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
   let lastPose = ''
   let focusBox: ReturnType<typeof bbox> | null = null
   let focusPoly: XY[] = []
+  /** The CC0 model kits, once loaded. */
+  let lib: AssetLib | null = null
+  let focusArgs: [Zone | null, Point[], XY[][]] = [null, [], []]
+  let disposed = false
+
+  // Stage lights: two beams in the LED colours, hanging from the roof edge, sweeping over the crowd.
+  const beamGeo = (() => {
+    const g = new THREE.ConeGeometry(1, 1, 40, 8, true).translate(0, -0.5, 0) // apex at 0, opening downwards
+    const pos = g.attributes.position
+    const col = new Float32Array(pos.count * 3)
+    for (let i = 0; i < pos.count; i++) col.fill(Math.pow(1 + pos.getY(i), 1.6), i * 3, i * 3 + 3) // bright at the lamp, gone at the floor
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+    return g
+  })()
+  const beamMats = ['#8FD8EC', '#A9A6FF'].map(
+    (color) => new THREE.MeshBasicMaterial({ color, vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }),
+  )
+  const beams = new THREE.Group()
+  beams.userData.noAO = true
+  island.add(beams)
+  let beamPivots: THREE.Group[] = []
 
   function clearIsland() {
+    beams.clear()
+    beamPivots = []
     for (const b of batches) {
       island.remove(b.mesh)
       b.mesh.dispose()
@@ -359,6 +407,8 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
   }
 
   function setFocusZone(zone: Zone | null, points: Point[], paths: XY[][]) {
+    focusArgs = [zone, points, paths]
+    dirty = true
     clearIsland()
     lastPose = ''
     focusBox = zone ? bbox(zone.polygon) : null
@@ -381,23 +431,49 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
     rock(inset(focusPoly, 9), UNDER * 0.45, -UNDER, '#5F5444')
 
     // Everything standing on it, batched by shape.
-    models = islandModels(zoneContents(zone, points, paths), c, radius)
+    const has = lib ? (name: string) => lib!.models.has(name) : null
+    const contents = zoneContents(zone, points, paths)
+    models = islandModels(contents, c, radius, has)
+    AMBIENT.beat.value = zone.kind === 'stage' ? 1 : 0
+    const stagePiece = contents.pieces.find((p) => p.t === 'stage')
+    if (stagePiece && stagePiece.t === 'stage') {
+      const holder = new THREE.Group()
+      holder.position.set(stagePiece.x, GROUND, stagePiece.y)
+      holder.rotation.y = stagePiece.rot
+      beamPivots = [-1, 1].map((side, k) => {
+        const pivot = new THREE.Group()
+        pivot.position.set(side * stagePiece.w * 0.3, stagePiece.h - 1.2, stagePiece.d / 2 - 0.6)
+        pivot.rotation.order = 'YXZ'
+        const len = stagePiece.h * 1.3 // ends about where the crowd stands
+        const cone = new THREE.Mesh(beamGeo, beamMats[k])
+        cone.scale.set(len * 0.16, len, len * 0.16)
+        cone.raycast = () => {} // light, not scenery: never in the way of a click
+        pivot.add(cone)
+        holder.add(pivot)
+        return pivot
+      })
+      beams.add(holder)
+    }
     const q = new THREE.Quaternion()
     const yAxis = new THREE.Vector3(0, 1, 0)
-    bases = models.map((m) => new THREE.Matrix4().compose(new THREE.Vector3(m.x, SLAB, m.z), q.setFromAxisAngle(yAxis, m.rot).clone(), new THREE.Vector3(1, 1, 1)))
-    const groups = new Map<string, { geo: GeoKey; glow: boolean; items: { model: number; local: THREE.Matrix4; color: string }[] }>()
+    bases = models.map((m) => new THREE.Matrix4().compose(new THREE.Vector3(m.x, GROUND, m.z), q.setFromAxisAngle(yAxis, m.rot).clone(), new THREE.Vector3(1, 1, 1)))
+    const groups = new Map<string, { geo: Model['parts'][number]['geo']; glow: boolean; items: { model: number; local: THREE.Matrix4; color: string; kind: string }[] }>()
     models.forEach((m, mi) =>
       m.parts.forEach((p) => {
         const key = `${p.geo}|${p.glow ? 1 : 0}`
         let g = groups.get(key)
         if (!g) groups.set(key, (g = { geo: p.geo, glow: !!p.glow, items: [] }))
-        g.items.push({ model: mi, local: p.m, color: p.color })
+        g.items.push({ model: mi, local: p.m, color: p.color, kind: m.kind })
       }),
     )
     const col = new THREE.Color()
     for (const g of groups.values()) {
-      const mesh = new THREE.InstancedMesh(geos[g.geo], g.glow ? glowMat : stdMat, g.items.length)
-      g.items.forEach((it, i) => mesh.setColorAt(i, col.set(it.color)))
+      const kit = g.geo.startsWith('asset:') ? lib?.models.get(g.geo.slice(6)) : undefined
+      if (g.geo.startsWith('asset:') && !kit) continue
+      const mesh = kit ? new THREE.InstancedMesh(kit.geometry, kit.material, g.items.length) : new THREE.InstancedMesh(geos[g.geo as GeoKey], g.glow ? glowMat : stdMat, g.items.length)
+      const motion = kit?.material.userData.motion as Motion | undefined
+      if (motion) mesh.customDepthMaterial = animatedDepth(motion)
+      g.items.forEach((it, i) => mesh.setColorAt(i, col.set(look.tint(it.color, g.geo, g.glow, it.kind))))
       mesh.castShadow = !g.glow
       mesh.receiveShadow = !g.glow
       mesh.frustumCulled = false
@@ -446,12 +522,24 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
     under.scale.y = Math.max(1e-4, rise)
   }
 
+  // ---------- the context ring around an incident in close-up ----------
+  const focusRingMat = new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })
+  const focusDiscMat = new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0, depthWrite: false, toneMapped: false })
+  const focusRing = new THREE.Group()
+  focusRing.add(
+    new THREE.Mesh(new THREE.CircleGeometry(PIN.r, 96).rotateX(-Math.PI / 2), focusDiscMat),
+    new THREE.Mesh(new THREE.RingGeometry(PIN.r - 0.7, PIN.r, 128).rotateX(-Math.PI / 2), focusRingMat),
+  )
+  focusRing.visible = false
+  scene.add(focusRing)
+
   // ---------- incidents and places standing on the island ----------
   const marks = new THREE.Group()
   scene.add(marks)
   const stemGeo = new THREE.CylinderGeometry(0.55, 0.55, 1, 8)
   let stems: { id: string; top: THREE.Vector3; ring?: THREE.Mesh }[] = []
   function setIncidents(list: Incident[]) {
+    dirty = true
     marks.children.filter((c) => c.userData.kind === 'incident').forEach((c) => marks.remove(c))
     stems = list.map((i) => {
       const r = severityR(i)
@@ -459,7 +547,7 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
       const lift = crit ? 46 : i.priority === 'low' ? 24 : 34
       const g = new THREE.Group()
       g.userData.kind = 'incident'
-      g.position.set(i.x, SLAB + 0.3, i.y)
+      g.position.set(i.x, GROUND + 0.3, i.y)
       const color = crit ? SIGNAL : INK
       const foot = new THREE.Mesh(new THREE.CircleGeometry(r + 4, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: crit ? 0.32 : 0.2, depthWrite: false, toneMapped: false }))
       const edge = new THREE.Mesh(new THREE.RingGeometry(r + 3.2, r + 4.6, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, toneMapped: false }))
@@ -478,16 +566,17 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
       }
       g.scale.setScalar(1e-4)
       marks.add(g)
-      return { id: i.id, top: new THREE.Vector3(i.x, SLAB + lift, i.y), ring }
+      return { id: i.id, top: new THREE.Vector3(i.x, GROUND + lift, i.y), ring }
     })
   }
   let posts: { id: string; top: THREE.Vector3 }[] = []
   function setPosts(list: Point[]) {
+    dirty = true
     marks.children.filter((c) => c.userData.kind === 'post').forEach((c) => marks.remove(c))
     posts = list.map((p) => {
       const g = new THREE.Group()
       g.userData.kind = 'post'
-      g.position.set(p.x, SLAB, p.y)
+      g.position.set(p.x, GROUND, p.y)
       const pole = new THREE.Mesh(stemGeo, inkMat)
       pole.scale.set(0.7, 20, 0.7)
       pole.position.y = 10
@@ -495,7 +584,7 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
       g.add(pole)
       g.scale.setScalar(1e-4)
       marks.add(g)
-      return { id: p.id, top: new THREE.Vector3(p.x, SLAB + 22, p.y) }
+      return { id: p.id, top: new THREE.Vector3(p.x, GROUND + 22, p.y) }
     })
   }
 
@@ -504,6 +593,7 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
   let W = 1
   let H = 1
   function resize(w: number, h: number) {
+    dirty = true
     W = Math.max(1, w)
     H = Math.max(1, h)
     renderer.setSize(W, H, false)
@@ -511,6 +601,7 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
     renderer.domElement.style.height = `${H}px`
     camera.aspect = W / H
     camera.updateProjectionMatrix()
+    look.resize(W, H)
   }
   const tanHalf = Math.tan(((FOV / 2) * Math.PI) / 180)
 
@@ -521,20 +612,30 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
   const corners: THREE.Vector3[] = []
   let fitKey = ''
   let fitD = 0
-  const closeCam = (f: Frame): Cam => {
+  const closeCam = (f: Frame, pt: Pin | null = null): Cam => {
     const b = focusBox!
-    const c: Cam = { x: (b.x0 + b.x1) / 2, z: (b.y0 + b.y1) / 2, y: SLAB, d: 0, phi: CLOSE.phi, theta: CLOSE.theta, ox: W / 2 - (f.x + f.w / 2), oy: H / 2 - (f.y + f.h / 2) }
-    const key = [b.x0, b.y0, b.x1, b.y1, f.x, f.y, f.w, f.h, W, H].map(Math.round).join()
+    // On an incident: a tighter, lower shot centred on its spot, with a ring of context around it.
+    const cx = pt ? pt.x : (b.x0 + b.x1) / 2
+    const cz = pt ? pt.y : (b.y0 + b.y1) / 2
+    // Look at an incident from the middle of its zone, so the buildings at the island's edge stand behind it, not in front.
+    const theta = pt ? Math.atan2((b.x0 + b.x1) / 2 - pt.x, (b.y0 + b.y1) / 2 - pt.y) : CLOSE.theta
+    const c: Cam = { x: cx, z: cz, y: GROUND, d: 0, phi: pt ? PIN.phi : CLOSE.phi, theta, ox: W / 2 - (f.x + f.w / 2), oy: H / 2 - (f.y + f.h / 2) }
+    const key = [b.x0, b.y0, b.x1, b.y1, f.x, f.y, f.w, f.h, W, H].map(Math.round).join() + (pt ? `@${pt.id}` : '')
     if (key !== fitKey) {
       corners.length = 0
-      for (const x of [b.x0, b.x1]) for (const z of [b.y0, b.y1]) corners.push(new THREE.Vector3(x, SLAB, z))
+      if (pt) {
+        for (const dx of [-PIN.r, PIN.r]) for (const dz of [-PIN.r, PIN.r]) corners.push(new THREE.Vector3(pt.x + dx, GROUND, pt.y + dz))
+        corners.push(new THREE.Vector3(pt.x, GROUND + 40, pt.y)) // room for the pin standing on it
+      }
+      // The whole island fits, rocky underside included.
+      else for (const x of [b.x0, b.x1]) for (const z of [b.y0, b.y1]) for (const y of [GROUND, -UNDER]) corners.push(new THREE.Vector3(x, y, z))
       const fits = (d: number) => {
         place({ ...c, d })
         return corners.every((p) => {
           v.copy(p).project(camera)
           const sx = ((v.x + 1) / 2) * W
           const sy = ((1 - v.y) / 2) * H
-          return v.z < 1 && sx >= f.x && sx <= f.x + f.w && sy >= f.y + 40 && sy <= f.y + f.h + 20
+          return v.z < 1 && sx >= f.x && sx <= f.x + f.w && sy >= f.y + 40 && sy <= f.y + f.h - 6
         })
       }
       let lo = 20
@@ -544,7 +645,7 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
         if (fits(mid)) hi = mid
         else lo = mid
       }
-      fitD = hi * 0.88
+      fitD = hi
       fitKey = key
     }
     return { ...c, d: fitD }
@@ -557,6 +658,8 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
     const s = Math.sin(c.phi)
     camera.up.set(-Math.sin(c.theta) * s, Math.cos(c.phi) + 1e-6, -Math.cos(c.theta) * s).normalize()
     camera.lookAt(c.x, c.y, c.z)
+    // lookAt only sets the rotation; projecting points (the fit, the overlay) needs the matrices now, not at the next render.
+    camera.updateMatrixWorld()
     camera.near = Math.max(1, c.d * 0.04)
     camera.far = c.d * 8 + 3000
     camera.setViewOffset(W, H, c.ox, c.oy, W, H)
@@ -569,6 +672,25 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
   let goal = zero()
   let cur = zero()
   let lastNow = 0
+  // Ambient life (ambient.ts): runs in a close-up, settles after 30 s without input, never under reduced motion
+  // (`?ambient=1` overrides that, for review).
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const forceAmbient = new URLSearchParams(window.location.search).get('ambient') === '1'
+  let lastInput = performance.now()
+  let ambientLast = 0
+  const poke = () => {
+    lastInput = performance.now()
+  }
+  host.addEventListener('pointermove', poke, { passive: true })
+  host.addEventListener('pointerdown', poke, { passive: true })
+  host.addEventListener('wheel', poke, { passive: true })
+  // Keys count only when they are not typing into a field elsewhere on the page.
+  const pokeKey = (e: KeyboardEvent) => {
+    const t = e.target as HTMLElement | null
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
+    poke()
+  }
+  window.addEventListener('keydown', pokeKey)
   let tour = false
   function resetNav(hard = false) {
     // Keep the heading's whole turns, so resetting never spins the long way round.
@@ -620,7 +742,7 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
     clampGoal()
   }
   const ray = new THREE.Raycaster()
-  const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -SLAB)
+  const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -GROUND)
   const hit = new THREE.Vector3()
   /** Zoom by factor f (<1 = closer), keeping the ground under the screen point (sx, sy) where it is. */
   function zoomAt(f: number, sx?: number, sy?: number) {
@@ -704,6 +826,11 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
     resetNav()
   })
   el.addEventListener('contextmenu', (e) => e.preventDefault())
+  // If the GPU drops the context, give the plan back rather than showing a dead canvas.
+  el.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault()
+    live.current.onUnavailable?.()
+  })
 
   const controls: Zone3DControls = {
     zoomBy: (f) => {
@@ -733,22 +860,52 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
       tour = on && !!target
     },
   }
+  // Every control counts as input for the ambient life (it settles after 30 s without any).
+  for (const k of Object.keys(controls) as (keyof Zone3DControls)[]) {
+    const fn = controls[k] as (...args: unknown[]) => void
+    ;(controls as unknown as Record<string, (...args: unknown[]) => void>)[k] = (...args) => {
+      poke()
+      fn(...args)
+    }
+  }
 
   // ---------- flight ----------
   let target: string | null = null
+  let pin: Pin | null = null
+  /** The framed shot, eased towards its latest fit so a change of free space never jumps. */
+  let base: Cam | null = null
   let lastFocus: string | null = null
   let m = 0 // 0 = plan, 1 = close-up
   let flight: { dir: 1 | -1; start: number; from: Cam; m0: number } | null = null
   let shown: Cam | null = null
   let idle = true
+  let lastPropsKey = ''
+  let baseMoving = false
+  let ringAlpha = 0
 
-  function fly(next: string | null, plan: PlanTransform) {
-    if (next === target) return
-    if (next) lastFocus = next
+  function fly(next: string | null, plan: PlanTransform, pt: Pin | null = null) {
+    if (next === target && (pt?.id ?? null) === (pin?.id ?? null)) return
+    poke()
+    if (next) {
+      lastFocus = next
+      askAssets()
+    }
+    const reframe = !!next && next === target // same zone: from the whole island to an incident, or back
     target = next
+    pin = next ? pt : null
+    dirty = true
     idle = false
-    if (next && !shown) resetNav(true)
+    base = null
+    if (next) {
+      stopTour()
+      resetNav(true)
+    }
     if (!next) stopTour()
+    if (reframe) {
+      // Stay in the close-up (m stays 1) and only move the camera.
+      flight = { dir: 1, start: NaN, from: shown ?? closeCam(live.current.frame, null), m0: m }
+      return
+    }
     // From wherever the camera is now, so a flight can be interrupted halfway. The clock starts
     // after the first frame is drawn (it matches the plan exactly), so a one-off cost never shows as a jump.
     flight = { dir: next ? 1 : -1, start: NaN, from: shown ?? planCam(plan), m0: m }
@@ -767,7 +924,7 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
       const dur = flight.dir > 0 ? ENTER_MS : EXIT_MS
       if (Number.isNaN(flight.start)) flight.start = now + 1
       const u = clamp01((now - flight.start) / dur)
-      const to = flight.dir > 0 && focusBox ? closeCam(p.frame) : planCam(p.plan)
+      const to = flight.dir > 0 && focusBox ? closeCam(p.frame, pin) : planCam(p.plan)
       const f = flight.from
       // Position and zoom move first; the tilt follows (on the way in) or leads (on the way out).
       const ePos = inOutCubic(u)
@@ -805,16 +962,40 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
         }
       }
     } else {
-      cam = target && focusBox ? withNav(closeCam(p.frame), now) : planCam(p.plan)
+      if (target && focusBox) {
+        const want = closeCam(p.frame, pin)
+        const dt = lastNow ? Math.min(64, now - lastNow) : 16
+        if (!base) base = { ...want }
+        else {
+          const a = 1 - Math.exp(-dt / 200)
+          for (const k of ['x', 'z', 'y', 'phi', 'theta', 'ox', 'oy'] as const) base[k] += (want[k] - base[k]) * a
+          base.d = Math.exp(Math.log(base.d) + (Math.log(want.d) - Math.log(base.d)) * a)
+        }
+        baseMoving = Math.abs(base.d / want.d - 1) > 1e-3 || Math.abs(base.ox - want.ox) + Math.abs(base.oy - want.oy) + Math.abs(base.x - want.x) + Math.abs(base.z - want.z) > 0.05
+        cam = withNav(base, now)
+      } else cam = planCam(p.plan)
     }
     shown = cam
+    // Draw only when something moves or changes: a flight, the camera easing, the tour, a pulsing
+    // critical ring, new data or a new frame. A still close-up costs nothing.
+    const propsKey = `${p.frame.x}|${p.frame.y}|${p.frame.w}|${p.frame.h}|${[...p.troubled].join()}`
+    const easing = (Object.keys(cur) as (keyof Nav)[]).some((k) => Math.abs(goal[k] - cur[k]) > 1e-4)
+    const pulsing = stems.some((s) => s.ring) && m > 0.78
+    const ringFading = Math.abs((pin ? 1 : 0) - ringAlpha) > 0.01
+    const ambient = !!target && m > 0.6 && !document.hidden && (forceAmbient || !reduceMotion.matches) && now - lastInput < 30_000
+    if (ambient) AMBIENT.time.value += Math.min(64, ambientLast ? now - ambientLast : 16) / 1000
+    ambientLast = ambient ? now : 0
+    if (!flight && !tour && !easing && !baseMoving && !ringFading && !pulsing && !ambient && !dirty && propsKey === lastPropsKey) return
+    dirty = false
+    lastPropsKey = propsKey
     place(cam)
     const canNavigate = !!target && !flight
     el.style.pointerEvents = canNavigate ? 'auto' : 'none'
     el.style.cursor = canNavigate ? (drag === 'pan' ? 'move' : drag ? 'grabbing' : 'grab') : ''
 
     // ----- choreography, all from m -----
-    const others = 1 - smooth(win(0.04, 0.42, m))
+    // Other zones fade away, or stay as faint context in looks that keep the neighbourhood.
+    const others = Math.max(look.context * smooth(win(0.3, 0.9, m)), 1 - smooth(win(0.04, 0.42, m)))
     const rise = outCubic(win(0.22, 0.78, m))
     const pop = win(0.42, 1, m)
     const people = win(0.66, 0.98, m)
@@ -833,22 +1014,34 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
       z.group.visible = vis > 0.003
       z.line.visible = vis > 0.003
       z.group.scale.y = Math.max(1e-4, r)
-      // Plan look (ink at 2.5% on paper) → the zone's color.
-      z.top.color.copy(inkColor).lerp(z.fill, r)
-      z.top.opacity = (0.025 + 0.975 * r) * vis
+      // Plan look (ink at 2.5% on paper) → the zone's color. Neighbours kept as context take on their colour, softly.
+      const ctx = focusedZone ? 0 : look.context * smooth(win(0.3, 0.9, m))
+      z.top.color.copy(inkColor).lerp(z.fill, focusedZone ? r : ctx > 0 ? 1 : 0)
+      z.top.opacity = focusedZone ? (0.025 + 0.975 * r) * vis : Math.max(0.025 * vis, ctx)
       z.top.depthWrite = r > 0.9
       z.top.transparent = r < 0.99
       z.side.opacity = r * vis
       z.side.transparent = r < 0.99
-      z.line.position.y = SLAB * r + 0.3
+      z.line.position.y = GROUND * r + 0.05
       z.lineMat.color.set(p.troubled.has(z.zone.id) && focusedZone ? SIGNAL : INK)
-      z.lineMat.opacity = vis * (focusedZone ? 1 - 0.55 * r : 1)
+      z.lineMat.opacity = vis * (focusedZone ? 1 - 0.55 * r : 1 - (look.context ? 0.55 * smooth(win(0.3, 0.9, m)) : 0))
     }
     floorMat.opacity = 0.16 * rise
     island.visible = rise > 0.001
     poseIsland(pop, people, rise)
 
     for (const c of marks.children) c.scale.setScalar(Math.max(1e-4, outBack(marksIn)))
+    // Stage beams sweep slowly, out of step with each other.
+    const t = AMBIENT.time.value
+    beams.visible = marksIn > 0.01
+    beamPivots.forEach((pv, k) => pv.rotation.set(-(0.72 + 0.14 * Math.sin(t * 0.61 + k * 2.1)), (k ? 1 : -1) * 0.22 + 0.42 * Math.sin(t * 0.43 + k * Math.PI), 0))
+    for (const mat of beamMats) mat.opacity = 0.2 * marksIn
+    // The ring fades in once the camera has landed on the incident, and out when it leaves.
+    ringAlpha += ((pin && !flight ? marksIn : 0) - ringAlpha) * 0.12
+    focusRing.visible = ringAlpha > 0.01
+    if (pin) focusRing.position.set(pin.x, GROUND + 0.2, pin.y)
+    focusRingMat.opacity = 0.4 * ringAlpha
+    focusDiscMat.opacity = 0.14 * ringAlpha
     // The critical ring pulses on the ground, the one loop the design allows.
     const pulse = (now % 2400) / 2400
     for (const s of stems) {
@@ -858,7 +1051,8 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
       ;(s.ring.material as THREE.MeshBasicMaterial).opacity = (1 - win(0, 0.8, pulse)) * marksIn
     }
 
-    renderer.render(scene, camera)
+    look.render(m)
+    adapt(now)
 
     // ----- overlay: glyphs on top of stems, icons on top of posts, the zone name, the compass -----
     const toScreen = (pt: THREE.Vector3) => {
@@ -887,13 +1081,47 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
       const mids: [number, number][] = [[(b.x0 + b.x1) / 2, b.y0], [(b.x0 + b.x1) / 2, b.y1], [b.x0, (b.y0 + b.y1) / 2], [b.x1, (b.y0 + b.y1) / 2]]
       let best: readonly [number, number] = [0, Infinity]
       for (const [x, z] of mids) {
-        const sp = toScreen(new THREE.Vector3(x, SLAB, z))
+        const sp = toScreen(new THREE.Vector3(x, GROUND, z))
         if (sp[1] < best[1]) best = sp
       }
       els.label.style.transform = `translate(${best[0]}px, ${best[1] - 22 - 10 * (1 - marksIn)}px) translate(-50%, -100%)`
+      // On an incident the island's edge is out of frame; the Back button already names the zone.
+      els.label.style.opacity = pin ? '0' : '1'
     }
     const needle = p.compass?.current
     if (needle) needle.style.transform = `rotate(${cam.theta}rad)`
+  }
+
+  // ---------- adaptive quality: hold 60 fps ----------
+  // While frames come back to back (a flight, a turn, the tour), measure their spacing. Over ~19ms on
+  // average (under ~52 fps) steps the quality down a tier; well under budget for a while steps it back up.
+  // Gaps over 100ms are a paused or background tab, not a slow GPU, and are ignored.
+  let lastDraw = 0
+  let samples: number[] = []
+  let goodWindows = 0
+  const hud = new URLSearchParams(window.location.search).get('hud') === '1' ? document.createElement('div') : null
+  if (hud) {
+    hud.className = 'z3-hud'
+    host.append(hud)
+  }
+  function adapt(now: number) {
+    const gap = now - lastDraw
+    lastDraw = now
+    if (gap <= 0 || gap > 100) return
+    samples.push(gap)
+    if (samples.length < 40) return
+    const avg = samples.reduce((a, b) => a + b, 0) / samples.length
+    samples = []
+    if (hud) hud.textContent = `${Math.round(1000 / avg)} fps · tier ${look.tier}`
+    if (avg > 19) {
+      goodWindows = 0
+      look.setTier(look.tier + 1)
+      dirty = true
+    } else if (avg < 13 && ++goodWindows >= 4) {
+      goodWindows = 0
+      look.setTier(look.tier - 1)
+      dirty = true
+    }
   }
 
   /** Compile every shader the close-up uses, and allocate the shadow map, while nothing is on screen. */
@@ -923,12 +1151,57 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
     renderer.clear()
   }
 
+  // The kits load with the first close-up (not with the page); when they arrive: light with the morning
+  // sky, compile their materials, rebuild the island on them. Until then, or if they fail, shapes stand in.
+  let assetsAsked = false
+  const askAssets = () => {
+    if (assetsAsked) return
+    assetsAsked = true
+    void loadAssets().then(onAssets, () => {
+      assetsAsked = false
+    })
+  }
+  const onAssets = (loaded: AssetLib) => {
+    if (disposed || !loaded) return
+    lib = loaded
+    if (loaded.sky) {
+      const env = pmrem.fromEquirectangular(loaded.sky).texture
+      envTex.dispose()
+      envTex = env
+      scene.environment = env
+    }
+    const probe = new THREE.Group()
+    const seen = new Set<THREE.Material>()
+    for (const m of loaded.models.values()) {
+      if (seen.has(m.material)) continue
+      seen.add(m.material)
+      const inst = new THREE.InstancedMesh(m.geometry, m.material, 1)
+      inst.setColorAt(0, new THREE.Color('#FFFFFF'))
+      inst.castShadow = inst.receiveShadow = true
+      probe.add(inst)
+    }
+    scene.add(probe)
+    renderer.compile(scene, camera)
+    scene.remove(probe)
+    probe.children.forEach((c) => (c as THREE.InstancedMesh).dispose())
+    if (focusArgs[0]) setFocusZone(...focusArgs)
+    dirty = true
+  }
+
   function dispose() {
+    disposed = true
+    look.dispose()
     clearIsland()
     renderer.dispose()
     el.remove()
     Object.values(geos).forEach((g) => g.dispose())
     stemGeo.dispose()
+    beamGeo.dispose()
+    beamMats.forEach((mm) => mm.dispose())
+    host.removeEventListener('pointermove', poke)
+    host.removeEventListener('pointerdown', poke)
+    host.removeEventListener('wheel', poke)
+    window.removeEventListener('keydown', pokeKey)
     stdMat.dispose()
     glowMat.dispose()
     inkMat.dispose()

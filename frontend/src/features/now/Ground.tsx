@@ -1,17 +1,17 @@
 import React, { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { Cpu, DoorOpen, HeartPulse, Mic, Minus, Navigation2, Orbit, Plus, RotateCcw, RotateCw, Shield, type LucideIcon } from 'lucide-react'
-import type { EntityRef, Incident, PointKind, Snapshot } from '../../api'
+import { Minus, Navigation2, Orbit, Plus, RotateCcw, RotateCw } from 'lucide-react'
+import type { EntityRef, Incident, Snapshot } from '../../api'
 import { PRIORITIES } from '../../api'
 import { lookup, useData, useStore } from '../../state/store'
 import { isOpen, useNow } from '../../lib/derive'
 import { bbox } from './scenery'
+import { MAJOR_POINTS, POINT_ICON } from './pointIcons'
 import type { Frame, PlanTransform, Zone3DControls } from './Zone3D'
 
 // The close-up is WebGL: loaded on first use, and prefetched while the plan is idle.
 const loadZone3D = () => import('./Zone3D')
 const Zone3D = lazy(loadZone3D)
 
-const ICON: Partial<Record<PointKind, LucideIcon>> = { stage: Mic, entrance: DoorOpen, medical: HeartPulse, security: Shield, tech: Cpu }
 const MINOR = new Set(['food', 'commercial', 'parking', 'entrance', 'backstage', 'service'])
 
 function centroid(poly: [number, number][]) {
@@ -39,7 +39,7 @@ export interface Reserve {
  * WebGL close-up that flies down to that zone alone; Back (or Esc) flies home.
  * The map fits whatever space the deck and sheet leave free, and glides when that space changes.
  */
-export function Ground({ scope, highlight, reserve }: { scope: string[] | null; highlight?: EntityRef; reserve: Reserve }) {
+export function Ground({ scope, highlight, reserve, onCloseup }: { scope: string[] | null; highlight?: EntityRef; reserve: Reserve; onCloseup?: (on: boolean) => void }) {
   const d = useData()
   const { inspector, open, fresh } = useStore()
   const now = useNow(4_000)
@@ -52,6 +52,10 @@ export function Ground({ scope, highlight, reserve }: { scope: string[] | null; 
   const [flying, setFlying] = useState(false)
   // While the 3D view is up, the plan stays exactly where it was when the flight began.
   const [frozen, setFrozen] = useState<PlanTransform | null>(null)
+  // WebGL can be missing or fail; then a zone simply opens its sheet and the plan stays.
+  const [glOk, setGlOk] = useState(true)
+  // Keyboard focus goes back to the zone the viewer came from when the close-up ends.
+  const returnTo = useRef<string | null>(null)
   // The viewer's own zoom and pan on the plan, on top of the fit.
   const [view, setView] = useState({ s: 1, ux: 0, uy: 0 })
   const [dragging, setDragging] = useState(false)
@@ -82,6 +86,28 @@ export function Ground({ scope, highlight, reserve }: { scope: string[] | null; 
 
   // Fetch the 3D code and build its scene while nothing is happening, so the first flight starts at once.
   const [ready, setReady] = useState(false)
+  // The decision card's real height (it grows with its content), so nothing is ever drawn under it.
+  const [deckBox, setDeckBox] = useState({ w: 528, h: 330 })
+  useLayoutEffect(() => {
+    const el = document.querySelector('.deck')
+    if (!el) return
+    const measure = () => {
+      const r = el.getBoundingClientRect()
+      const top = box.current?.getBoundingClientRect().bottom ?? window.innerHeight
+      setDeckBox((b) => {
+        const next = { w: Math.round(r.right + 20), h: Math.round(top - r.top + 16) }
+        return b.w === next.w && b.h === next.h ? b : next
+      })
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    window.addEventListener('resize', measure)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [])
   useEffect(() => {
     const idle = (window as Window & { requestIdleCallback?: (f: () => void) => number }).requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 1500))
     idle(() => void loadZone3D().then(() => setReady(true)))
@@ -89,18 +115,76 @@ export function Ground({ scope, highlight, reserve }: { scope: string[] | null; 
 
   const { width: GW, height: GH, paths } = d.festival.grounds
   const { w: W, h: H } = size ?? { w: 0, h: 0 }
-  const availW = Math.max(200, W - reserve.left - reserve.right)
-  const availH = Math.max(200, H - reserve.bottom - 16)
   // Fit what the plan shows (zones and paths), keeping clear of the stats line at the top.
   const extent = useMemo(() => {
     const all = [...d.zones.flatMap((z) => z.polygon), ...paths.flat()] as [number, number][]
     return all.length ? bbox(all) : { x0: 0, y0: 0, x1: GW, y1: GH }
   }, [d.zones, paths, GW, GH])
-  const top = 48
-  const pad = 24
-  const k = Math.min(availW / (extent.x1 - extent.x0 + pad * 2), (availH - top) / (extent.y1 - extent.y0 + pad * 2))
-  const cx = reserve.left + availW / 2
-  const cy = 8 + top + (availH - top) / 2
+  // The map's free area, shared by the plan and the close-up: below the stats line and the top buttons,
+  // above the WhatsApp line, beside the decision card when there is room (else above it), and left of
+  // the navigation rail. Nothing is drawn under text.
+  const railW = 60
+  const deckW = deckBox.w
+  const deckH = deckBox.h
+  const areaR = W - reserve.right - railW
+  const toolsW = focus ? 300 : view.s !== 1 || view.ux !== 0 || view.uy !== 0 ? 130 : 0
+  // Top buttons share the stats line's row only when they clear it; otherwise they get a row of their own.
+  const toolsRow2 = toolsW > 0 && areaR + railW - 20 - toolsW < 530
+  const areaY = toolsRow2 ? 136 : 88
+  const pad = 16
+  const fitK = (a: Frame) => Math.min(a.w / (extent.x1 - extent.x0 + pad * 2), a.h / (extent.y1 - extent.y0 + pad * 2))
+  const box2 = (x: number, bottom: number): Frame => ({ x, y: areaY, w: Math.max(200, areaR - x), h: Math.max(160, bottom - areaY) })
+  // Two ways to keep clear of the decision card: beside it, or above it. Take whichever shows the map larger.
+  const beside = box2(Math.max(reserve.left, deckW), H - 108)
+  const above = box2(reserve.left + 20, H - Math.max(reserve.bottom, deckH))
+  const besideDeck = !reserve.bottom && W - reserve.right - deckW - railW >= 300 && fitK(beside) >= fitK(above)
+  const area = besideDeck ? beside : above
+  // A third way for the plan only: use the whole width, as large as it can be while no zone edge touches the
+  // decision card or the WhatsApp line (the site is diagonal, so it often clears the card's corner).
+  const edgeSamples = useMemo(
+    () =>
+      d.zones.flatMap((z) =>
+        z.polygon.flatMap((p, i) => {
+          const q = z.polygon[(i + 1) % z.polygon.length]
+          return [0, 0.2, 0.4, 0.6, 0.8].map((t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t] as const)
+        }),
+      ).concat(
+        paths.flatMap((path) =>
+          path.slice(1).flatMap((q, i) => [0, 0.25, 0.5, 0.75].map((t) => [path[i][0] + (q[0] - path[i][0]) * t, path[i][1] + (q[1] - path[i][1]) * t] as const)),
+        ),
+      ),
+    [d.zones, paths],
+  )
+  const wide = useMemo(() => {
+    if (reserve.bottom || !W || !H) return null
+    const no = [
+      { x0: 0, y0: H - deckH, x1: deckW, y1: H },
+      { x0: W - reserve.right - Math.min(560, W * 0.4), y0: H - 112, x1: W, y1: H },
+    ]
+    const full: Frame = { x: reserve.left + 20, y: areaY, w: areaR - reserve.left - 20, h: H - 24 - areaY }
+    const clearAt = (k: number, tx: number, ty: number) =>
+      edgeSamples.every(([x, y]) => {
+        const sx = x * k + tx
+        const sy = y * k + ty
+        return !no.some((r) => sx > r.x0 - 10 && sx < r.x1 + 10 && sy > r.y0 - 10 && sy < r.y1 + 10)
+      })
+    for (let k = fitK(full); k > 0; k *= 0.97) {
+      // Anchor top right, then centred on the right, then top left.
+      const w = (extent.x1 - extent.x0) * k
+      const h = (extent.y1 - extent.y0) * k
+      for (const [ax, ay] of [[areaR - pad - w, areaY + pad], [areaR - pad - w, full.y + (full.h - h) / 2], [full.x + pad, areaY + pad]]) {
+        const tx = ax - extent.x0 * k
+        const ty = ay - extent.y0 * k
+        if (clearAt(k, tx, ty)) return { k, tx, ty }
+      }
+      if (k < fitK(area)) return null
+    }
+    return null
+  }, [edgeSamples, reserve.bottom, reserve.left, reserve.right, W, H, deckW, deckH, areaY, areaR, extent]) // eslint-disable-line react-hooks/exhaustive-deps
+  const useWide = !!wide && wide.k > fitK(area) * 1.04
+  const k = useWide ? wide!.k : fitK(area)
+  const cx = useWide ? wide!.tx + ((extent.x0 + extent.x1) / 2) * k : area.x + area.w / 2
+  const cy = useWide ? wide!.ty + ((extent.y0 + extent.y1) / 2) * k : area.y + area.h / 2
   const fit: PlanTransform = { k, tx: cx - ((extent.x0 + extent.x1) / 2) * k, ty: cy - ((extent.y0 + extent.y1) / 2) * k }
   const live: PlanTransform = { k: fit.k * view.s, tx: cx + (fit.tx - cx) * view.s + view.ux, ty: cy + (fit.ty - cy) * view.s + view.uy }
   /** Zoom the plan by f around screen point (px, py), keeping the ground under it in place. */
@@ -118,23 +202,74 @@ export function Ground({ scope, highlight, reserve }: { scope: string[] | null; 
   }
   const moved = view.s !== 1 || view.ux !== 0 || view.uy !== 0
   const plan = frozen ?? live
-  // The close-up keeps its zone clear of the decision card: beside it when there is room, else above it.
-  const deckW = Math.min(480, W - 56) + 48
-  const besideDeck = W - reserve.right - deckW >= 380
-  // (and clear of the navigation rail on its right).
-  const frame: Frame = besideDeck
-    ? { x: Math.max(reserve.left, deckW), y: 56, w: W - reserve.right - Math.max(reserve.left, deckW) - 64, h: Math.max(200, availH - 64) }
-    : { x: reserve.left, y: 56, w: availW - 64, h: Math.max(160, availH - 64 - (reserve.bottom ? 0 : 290)) }
+  // Zone names keep a readable size on screen however small the plan is drawn (ground units = px / k).
+  const labelMajor = Math.max(17, 13 / plan.k)
+  const labelMinor = Math.max(13, 11 / plan.k)
+  // Pins and place icons keep their designed on-screen size (and a 32px target) however small the plan is drawn.
+  const markScale = Math.max(1, 1 / plan.k)
+  // Every place has an icon. Stages, gates, medical and security always show; the others (bars, food, toilets,
+  // water, info, shops, tech) give way where they would overlap a pin or another icon, and return as you zoom in.
+  const shownPoints = useMemo(() => {
+    const half = 12 * markScale
+    const taken: { x: number; y: number; r: number }[] = d.incidents.filter(isOpen).map((i) => ({ x: i.x, y: i.y, r: 14 * markScale }))
+    const show = new Set<string>()
+    const order = [...d.points].sort((a, b) => Number(!MAJOR_POINTS.has(a.kind)) - Number(!MAJOR_POINTS.has(b.kind)))
+    for (const p of order) {
+      const major = MAJOR_POINTS.has(p.kind)
+      if (!major && taken.some((t) => Math.abs(t.x - p.x) < t.r + half && Math.abs(t.y - p.y) < t.r + half)) continue
+      taken.push({ x: p.x, y: p.y, r: half })
+      show.add(p.id)
+    }
+    return show
+  }, [d.points, d.incidents, markScale])
+  // Names never collide: major zones (stages, camping) first, then the rest only where they fit.
+  // Hidden names come back as the viewer zooms in.
+  const shownLabels = useMemo(() => {
+    const boxes: { x0: number; y0: number; x1: number; y1: number }[] = []
+    const show = new Set<string>()
+    const order = [...d.zones].sort((a, b) => Number(MINOR.has(a.kind)) - Number(MINOR.has(b.kind)))
+    for (const z of order) {
+      const minor = MINOR.has(z.kind)
+      const size = minor ? labelMinor : labelMajor
+      const c = centroid(z.polygon)
+      const top = Math.min(...z.polygon.map((p) => p[1]))
+      const y = top + (minor ? labelMinor + 4 : labelMajor + 8)
+      const w = z.name.length * size * 0.56 + size * 0.6
+      const box = { x0: c.x - w / 2, y0: y - size, x1: c.x + w / 2, y1: y + size * 0.25 }
+      if (boxes.some((b) => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0)) continue
+      boxes.push(box)
+      show.add(z.id)
+    }
+    return show
+  }, [d.zones, labelMajor, labelMinor])
+  const frame = area
 
-  const go = (zoneId: string | null) => {
-    if (zoneId === focus) return
+  // In a close-up, the camera can also be on one incident (pin) inside the focused zone.
+  const [pin, setPin] = useState<{ id: string; x: number; y: number } | null>(null)
+  const go = (zoneId: string | null, at: { id: string; x: number; y: number } | null = null) => {
+    if (zoneId && !glOk) return
+    if (zoneId === focus) {
+      if ((at?.id ?? null) !== (pin?.id ?? null)) setPin(at)
+      return
+    }
+    if (zoneId) returnTo.current = zoneId
     if (zoneId && !focus) {
       setFrozen(live)
       setFlying(true)
     }
     if (!zoneId) setFrozen(null)
+    setPin(zoneId ? at : null)
     setFocus(zoneId)
   }
+  /** Fly in close on an incident (from the plan or the island) and open it. */
+  /** Fly in close on anything with a spot on the ground (an incident or a place: security post, medical, gate, stage…) and open it. */
+  const flyTo = (ref: { type: 'incident' | 'point'; id: string }) => {
+    const at = ref.type === 'incident' ? d.incidents.find((x) => x.id === ref.id) : d.points.find((x) => x.id === ref.id)
+    open(ref)
+    if (at && glOk) go(at.zoneId, { id: `${ref.type}:${at.id}`, x: at.x, y: at.y })
+  }
+  /** Back one level: a spot → its zone → the site plan. */
+  const back = () => (pin ? setPin(null) : go(null))
 
   // Plan navigation: wheel zooms at the pointer, dragging pans (a drag never counts as a click on a zone).
   const zoomRef = useRef(zoomPlan)
@@ -197,7 +332,7 @@ export function Ground({ scope, highlight, reserve }: { scope: string[] | null; 
       if (e.metaKey || e.ctrlKey || e.altKey) return
       const c = controls.current
       const act: Record<string, () => void> = {
-        Escape: () => !e.defaultPrevented && go(null),
+        Escape: () => !e.defaultPrevented && back(),
         ArrowLeft: () => c?.rotateBy(Math.PI / 8),
         ArrowRight: () => c?.rotateBy(-Math.PI / 8),
         ArrowUp: () => c?.tiltBy(0.1),
@@ -220,6 +355,9 @@ export function Ground({ scope, highlight, reserve }: { scope: string[] | null; 
   useEffect(() => {
     if (!focus) setTour(false)
   }, [focus])
+
+  // Tell the page when a close-up starts or ends (the decision card steps aside meanwhile).
+  useEffect(() => onCloseup?.(!!focus), [focus]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A different site starts from the plan.
   useEffect(() => {
@@ -257,21 +395,18 @@ export function Ground({ scope, highlight, reserve }: { scope: string[] | null; 
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
       if (type === 'zone') choose(id)
-      else open({ type, id })
+      else flyTo({ type, id })
     }
   }
   const focusZone = focus ? d.zones.find((z) => z.id === focus) : undefined
-  // Map tools sit top right of the map; when that would reach the stats line, they drop below it.
-  const toolsEdge = focusZone ? frame.x + frame.w + 64 : reserve.left + availW
-  const toolsRight = W - toolsEdge + 20
-  const toolsW = focusZone ? 300 : moved ? 130 : 0
-  const toolsTop = toolsEdge - 20 - toolsW < 360 ? 64 : 16
-  // The navigation rail runs down the right edge of the map, centred on it.
-  const railH = focusZone ? 6 * 44 + 5 * 6 + 12 : 2 * 44 + 6
-  const railMid = focusZone ? frame.y + frame.h / 2 + 20 : cy
-  // Never under the decision card: when the map sits above the card, so does the rail.
-  const railFloor = H - 16 - (reserve.bottom || (!besideDeck && focusZone ? 300 : 0))
-  const railTop = Math.max(toolsTop + 56, Math.min(railFloor - railH, railMid - railH / 2))
+  // Map tools: buttons top right (in their own row when the stats line is in the way), the rail down the right edge.
+  const toolsRight = W - areaR - railW + 14
+  const toolsTop = toolsRow2 ? 72 : 16
+  // When the area is short, the rail keeps the turning controls and leaves zoom to the wheel and pinch.
+  const fullRailH = focusZone ? 6 * 36 + 5 * 6 + 12 : 2 * 36 + 6
+  const railZoom = area.h >= fullRailH || !focusZone
+  const railH = railZoom ? fullRailH : 4 * 36 + 3 * 6
+  const railTop = Math.max(area.y, Math.min(area.y + area.h - railH, cy - railH / 2))
 
   return (
     <div className="ground" ref={box}>
@@ -291,6 +426,7 @@ export function Ground({ scope, highlight, reserve }: { scope: string[] | null; 
             return (
               <g key={z.id}>
                 <polygon
+                  data-zone={z.id}
                   className={`zone${troubled.has(z.id) ? ' trouble' : ''}${isSel('zone', z.id) ? ' selected' : ''}`}
                   points={z.polygon.map((p) => p.join(',')).join(' ')}
                   onClick={() => choose(z.id)}
@@ -299,15 +435,15 @@ export function Ground({ scope, highlight, reserve }: { scope: string[] | null; 
                   role="button"
                   aria-label={`${z.name}${count ? `, ${count} open` : ''}. Show close-up`}
                 />
-                <text className={`zlabel${MINOR.has(z.kind) ? ' minor' : ''}`} x={c.x} y={top + (MINOR.has(z.kind) ? 18 : 26)} textAnchor="middle">{z.name}</text>
+                {shownLabels.has(z.id) && <text className={`zlabel${MINOR.has(z.kind) ? ' minor' : ''}`} x={c.x} y={top + (MINOR.has(z.kind) ? labelMinor + 4 : labelMajor + 8)} textAnchor="middle" style={{ fontSize: MINOR.has(z.kind) ? labelMinor : labelMajor }}>{z.name}</text>}
               </g>
             )
           })}
 
-          {d.points.filter((p) => ICON[p.kind] && (p.kind !== 'tech' || p.id === hub?.id)).map((p) => {
-            const Icon = ICON[p.kind]!
+          {d.points.filter((p) => shownPoints.has(p.id)).map((p) => {
+            const Icon = POINT_ICON[p.kind]
             return (
-              <g key={p.id} className={`poi${isSel('point', p.id) ? ' selected' : ''}`} transform={`translate(${p.x - 9} ${p.y - 9})`} onClick={() => open({ type: 'point', id: p.id })} onKeyDown={key('point', p.id)} tabIndex={0} role="button" aria-label={p.name}>
+              <g key={p.id} className={`poi${isSel('point', p.id) ? ' selected' : ''}`} transform={`translate(${p.x} ${p.y}) scale(${markScale}) translate(-9 -9)`} onClick={() => flyTo({ type: 'point', id: p.id })} onKeyDown={key('point', p.id)} tabIndex={0} role="button" aria-label={p.name}>
                 <title>{p.name}</title>
                 <rect width="18" height="18" fill="transparent" />
                 <Icon x={1} y={1} size={16} strokeWidth={1.75} color="#1d2433" />
@@ -331,9 +467,10 @@ export function Ground({ scope, highlight, reserve }: { scope: string[] | null; 
             const r = crit ? 13 + Math.min(3, i.reporterIds.length - 1) * 2 : i.priority === 'high' ? 8 : i.priority === 'medium' ? 7 : 4
             const stamped = now - i.createdAt < 20_000 || now - (fresh[i.id] ?? 0) < 2_500
             return (
-              <g key={i.id} className={`pin${isSel('incident', i.id) ? ' selected' : ''}`} onClick={() => open({ type: 'incident', id: i.id })} onKeyDown={key('incident', i.id)} tabIndex={0} role="button" aria-label={`${i.priority}: ${i.title}`}>
+              <g key={i.id} className={`pin${isSel('incident', i.id) ? ' selected' : ''}`} onClick={() => flyTo({ type: 'incident', id: i.id })} onKeyDown={key('incident', i.id)} tabIndex={0} role="button" aria-label={`${i.priority}: ${i.title}`}>
                 <title>{i.title}</title>
-                <circle className="hit" cx={i.x} cy={i.y} r={r + 7} fill="transparent" />
+                <g transform={`translate(${i.x} ${i.y}) scale(${markScale}) translate(${-i.x} ${-i.y})`}>
+                <circle className="hit" cx={i.x} cy={i.y} r={Math.max(r + 7, 16)} fill="transparent" />
                 {crit && <circle className="ring" cx={i.x} cy={i.y} r={r} />}
                 {stamped && !crit && <circle className="ring stamp" cx={i.x} cy={i.y} r={r + 2} key={`st${fresh[i.id] ?? i.createdAt}`} />}
                 {crit ? (
@@ -349,13 +486,14 @@ export function Ground({ scope, highlight, reserve }: { scope: string[] | null; 
                   <circle cx={i.x} cy={i.y} r={r} fill="#565d6d" />
                 )}
                 {!i.assigneeId && <circle cx={i.x + r} cy={i.y - r} r="4.5" fill="#ff4f1a" stroke="#ece8df" strokeWidth="1.5" />}
+                </g>
               </g>
             )
           })}
         </g>
       </svg>}
 
-      {size && (ready || flying) && (
+      {size && glOk && (ready || flying) && (
         <Suspense fallback={null}>
           <Zone3D
             zones={d.zones}
@@ -363,14 +501,31 @@ export function Ground({ scope, highlight, reserve }: { scope: string[] | null; 
             incidents={incidents}
             troubled={troubled}
             focus={focus}
+            point={pin}
             W={W}
             H={H}
             plan={plan}
             frame={frame}
             svg={svg}
             selected={sel}
-            onOpen={open}
-            onIdle={() => setFlying(false)}
+            onOpen={(ref) => (ref.type === 'incident' || ref.type === 'point' ? flyTo({ type: ref.type, id: ref.id }) : open(ref))}
+            onIdle={() => {
+              setFlying(false)
+              const a = document.activeElement
+              if (!a || a === document.body || box.current?.contains(a)) {
+                requestAnimationFrame(() => box.current?.querySelector<SVGElement>(`[data-zone="${returnTo.current}"]`)?.focus({ preventScroll: true }))
+              }
+            }}
+            onUnavailable={() => {
+              if (svg.current) {
+                svg.current.style.opacity = '1'
+                svg.current.style.pointerEvents = ''
+              }
+              setGlOk(false)
+              setFlying(false)
+              setFocus(null)
+              setFrozen(null)
+            }}
             controls={controls}
             paths={paths as [number, number][][]}
             compass={needle}
@@ -381,8 +536,8 @@ export function Ground({ scope, highlight, reserve }: { scope: string[] | null; 
 
       <div className="map-tools" style={{ right: toolsRight, top: toolsTop }}>
         {focusZone && (
-          <button className="btn sm" onClick={() => go(null)}>
-            Back to site plan
+          <button className="btn sm" onClick={back}>
+            {pin ? `Back to ${focusZone.name}` : 'Back to site plan'}
           </button>
         )}
         {(focusZone || moved) && (
@@ -409,15 +564,19 @@ export function Ground({ scope, highlight, reserve }: { scope: string[] | null; 
             <button className={`btn icon sm${tour ? ' on' : ''}`} aria-pressed={tour} aria-label="Tour around the zone (T)" title="Tour around the zone (T)" onClick={() => toggleTour()}>
               <Orbit size={18} strokeWidth={1.75} />
             </button>
-            <span className="rail-gap" />
+            {railZoom && <span className="rail-gap" />}
           </>
         )}
+        {railZoom && (
+          <>
         <button className="btn icon sm" aria-label="Zoom in (+)" title="Zoom in (+)" onClick={() => (focusZone ? controls.current?.zoomBy(0.7) : zoomPlan(1.4))}>
           <Plus size={18} strokeWidth={1.75} />
         </button>
         <button className="btn icon sm" aria-label="Zoom out (−)" title="Zoom out (−)" onClick={() => (focusZone ? controls.current?.zoomBy(1.4) : zoomPlan(1 / 1.4))}>
           <Minus size={18} strokeWidth={1.75} />
         </button>
+          </>
+        )}
       </div>
     </div>
   )

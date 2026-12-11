@@ -137,7 +137,8 @@ li {
   gap: 32px;
   padding: 0 28px;
   z-index: 30;
-  background: linear-gradient(var(--paper) 70%, rgb(236 232 223 / 0));
+  background: var(--paper);
+  border-bottom: 1px solid rgb(29 36 51 / 0.14);
 }
 .wordmark {
   font: 800 22px/1 var(--sign);
@@ -578,6 +579,13 @@ li {
   color: var(--paper);
   border-color: var(--ink);
 }
+/* Touch: map controls reach the 44px target. */
+@media (pointer: coarse) {
+  .map-rail .btn.icon {
+    width: 44px;
+    height: 44px;
+  }
+}
 .map-rail .compass .needle {
   display: grid;
   place-items: center;
@@ -597,6 +605,18 @@ li {
   display: block;
   touch-action: none;
 }
+.z3-hud {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  font: 500 12px var(--text);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  background: var(--paper-2);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
 .z3-overlay {
   position: absolute;
   inset: 0;
@@ -609,6 +629,7 @@ li {
   will-change: transform;
 }
 .z3-label {
+  transition: opacity 240ms ease;
   font: 800 34px/1 var(--sign);
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -628,6 +649,17 @@ li {
   border: 1.2px solid var(--ink);
   cursor: pointer;
   padding: 0;
+}
+.z3-poi::after {
+  /* a 44px hit area around the 26px disc */
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+}
+.z3-poi:focus-visible {
+  outline: 2px dashed var(--ink);
+  outline-offset: 4px;
 }
 .z3-pin {
   pointer-events: auto;
@@ -659,6 +691,17 @@ li {
 .z3-pin:focus-visible {
   outline: 2px dashed var(--ink);
   outline-offset: 5px;
+}
+.z3-pin::after {
+  /* the glyph can be 10px; the target is at least 36px */
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 36px);
+  height: max(100%, 36px);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
 }
 .z3-pin .unowned {
   position: absolute;
@@ -804,6 +847,84 @@ li {
   gap: 10px;
   flex-wrap: wrap;
 }
+/* Compact strip in the map's close-up: body and actions fold first, then the card narrows and the
+   title steps down; opening reverses it. Grid rows animate the height without measuring it. */
+.deck {
+  transition: width 340ms var(--ease) 60ms;
+}
+.deck.compact {
+  width: min(340px, calc(100vw - 56px));
+  transition-delay: 90ms;
+}
+.card-ink {
+  transition: padding 300ms var(--ease) 60ms;
+}
+.card-ink .title {
+  transition: font-size 300ms var(--ease) 60ms, margin 300ms var(--ease) 60ms;
+}
+.card-more {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows 320ms var(--ease) 40ms, opacity 180ms ease 160ms;
+}
+.card-more > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.deck.compact .card-ink {
+  padding: 14px 52px 14px 18px;
+  transition-delay: 90ms;
+}
+.deck.compact .card-ink .title {
+  font-size: 22px;
+  margin: 4px 0 0;
+  transition-delay: 90ms;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.deck.compact .card-more {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: opacity 120ms ease, grid-template-rows 300ms var(--ease) 60ms;
+}
+.deck.compact .deck-stack.has-more::before,
+.deck.compact .deck-foot {
+  opacity: 0;
+  pointer-events: none;
+}
+.deck-foot,
+.deck-stack.has-more::before {
+  transition: opacity 180ms ease;
+}
+.card-expand {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 18px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: var(--on-ink);
+  cursor: pointer;
+  animation: fadein 220ms ease 200ms both;
+}
+.card-expand:hover {
+  background: rgb(236 232 223 / 0.06);
+}
+.card-expand:focus-visible {
+  outline: 2px solid var(--on-ink);
+  outline-offset: -4px;
+}
+@keyframes fadein {
+  from {
+    opacity: 0;
+  }
+}
 .card-ink.ai-card {
   outline: 1.5px dashed rgb(236 232 223 / 0.55);
   outline-offset: -8px;
@@ -833,11 +954,20 @@ li {
   font-size: 14px;
   line-height: 20px;
   color: var(--ink-2);
-  background: none;
   border: 0;
   text-align: left;
   cursor: pointer;
-  padding: 8px 0;
+  padding: 8px 12px;
+}
+.wire {
+  text-wrap: pretty;
+}
+/* Text laid over the map sits on a patch of paper with feathered edges, so map lines never run through it. */
+.wire,
+.now-stats {
+  background: var(--paper);
+  border-radius: 14px;
+  box-shadow: 0 0 14px 10px var(--paper);
 }
 .wire b {
   color: var(--ink);
@@ -1568,8 +1698,9 @@ details[open] > summary {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
+  /* The decision card's step aside is kept, like the camera flight it accompanies: the viewer starts it. */
+  *:not(.deck, .deck *),
+  *:not(.deck *)::before,
   *::after {
     animation: none !important;
     transition: none !important;
