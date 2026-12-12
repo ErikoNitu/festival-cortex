@@ -1,8 +1,8 @@
 // Live: incidents first (the urgent rows), then zones, then people. The incident sheet is where the
 // one live action happens: Trimite to the closest right person, then see them accept.
-import { ArrowLeft, Phone, Plus, Search } from 'lucide-react'
+import { ArrowLeft, Phone, Plus, Search, Ticket } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { twin, type Candidate, type Envelope } from './api'
+import { TICKETS_URL, twin, type Candidate, type Envelope } from './api'
 import type { Layer } from './layers'
 import { setRoute, type OctaRoute } from './route'
 import { dispatch, loadPeople, report, reopen, resolve, useOcta, type Incident } from './store'
@@ -157,6 +157,13 @@ function IncidentSheet({ inc, world }: { inc: Incident; world: World }) {
         </div>
       </div>
       <p className="odesc">{p.description}</p>
+      {p.ticket_id != null && (
+        <p className="oticket">
+          <a className="btn ghost" href={`${TICKETS_URL}#t${p.ticket_id}`} target="_blank" rel="noreferrer">
+            <Ticket size={16} strokeWidth={1.75} aria-hidden="true" /> Deschide tichetul #{p.ticket_id} ↗
+          </a>
+        </p>
+      )}
       {(inc.assignee || resolved) && (
         <Section title="Stare">
           <div className="ostate">
@@ -235,13 +242,6 @@ function IncidentSheet({ inc, world }: { inc: Incident; world: World }) {
             )
           })}
         </Section>
-      )}
-      {p.ticket_id != null && (
-        <p>
-          <a className="textbtn" href={`https://hack.alexmicu.site/#t${p.ticket_id}`} target="_blank" rel="noreferrer">
-            Tichetul #{p.ticket_id} ↗
-          </a>
-        </p>
       )}
     </div>
   )
