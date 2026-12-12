@@ -239,8 +239,8 @@ def evaluate(model: WorldModel, g: graph.VenueGraph, device: str = "cpu") -> dic
         "sat_baseline": abm.Actions(),
         "sat_closed_gate_north": abm.Actions(closed_gates=[("zone:gate-north", 120, 240)]),
         "sat_closed_main_path": abm.Actions(
-            closed_edges=[("zone:main-stage", "zone:plaza-central", 420, 540)]
-            if _has_edge(g, "zone:main-stage", "zone:plaza-central")
+            closed_edges=[("zone:main-stage", "zone:path-central", 390, 480)]  # main approach, at the headliner
+            if _has_edge(g, "zone:main-stage", "zone:path-central")
             else [_first_walk_edge(g, 420, 540)]
         ),
         "sat_headliner_shift_60": abm.Actions(shift={"zone:main-stage": 60}),
@@ -278,7 +278,11 @@ def evaluate(model: WorldModel, g: graph.VenueGraph, device: str = "cpu") -> dic
         if name == "sat_baseline":
             base_abm, base_wm = ep.occupancy, pred
         elif base_abm is not None and base_wm is not None:
-            d_true = (ep.occupancy[:, :-2] - base_abm[:, :-2]).ravel()
+            # the simulator's effect of the intervention, averaged over seeds so its noise doesn't count
+            d_true = np.mean(
+                [abm.simulate(g, sat, total, np.random.default_rng(s), actions=act).occupancy[:, :-2]
+                 - abm.simulate(g, sat, total, np.random.default_rng(s)).occupancy[:, :-2]
+                 for s in (100, 101, 102, 103)], 0).ravel()  # fmt: skip
             d_pred = (pred[:, :-2] - base_wm[:, :-2]).ravel()
             corr = float(np.corrcoef(d_true, d_pred)[0, 1]) if d_true.std() > 1e-3 else 0.0
             r["intervention_delta_corr"] = round(corr, 3)
