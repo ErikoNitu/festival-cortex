@@ -1,9 +1,16 @@
 # festival-cortex: tichete
 
-Aplicație minimală de ticketing. Oamenii scriu în grupul de WhatsApp, botul trimite mesajul aici,
-Claude îl transformă în tichet (titlu, descriere, prioritate, categorie), iar tichetul se asignează
-automat membrului activ cu cele mai puține tichete deschise. La egalitate, merge la cel care a primit
-un tichet cel mai demult.
+Aplicație minimală de ticketing pentru echipa festivalului.
+
+- **Managerii** au cont în aplicație, primit doar prin invitație pe email. Ei creează cozile
+  (de exemplu Tehnic, Logistică), creează tichete și le asignează voluntarilor.
+- **Voluntarii** nu au cont. Ei scriu botului de WhatsApp, iar Claude transformă mesajul în tichet
+  (titlu, descriere, prioritate, categorie). Tichetul ajunge neasignat în coada **WhatsApp**, de unde
+  un manager îl asignează și îl mută în coada potrivită.
+- La asignare, „Automat” alege voluntarul activ cu cele mai puține tichete deschise.
+
+Datele stau în SQLite (`data/tickets.db`). O bază de date din versiunea anterioară se actualizează
+singură la pornire: tichetele de pe WhatsApp ajung în coada WhatsApp, iar restul în General.
 
 ## Pornire
 
@@ -14,21 +21,47 @@ un tichet cel mai demult.
 La prima pornire se creează `.venv` și `.env`. În `.env` setează:
 
 - `INTAKE_TOKEN`: secretul pe care botul îl trimite la `/api/intake`.
+- `PUBLIC_URL`: adresa la care se deschide aplicația. Apare în linkurile de invitație; cu `https://`, cookie-ul de login devine Secure.
 - Credențiale Claude: `ant auth login` pe mașina asta, sau `ANTHROPIC_API_KEY`.
-  Fără ele, aplicația merge în continuare: prima linie din mesaj devine titlul.
-- `PUBLIC_URL` (opțional): adresa la care e accesibilă aplicația, ca să apară link în răspunsul din grup.
+  Fără ele aplicația merge în continuare: prima linie din mesaj devine titlul.
+- `SMTP_*` pentru emailurile de invitație. Fără ele, aplicația îi arată managerului linkul de invitație, ca să-l trimită el.
 
-Apoi deschide pagina, apasă **Echipa** și adaugă oamenii. Fără membri activi, tichetele rămân neasignate.
+### Primul manager
+
+Primul cont se creează pe server, din linia de comandă. Comanda cere parola:
+
+```bash
+.venv/bin/python -m app.cli create-manager email@exemplu.ro "Nume Prenume"
+```
+
+De aici încolo, managerii își trimit invitații unii altora din aplicație, din meniul **Manageri**.
+Linkul de invitație e valabil 7 zile și se poate folosi o singură dată.
 
 ## API
 
 | Metodă | Cale | Ce face |
 |---|---|---|
-| `POST` | `/api/intake` | Folosit de bot. Necesită `Authorization: Bearer $INTAKE_TOKEN`. |
-| `GET/POST` | `/api/tickets` | Listează tichetele / creează un tichet manual (asignat automat). |
-| `PATCH` | `/api/tickets/{id}` | Schimbă status, prioritate, asignare etc. |
-| `GET/POST` | `/api/members` | Membrii echipei. |
-| `PATCH` | `/api/members/{id}` | Redenumește membrul sau îl activează/dezactivează (`active`). |
+| `POST` | `/api/intake` | Folosit de bot. Necesită `Authorization: Bearer $INTAKE_TOKEN`. Tichetul intră neasignat în coada WhatsApp. |
+| `POST` | `/api/auth/login`, `/api/auth/logout` | Login și logout pentru manageri (cookie de sesiune). |
+| `GET` | `/api/invites/lookup?token=` | Pentru pagina de invitație. |
+| `POST` | `/api/invites/accept` | Creează contul din invitație (`token`, `name`, `password`). |
+
+Toate rutele de mai jos cer un manager autentificat:
+
+| Metodă | Cale | Ce face |
+|---|---|---|
+| `GET` | `/api/me` | Managerul autentificat. |
+| `GET` | `/api/managers` | Managerii și invitațiile în așteptare. |
+| `POST` | `/api/invites` | Trimite o invitație (`email`). |
+| `DELETE` | `/api/invites/{id}` | Anulează o invitație. |
+| `PATCH` | `/api/managers/{id}` | Activează sau dezactivează un manager (`active`). |
+| `GET/POST` | `/api/queues` | Listează cozile / creează o coadă (`name`). |
+| `PATCH` | `/api/queues/{id}` | Redenumește o coadă. |
+| `GET` | `/api/tickets?queue_id=` | Tichetele, opțional dintr-o singură coadă. |
+| `POST` | `/api/tickets` | Creează un tichet (`queue_id`, `assignee_id`: id, `"auto"` sau `null`). |
+| `PATCH` | `/api/tickets/{id}` | Schimbă status, coadă, asignare, prioritate etc. |
+| `GET/POST` | `/api/volunteers` | Listează voluntarii / adaugă un voluntar (`name`, `whatsapp_jid`). |
+| `PATCH` | `/api/volunteers/{id}` | Redenumește un voluntar sau îl activează/dezactivează (`active`). |
 
 `POST /api/intake`:
 
