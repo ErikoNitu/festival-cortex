@@ -1,13 +1,16 @@
 // Octa (frontend/DESIGN.md §0): the board says what, the map says where. Înainte = what if; Live = now.
-import { Bot, Layers, Pause, Play, X } from 'lucide-react'
+import { Bot, Layers, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { twin, type Envelope } from './api'
 import { maxOf, read, type Layer } from './layers'
-import { isOpen, LiveBoard } from './live'
+import { LiveBoard } from './live'
 import { OctaMap, type Mark } from './OctaMap'
 import { DAYS, hourLabel, PlanBoard, scenarioName, usePlanZones, utcAt } from './plan'
 import { setRoute, useRoute } from './route'
-import { simPlay, simStop, start, useOcta } from './store'
+import { pinMarks } from './pins'
+import { stopSim, useSim } from './sim'
+import { SimButton } from './simui'
+import { start, useOcta } from './store'
 import './octa.css'
 
 export function OctaApp() {
@@ -27,7 +30,16 @@ export function OctaApp() {
   const layer = heatmaps.find((l) => l.type === route.layer) ?? heatmaps.find((l) => l.type === (live ? 'zone.occupancy' : 'zone.forecast.occupancy')) ?? heatmaps[0]
   const plan = usePlanZones(live ? undefined : layer, route.scenario, route.day, route.hour)
   const zonesLive = useOcta((s) => s.zonesLive)
-  const envs = live ? zonesLive : plan.envs
+  // While a simulation plays, the map follows its readings (people per zone) instead of the chosen hour.
+  const simEnvs = useSim((s) => s.envs)
+  const simPhase = useSim((s) => s.phase)
+  const simKind = useSim((s) => s.kind)
+  const playing = simPhase !== 'idle' && layer?.type.endsWith('occupancy') && Object.keys(simEnvs).length > 0
+  const envs = playing ? simEnvs : live ? zonesLive : plan.envs
+  // Switching mode ends a run that belongs to the other one.
+  useEffect(() => {
+    if (simPhase !== 'idle' && (simKind === 'live') !== live) stopSim()
+  }, [live, simKind, simPhase])
 
   // Keyboard: Esc closes what is open; ? shows the shortcuts in the assistant panel's footer.
   useEffect(() => {
@@ -82,7 +94,6 @@ export function OctaApp() {
 
 function Header({ route, onAssistant }: { route: ReturnType<typeof useRoute>; onAssistant: () => void }) {
   const conn = useOcta((s) => s.conn)
-  const sim = useOcta((s) => s.sim)
   const scenarios = useOcta((s) => s.scenarios)
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
@@ -143,14 +154,6 @@ function Header({ route, onAssistant }: { route: ReturnType<typeof useRoute>; on
           <span className={`oconn ${conn}`} role="status">
             <i aria-hidden="true" /> {conn === 'live' ? 'live' : conn === 'connecting' ? 'mă conectez…' : 'fără legătură · reîncerc'}
           </span>
-          {sim.allowed && (
-            <button className="btn ghost" onClick={() => void (sim.running ? simStop() : simPlay())} title="Doar pentru demo: reia seara de sâmbătă">
-              {sim.running ? <Pause size={15} strokeWidth={1.75} aria-hidden="true" /> : <Play size={15} strokeWidth={1.75} aria-hidden="true" />}
-              {sim.running
-                ? `Scenariu · ${sim.simTime ? new Date(sim.simTime).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Bucharest' }) : ''}`
-                : 'Pornește scenariul'}
-            </button>
-          )}
           <span className="oclock num">
             {new Date(now).toLocaleTimeString('ro-RO', {
               hour: '2-digit',
@@ -161,6 +164,7 @@ function Header({ route, onAssistant }: { route: ReturnType<typeof useRoute>; on
         </div>
       )}
       <div className="otop-end">
+        <SimButton route={route} />
         <a className="btn ghost wide-only" href="https://hack.alexmicu.site/" target="_blank" rel="noreferrer">
           Tichete ↗
         </a>
@@ -193,6 +197,7 @@ function MapPane({
   loading: boolean
 }) {
   const incidents = useOcta((s) => s.incidents)
+  const fresh = useOcta((s) => s.fresh)
   const staff = useOcta((s) => s.staffStatus)
   const layers = useOcta((s) => s.layers)
   const live = route.mode === 'live'
@@ -252,27 +257,7 @@ function MapPane({
   )
   const readings = useMemo(() => Object.fromEntries(zones.map((z) => [z.id, read(layer, envs[z.id], max)])), [zones, envs, layer, max])
 
-  const marks: Mark[] = []
-  if (live && on['incident.reported']) {
-    const perZone: Record<string, number> = {}
-    for (const i of Object.values(incidents).filter(isOpen)) {
-      const p = i.reported.payload as {
-        zone?: string
-        severity?: number
-        category?: string
-      }
-      const z = world.zoneById[p.zone ?? '']
-      if (!z) continue
-      const n = (perZone[z.id] = (perZone[z.id] ?? 0) + 1)
-      marks.push({
-        id: i.id,
-        at: [z.center[0] + (n - 1) * 34, z.center[1] + 40],
-        look: (p.severity ?? 3) >= 5 ? 'urgent' : (p.severity ?? 3) >= 4 ? 'strong' : (p.severity ?? 3) >= 3 ? 'ring' : 'dot',
-        label: 'URGENT',
-        size: 9,
-      })
-    }
-  }
+  const marks: Mark[] = live && on['incident.reported'] ? pinMarks(world, incidents, fresh) : []
   if (live && on['staff.status']) {
     let k = 0
     for (const [id, e] of Object.entries(staff)) {
@@ -359,6 +344,11 @@ function MapPane({
         caption={
           <>
             <Legend layer={layer} />
+            {live && on['incident.reported'] && (
+              <span className="olegend">
+                <i className="pinkey" aria-hidden="true" /> tichet / incident
+              </span>
+            )}
             {loading && <span className="muted">se încarcă…</span>}
           </>
         }

@@ -8,7 +8,8 @@ Twin state server: layered store (in-memory index, SQLite write-through), event 
 
 Endpoints: `GET /health`, `POST /events` (envelope or list, 202; 422 on bad envelope/payload), `WS /ws?types=a.*,b&scenario=live`,
 `GET /registry`, `/map`, `/entities?kind=`, `/state?entity=&at=&scenario=live`,
-`/state/batch?kind=&types=&at=&scenario=`, `/timeseries?entity=&type=&from=&to=&scenario=`, `/debug/state`.
+`/state/batch?kind=&types=&at=&scenario=`, `/timeseries?entity=&type=&from=&to=&scenario=`, `/debug/state`,
+`GET /inventory?q=&kind=&zone=&department=&scenario=baseline&sort=name&order=asc&limit=200&offset=0` (assets from the map + procurement items; rows, total, facets).
 
 Plug-ins (`flow.py`, `gates.py`, `dispatch.py`, `livesim.py`): each exposes `setup(app)`, auto-loaded if present.
 `app.state` has `store`, `bus`, `world`, `publish` (`async publish(env | list[env])`), `startup`/`shutdown` lists of async callables.
