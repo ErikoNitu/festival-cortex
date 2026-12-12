@@ -314,3 +314,16 @@ def test_due_date(manager):
     assert t["due_date"] == "2027-07-03"
     assert manager.patch(f"/api/tickets/{t['id']}", json={"due_date": "nu"}).status_code == 422
     assert manager.patch(f"/api/tickets/{t['id']}", json={"due_date": None}).json()["due_date"] is None
+
+
+def test_whatsapp_ticket_keeps_its_reporter(manager):
+    q = queue_id(manager, "WhatsApp")
+    r = manager.post("/api/tickets", json={
+        "title": "Gard căzut", "queue_id": q, "reporter_name": "Ana", "reporter_jid": "40700000001@s.whatsapp.net", "source": "whatsapp",
+    })
+    assert r.status_code == 201, r.text
+    t = r.json()
+    assert (t["reporter_name"], t["reporter_jid"], t["source"]) == ("Ana", "40700000001@s.whatsapp.net", "whatsapp")
+    plain = manager.post("/api/tickets", json={"title": "Din placă", "queue_id": q}).json()
+    assert (plain["reporter_jid"], plain["source"]) == ("", "web")
+    assert manager.post("/api/tickets", json={"title": "x", "queue_id": q, "source": "sms"}).status_code == 422
