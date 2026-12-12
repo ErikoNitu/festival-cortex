@@ -400,7 +400,7 @@ const followups = new Followups({
   delivered: (id) => markDelivered(id, true),
   near,
   log: (m, err) => log.warn({ err: (err as Error)?.message }, m),
-});
+}, path.join(config.dataDir, 'followups.json'));
 const LOCATION_RE = /\n\nLocație: (.+)$/;
 if (phones.error) log.error({ err: phones.error }, 'harta de telefoane nu se poate citi: nimeni nu primește task-uri');
 // Task-urile trimise: mesajul WhatsApp -> task, și ultimul task al fiecărui om (pentru răspunsuri fără reply).

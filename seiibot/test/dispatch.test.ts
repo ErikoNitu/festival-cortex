@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import type { Triage } from '../src/ai.js';
 import type { Backend, Member, Ticket } from '../src/assistant/tools.js';
@@ -108,7 +111,7 @@ test('rank: cel mai aproape și mai liber câștigă; cei în pauză nu primesc 
   assert.deepEqual(kinds(decide(task({}), ORGS, MEMBERS, SENDER, near({}, [1, 2]))), ['coord:no-volunteer']);
 });
 
-function followWorld() {
+function followWorld(file?: string) {
   const members: Member[] = [
     { id: 1, name: 'Ana Pop', whatsapp_jid: '0700000001', active: 1, open_tickets: 0 },
     { id: 2, name: 'Bogdan Ionescu', whatsapp_jid: '0700000002', active: 1, open_tickets: 0 },
@@ -133,7 +136,7 @@ function followWorld() {
     organizers: ORGS,
     delivered: () => undefined,
     ackMs: () => 20,
-  });
+  }, file);
   return { ticket, sent, f, members };
 }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -226,4 +229,23 @@ test('parseTriage: zona doar dintre id-urile date', () => {
   assert.equal(parseTriage(body('zone:bar-main'), [], ['zone:bar-main', 'zone:arena']).zone, 'zone:bar-main');
   assert.equal(parseTriage(body('zone:inventata'), [], ['zone:bar-main']).zone, null);
   assert.equal(parseTriage(body('zone:bar-main'), []).zone, null); // fără hartă, nicio zonă
+});
+
+test('followups: un restart (deploy) nu pierde taskurile neconfirmate', async () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'fu-')), 'followups.json');
+  const a = followWorld(file);
+  a.f.watch(a.ticket, a.members[0], { location: '', area: 'altele' }, SENDER);
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).length, 1);
+  a.f.done(12); // „preiau” se salvează și el
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).length, 0);
+  a.f.watch(a.ticket, a.members[0], { location: '', area: 'altele' }, SENDER);
+  // botul „repornește”: un Followups nou, din același fișier, trece taskul mai departe la timp
+  const b = followWorld(file);
+  Object.assign(b.ticket, { assignee_id: 1 });
+  assert.deepEqual(b.f.pending(), [12]);
+  await wait(5_050);
+  // după restart, la expirare: trecut la următorul voluntar (Bogdan), care primește sarcina
+  assert.equal(b.sent[1].jid, '40700000002@s.whatsapp.net');
+  assert.match(b.sent[1].text, /Sarcină nouă.*#WA-12/);
+  b.f.done(12);
 });
