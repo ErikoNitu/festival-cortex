@@ -3,7 +3,7 @@
 POST /scenarios/sales  -> {scenario_id}; results arrive as events in the twin.
 GET  /scenarios/{id}   -> revenue, tickets, delta vs baseline, summary.
 GET  /scenarios        -> list.   GET /backtest -> backtest numbers (+ /backtest.png).
-GET  /health
+GET  /health.   POST /assistant/chat -> {answer, sources} (LLM over the tools in assistant.py)
 
 Background tasks: baseline at startup; WS subscription to zone.forecast.occupancy (debounced per
 scenario); fallback occupancy when the twin does not answer within OCTA_OCC_TIMEOUT seconds.
@@ -507,6 +507,42 @@ async def world_assimilate(req: WorldAssimilateRequest) -> dict:
         )
     except (KeyError, ValueError) as e:
         raise HTTPException(400, str(e)) from e
+
+
+# ----------------------------------------------------------------------------- assistant
+
+
+class ChatTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(..., max_length=8000)
+
+
+class ChatRequest(BaseModel):
+    messages: list[ChatTurn] = Field(..., min_length=1, max_length=40)
+    view: dict[str, str] | None = None
+
+
+@app.post("/assistant/chat")
+async def assistant_chat(req: ChatRequest) -> dict:
+    """Assistant over forecasts, scenarios, the crowd world model and the live twin. {answer, sources[]}"""
+    from . import assistant
+    from .config import TWIN_URL
+
+    key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+    if not key:
+        raise HTTPException(503, "Asistentul nu are cheie AI pe server (OPENROUTER_API_KEY).")
+    if not assistant.limiter.take():
+        raise HTTPException(429, "Prea multe întrebări în ultima oră. Încearcă mai târziu.")
+    ctx = assistant.Context(engine=lambda: rt.engine, world=_world,
+                            twin_url=TWIN_URL.rstrip("/"))
+    try:
+        return await asyncio.to_thread(assistant.chat, ctx, [m.model_dump() for m in req.messages],
+                                       req.view, assistant.openrouter(key))
+    except assistant.AssistantError as e:
+        raise HTTPException(502, str(e)) from e
+    except Exception as e:
+        log.exception("assistant failed")
+        raise HTTPException(502, "Asistentul nu a putut răspunde acum.") from e
 
 
 def main() -> None:

@@ -1,7 +1,8 @@
 // Octa (frontend/DESIGN.md §0): the board says what, the map says where. Înainte = what if; Live = now.
-import { Layers } from 'lucide-react'
+import { Bot, Layers } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { twin, type Envelope } from './api'
+import { Assistant } from './assistant'
 import { maxOf, read, type Layer } from './layers'
 import { LiveBoard } from './live'
 import { OctaMap, type Mark } from './OctaMap'
@@ -19,6 +20,7 @@ export function OctaApp() {
   const layers = useOcta((s) => s.layers)
   const loadError = useOcta((s) => s.loadError)
   const [hovered, setHovered] = useState<string | null>(null)
+  const [assistant, setAssistant] = useState(false)
   useEffect(() => void start(), [])
   useEffect(() => {
     document.title = route.mode === 'live' ? 'Cortex · Live' : 'Cortex · Înainte'
@@ -44,7 +46,7 @@ export function OctaApp() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, textarea, select')) return
-      if (e.key === 'Escape' && route.sel) setRoute({ sel: '' })
+      if (e.key === 'Escape') route.sel ? setRoute({ sel: '' }) : setAssistant(false)
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
@@ -73,10 +75,12 @@ export function OctaApp() {
 
   return (
     <div className="octa">
-      <Header route={route} />
+      <Header route={route} onAssistant={() => setAssistant((a) => !a)} />
       <div className="obody">
         <aside className="oboard" aria-label={live ? 'Ce se întâmplă acum' : 'Prognoze și scenarii'}>
-          {live ? (
+          {assistant ? (
+            <Assistant route={route} onClose={() => setAssistant(false)} />
+          ) : live ? (
             <LiveBoard world={world} route={route} hovered={hovered ?? undefined} onHover={setHovered} layer={layer} />
           ) : (
             <PlanBoard world={world} route={route} hovered={hovered ?? undefined} onHover={setHovered} layer={layer} envs={envs} />
@@ -89,7 +93,7 @@ export function OctaApp() {
   )
 }
 
-function Header({ route }: { route: ReturnType<typeof useRoute> }) {
+function Header({ route, onAssistant }: { route: ReturnType<typeof useRoute>; onAssistant: () => void }) {
   const conn = useOcta((s) => s.conn)
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
@@ -151,6 +155,10 @@ function Header({ route }: { route: ReturnType<typeof useRoute> }) {
         <a className="btn ghost wide-only" href="https://hack.alexmicu.site/" target="_blank" rel="noreferrer">
           Tichete ↗
         </a>
+        <button className="btn ghost" onClick={onAssistant} aria-label="Asistent">
+          <Bot size={16} strokeWidth={1.75} aria-hidden="true" />
+          <span className="wide-only">Asistent</span>
+        </button>
       </div>
     </header>
   )
