@@ -19,10 +19,10 @@ entry throughput >= 25,000 people/h, everything inside a 2 km box). It prints a 
   - `osm/surroundings.json`: Overpass extract of bbox 43.958,28.630,43.972,28.652 (railway and coastline clipped to
     the box, the railway crossing node, the OSM "Beach Please Camping" polygon and two parking polygons).
     Used for the level crossing asset and the `context` layer.
-- Official 2026 map, vector model (https://www.beach-please.ro/ interactive map; the festival's copyright, not committed):
+- Official 2026 map, vector model (https://www.beach-please.ro/ interactive map; the festival's copyright, private repo only):
   real WGS84 polygons for surfaces (grass, alleys, plazas, sand), buildings (stages, bars, vendors, gates) and props.
-  `twin/tools/extract_official_map.py` extracts it into `data/map/local/nibiru-official.geojson` (gitignored; run the
-  extractor to regenerate it). Zone and sponsor outlines in `features.yaml` (`ll_ring`) were cut from it: each zone is the
+  `twin/tools/extract_official_map.py` extracts it into `data/map/basemap.geojson`, served as
+  `GET /map/basemap` and drawn as the base layer of the Octa map (2D and 3D). Zone and sponsor outlines in `features.yaml` (`ll_ring`) were cut from it: each zone is the
   union of the official surfaces/buildings that make it up, clipped by a hand-drawn mask where the map has no explicit
   boundary, neighbours subtracted in priority order, simplified to ~1 m. Points (`ll`) and polylines (`line_ll`) of the
   stage structures, gates, medical points and barriers sit on the matching official building or inside their zone.
