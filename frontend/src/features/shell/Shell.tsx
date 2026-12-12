@@ -63,6 +63,9 @@ export function Shell() {
               {!!n.count && <span className="count" aria-label={`${n.count} waiting`}>{n.count}</span>}
             </NavLink>
           ))}
+          <a href="/octa/live" title="The twin: live map, forecasts and dispatch">
+            Map
+          </a>
           <a href={TICKETS_URL} target="_blank" rel="noopener noreferrer" title="Opens the ticket board in a new tab">
             Tickets ↗
           </a>
@@ -163,6 +166,7 @@ function UserMenu() {
           <hr />
           <Link role="menuitem" className="only-sm" to="/people" onClick={() => setOpen(false)}>People</Link>
           <Link role="menuitem" to="/reports" onClick={() => setOpen(false)}>Reports</Link>
+          <a role="menuitem" className="only-sm" href="/octa/live" onClick={() => setOpen(false)}>Map</a>
           <a role="menuitem" href={TICKETS_URL} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>Tickets ↗</a>
           {can('config.edit') && (
             <Link role="menuitem" to="/settings" onClick={() => setOpen(false)}>Setup</Link>

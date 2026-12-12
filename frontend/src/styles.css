@@ -2052,7 +2052,6 @@ details[open] > summary {
   color: var(--on-ink);
 }
 
-.display em.hi { font-style: normal; color: var(--accent); }
 /* Labels on green and coral are black, never white (DESIGN.md 3), also inside raised islands. */
 .count { color: #050505; }
 .btn.primary,

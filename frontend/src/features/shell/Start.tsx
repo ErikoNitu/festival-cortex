@@ -10,7 +10,7 @@ export function Start() {
         <div className="wordmark">
           <CortexMark size={20} /> Cortex
         </div>
-        <h1 className="display">Thousands of people. One operational <em className="hi">brain.</em></h1>
+        <h1 className="display">Thousands of people. One operational brain.</h1>
         <p className="lead start-lead">Fans, parents, artists, partners, suppliers and the people running the festival, connected through one brain that knows what is happening right now.</p>
         <nav className="start-ways" aria-label="Ways in">
           <Link className="start-way" to="/sign-in/console">
@@ -21,7 +21,11 @@ export function Start() {
             <b>The festival app</b>
             <span>For everyone else: fans, parents, artists, partners and suppliers.</span>
           </Link>
-          <a className="start-way wide" href="https://hack.alexmicu.site/" target="_blank" rel="noopener noreferrer">
+          <a className="start-way" href="/octa">
+            <b>The twin</b>
+            <span>Forecasts before the festival, the live map and dispatch during it.</span>
+          </a>
+          <a className="start-way" href="https://hack.alexmicu.site/" target="_blank" rel="noopener noreferrer">
             <b>Tickets ↗</b>
             <span>The ticket board: WhatsApp reports become tickets, queues and assignments.</span>
           </a>
