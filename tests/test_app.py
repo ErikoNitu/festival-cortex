@@ -203,7 +203,7 @@ def test_v1_database_is_upgraded(tmp_path, make_app):
     _, db, _ = make_app()
     with db.connect() as c:
         rows = {r["title"]: r["queue_name"] for r in db.list_tickets(c)}
-        assert c.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert c.execute("PRAGMA user_version").fetchone()[0] == 3  # v3: Octa ids (app/octa.py)
     assert rows == {"vechi web": "General", "vechi wa": "WhatsApp"}
     db.init()  # running again is a no-op
 

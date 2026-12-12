@@ -1,6 +1,7 @@
 """Ticketing app: managers log in and run the queues, volunteers file tickets through the WhatsApp bot."""
 
 import hmac
+from contextlib import asynccontextmanager
 import logging
 import os
 import sqlite3
@@ -12,7 +13,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import ai, auth, db, mailer
+from . import ai, auth, db, mailer, octa
 
 logging.basicConfig(level=logging.INFO)
 
@@ -20,9 +21,48 @@ INTAKE_TOKEN = os.environ.get("INTAKE_TOKEN", "")
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "").rstrip("/")
 STATIC = Path(__file__).parent / "static"
 
-app = FastAPI(title="Tichete")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Follow task.acknowledged from the Octa twin when TWIN_URL is set (app/octa.py).
+    octa.start_listener(handle_acknowledged)
+    yield
+
+
+app = FastAPI(title="Tichete", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 db.init()
+
+
+# ---------- Octa (app/octa.py): tickets as incidents and tasks in the twin, when TWIN_URL is set ----------
+
+def publish_created(conn, ticket: dict) -> None:
+    octa.publish(octa.on_created(ticket, lambda mid: db.staff_of(conn, mid), db.staff_by_jid(conn)))
+
+
+def publish_changed(conn, before: dict, after: dict) -> None:
+    octa.publish(octa.on_changed(before, after, lambda mid: db.staff_of(conn, mid)))
+
+
+def handle_acknowledged(env: dict) -> None:
+    """task.acknowledged from the twin: the volunteer accepted (with an ETA) or declined."""
+    payload = env.get("payload") or {}
+    task_id = env.get("entity")
+    if not isinstance(task_id, str) or not task_id.startswith("task:"):
+        return
+    eta = payload.get("eta_min")
+    with db.connect() as conn:
+        before = conn.execute("SELECT * FROM tickets WHERE task_id = ?", (task_id,)).fetchone()
+        after = db.acknowledge(conn, task_id, bool(payload.get("accepted", True)), eta if isinstance(eta, int) else None)
+        if before and after:
+            publish_changed(conn, dict(before), after)
+
+
+@app.get("/health")
+def health():
+    """For Docker and the other Octa services (CLAUDE.md: every service has GET /health)."""
+    with db.connect() as conn:
+        conn.execute("SELECT 1").fetchone()
+    return {"status": "ok", "service": "tickets", "twin": octa.twin_url() or None}
 
 Priority = Literal["low", "medium", "high", "urgent"]
 Status = Literal["todo", "in_progress", "done"]
@@ -101,6 +141,7 @@ def intake(body: Intake):
             reporter_jid=body.sender_jid,
             source="whatsapp",
         )
+        publish_created(conn, ticket)
     return {"ticket": ticket, "reply": whatsapp_reply(ticket)}
 
 
@@ -289,7 +330,9 @@ def create_ticket(body: TicketIn, user: dict = Manager):
         if fields["assignee_id"] == "auto":
             fields["assignee_id"] = db.least_loaded_member(conn)
         check_refs(conn, fields["queue_id"], fields["assignee_id"])
-        return db.create_ticket(conn, **fields, created_by=user["id"])
+        ticket = db.create_ticket(conn, **fields, created_by=user["id"])
+        publish_created(conn, ticket)
+        return ticket
 
 
 @app.patch("/api/tickets/{ticket_id}")
@@ -299,7 +342,10 @@ def patch_ticket(ticket_id: int, body: TicketPatch, user: dict = Manager):
         raise HTTPException(400, "Tichetul trebuie să fie într-o coadă.")
     with db.connect() as conn:
         check_refs(conn, changes.get("queue_id"), changes.get("assignee_id"))
+        before = db.get_ticket(conn, ticket_id)
         ticket = db.update_ticket(conn, ticket_id, changes)
+        if before and ticket:
+            publish_changed(conn, before, ticket)
     if not ticket:
         raise HTTPException(404, "Nu există tichetul.")
     return ticket
@@ -328,8 +374,8 @@ def add_volunteer(body: VolunteerIn, user: dict = Manager):
     with db.connect() as conn:
         try:
             cur = conn.execute(
-                "INSERT INTO members (name, whatsapp_jid) VALUES (?, ?)",
-                (body.name.strip(), (body.whatsapp_jid or "").strip() or None),
+                "INSERT INTO members (name, whatsapp_jid, staff_id) VALUES (?, ?, ?)",
+                (body.name.strip(), (body.whatsapp_jid or "").strip() or None, db.unique_staff_id(conn, body.name.strip())),
             )
         except sqlite3.IntegrityError:
             raise HTTPException(409, "Există deja un voluntar cu acest număr de WhatsApp.")

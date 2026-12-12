@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { Priority, Status, Ticket } from '../api'
-import { ago, clock, firstName, nextAssignee, PRIORITIES, STATUS_LABEL } from '../lib'
+import { ackPhrase, ago, clock, firstName, nextAssignee, PRIORITIES, STATUS_LABEL } from '../lib'
 import { swapPanel } from '../route'
 import { advanceLabel, changeTicket, useStore } from '../store'
 import { Avatar, Flap, Nobody, Pri, useNow, WhatsApp } from './bits'
@@ -100,7 +100,10 @@ function Body({ t }: { t: Ticket }) {
               {t.assignee_name ? (
                 <>
                   <Avatar name={t.assignee_name} size={32} />
-                  <span>{t.assignee_name}</span>
+                  <span>
+                    {t.assignee_name}
+                    {ackPhrase(t) ? <small className="ack"> · {ackPhrase(t)}, {clock(t.ack_at!)}</small> : t.task_id && t.status !== 'done' ? <small className="muted"> · așteaptă confirmarea pe WhatsApp</small> : null}
+                  </span>
                 </>
               ) : (
                 <Nobody />

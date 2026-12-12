@@ -57,7 +57,7 @@ export function Team() {
 
         <ul className="people">
           {active.map((m) => (
-            <Person key={m.id} id={m.id} name={m.name} load={m.open_tickets} max={maxLoad} active isNext={m.id === next?.id} />
+            <Person key={m.id} id={m.id} name={m.name} staffId={m.staff_id} load={m.open_tickets} max={maxLoad} active isNext={m.id === next?.id} />
           ))}
           {!found.length && <li className="empty">Niciun voluntar cu numele ăsta.</li>}
         </ul>
@@ -69,7 +69,7 @@ export function Team() {
             {showOff && (
               <ul className="people off">
                 {off.map((m) => (
-                  <Person key={m.id} id={m.id} name={m.name} load={m.open_tickets} max={maxLoad} active={false} isNext={false} />
+                  <Person key={m.id} id={m.id} name={m.name} staffId={m.staff_id} load={m.open_tickets} max={maxLoad} active={false} isNext={false} />
                 ))}
               </ul>
             )}
@@ -80,7 +80,7 @@ export function Team() {
   )
 }
 
-function Person({ id, name, load, max, active, isNext }: { id: number; name: string; load: number; max: number; active: boolean; isNext: boolean }) {
+function Person({ id, name, staffId, load, max, active, isNext }: { id: number; name: string; staffId?: string | null; load: number; max: number; active: boolean; isNext: boolean }) {
   const [editing, setEditing] = useState(false)
   const [v, setV] = useState(name)
   const save = () => {
@@ -99,6 +99,11 @@ function Person({ id, name, load, max, active, isNext }: { id: number; name: str
             {name}
             {isNext && <small className="accent-word"> · următorul la Automat</small>}
           </button>
+        )}
+        {!editing && staffId && (
+          <small className="staff-id" title="Id-ul din Octa (data/people/staff.yaml)">
+            {staffId}
+          </small>
         )}
       </div>
       <button

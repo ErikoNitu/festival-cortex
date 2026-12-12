@@ -21,5 +21,5 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: { input: { index: 'index.html', login: 'login.html', invite: 'invite.html' } },
   },
-  server: { port: 5174, strictPort: true, proxy: { '/api': 'http://127.0.0.1:8000' } },
+  server: { port: 5174, strictPort: true, proxy: { '/api': 'http://127.0.0.1:6767' } },
 })
