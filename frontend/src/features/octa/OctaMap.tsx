@@ -4,6 +4,8 @@
 import { Maximize2, Minus, Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CrowdCanvas } from './CrowdCanvas'
+import { setRoute, useRoute } from './route'
+import { Venue3D } from './Venue3D'
 import type { Reading } from './layers'
 import { CountBubble, Pin } from './pins'
 import { useSim } from './sim'
@@ -35,9 +37,38 @@ interface Props {
   onSelect: (id: string) => void
   caption?: React.ReactNode
   overlay?: React.ReactNode
+  /** people per zone (the occupancy layer), walked in by the 3D view */
+  people?: Record<string, number>
+  /** a zone to zoom into (the embed's focus); changes move the camera */
+  focus?: string
+  /** no 2D/3D switch (the embed while it is small) */
+  no3d?: boolean
+  /** names only on zones that matter (over the limit, selected, pointed at): small maps */
+  compact?: boolean
 }
 
-export function OctaMap({ world, readings, marks = [], selected, hovered, onHover, onSelect, caption, overlay }: Props) {
+export function OctaMap(props: Props) {
+  const is3d = useRoute().view === '3d'
+  const toggle = (
+    <button className="chip o3d-toggle" onClick={() => setRoute({ view: is3d ? '' : '3d' })} aria-pressed={is3d} title={is3d ? 'Înapoi la plan' : 'Festivalul în 3D, cu oamenii'}>
+      {is3d ? '2D' : '3D'}
+    </button>
+  )
+  if (!is3d || props.no3d) return <Plan2D {...props} toggle={props.no3d ? null : toggle} />
+  const { world, readings, marks, people, selected, hovered, onHover, onSelect, caption, overlay } = props
+  return (
+    <div className="omap">
+      <Venue3D world={world} readings={readings} marks={marks} people={people} selected={selected} hovered={hovered} onHover={onHover} onSelect={onSelect} />
+      <SimHud />
+      <SimSummary />
+      {toggle}
+      {overlay}
+      {caption && <div className="omap-caption">{caption}</div>}
+    </div>
+  )
+}
+
+function Plan2D({ world, readings, marks = [], selected, hovered, onHover, onSelect, caption, overlay, toggle, focus, compact }: Props & { toggle: React.ReactNode }) {
   const { box } = world
   const [view, setView] = useState(box)
   const svgRef = useRef<SVGSVGElement>(null)
@@ -88,6 +119,22 @@ export function OctaMap({ world, readings, marks = [], selected, hovered, onHove
     if (x < view.x || x > view.x + view.w || y < view.y || y > view.y + view.h) setView((v) => ({ ...v, x: x - v.w / 2, y: y - v.h / 2 }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected])
+
+  // Zoom into the focused zone (the embed: a ticket's zone), keeping the map's aspect.
+  useEffect(() => {
+    const z = focus ? world.zoneById[focus] : undefined
+    if (!z) {
+      if (focus === '') setView(box)
+      return
+    }
+    const xs = z.ring.map((p) => p[0])
+    const ys = z.ring.map((p) => p[1])
+    const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 60)
+    const w = Math.min(box.w, Math.max(240, span * 4))
+    const h = (w / box.w) * box.h
+    setView({ x: z.center[0] - w / 2, y: z.center[1] - h / 2, w, h })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus, world])
 
   const zones = useMemo(() => [...world.zones].sort((a, b) => b.area - a.area), [world])
   const k = view.w / box.w // label scale follows zoom
@@ -162,17 +209,17 @@ export function OctaMap({ world, readings, marks = [], selected, hovered, onHove
             </path>
           ))}
         {zones
-          .filter((z) => z.kind !== 'path' && (z.area > 5000 || readings[z.id]?.over || selected === z.id || hovered === z.id))
+          .filter((z) => z.kind !== 'path' && ((!compact && z.area > 5000) || readings[z.id]?.over || selected === z.id || hovered === z.id || focus === z.id))
           .map((z) => {
             const r = readings[z.id]
             const [x, y] = z.center
             return (
-              <g key={`l-${z.id}`} className={`olabel${r?.over ? ' over' : ''}`} transform={`translate(${x} ${y}) scale(${k})`}>
-                <text y={-8} textAnchor="middle" className="oname">
-                  {z.name}
+              <g key={`l-${z.id}`} className={`olabel${r?.over ? ' over' : r?.warn ? ' warn' : ''}`} transform={`translate(${x} ${y}) scale(${k})`}>
+                <text y={-10} textAnchor="middle" className="oname">
+                  {z.name.replace(/\s*\(.*\)/, '')}
                 </text>
                 {r && (
-                  <text y={14} textAnchor="middle" className="oval">
+                  <text y={18} textAnchor="middle" className="oval">
                     {r.text}
                   </text>
                 )}
@@ -221,6 +268,7 @@ export function OctaMap({ world, readings, marks = [], selected, hovered, onHove
           <Maximize2 size={16} strokeWidth={1.75} />
         </button>
       </div>
+      {toggle}
       {overlay}
       {caption && <div className="omap-caption">{caption}</div>}
     </div>

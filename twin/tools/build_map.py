@@ -511,6 +511,12 @@ def build():
             ctx["osm_polygons"].append(
                 {"osm_id": e["id"], "name": t.get("name", t.get("amenity")), "ring": g}
             )
+    # The town around (Costinesti): buildings and streets, for the 3D view.
+    town = json.loads((MAP / "osm" / "town.json").read_text())
+    ctx["buildings"] = [
+        {k: b[k] for k in ("osm_id", "ring", "levels", "name") if k in b} for b in town["buildings"]
+    ]
+    ctx["roads"] = [{"osm_id": r["osm_id"], "kind": r["kind"], "line": r["line"]} for r in town["roads"]]
 
     gj = {
         "type": "FeatureCollection",

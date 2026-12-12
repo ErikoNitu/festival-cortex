@@ -14,7 +14,8 @@ import type { WAMessage, WASocket } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import qrcode from 'qrcode-terminal';
 import { AREAS, classifyArea, isForBot, stripMention, transcribe, triage, type Area, type Line } from './ai.js';
-import { dispatch } from './dispatch.js';
+import { Followups, dispatch, type Near } from './dispatch.js';
+import { ALIASES, Presence, zoneFor } from './presence.js';
 import { noteSent, openRouter, reply } from './assistant/agent.js';
 import { Directory } from './assistant/identity.js';
 import type { Who } from './assistant/tools.js';
@@ -225,7 +226,17 @@ async function assist(msg: WAMessage, chat: string, text: string, who: Who | nul
       tools: {
         who,
         backend: directory.backend(),
-        hooks: { notify: async (jid, t, userId) => void (await send(jid, t, userId)), notifyOrganizers, delivered: (id) => markDelivered(id, true) },
+        hooks: {
+          notify: async (jid, t, userId) => void (await send(jid, t, userId)),
+          notifyOrganizers,
+          delivered: (id) => markDelivered(id, true),
+          // Taskul dat de un coordonator e urmărit la fel: dacă voluntarul nu confirmă, trece la altcineva.
+          watch: (tk, m) => followups.watch(tk, m, { location: LOCATION_RE.exec(tk.description)?.[1] ?? '', area: 'altele' }, [who.jid]),
+          accepted: (id) => followups.done(id),
+          declined: (id) => followups.declined(id),
+          status: setStatus,
+          near,
+        },
         organizerJids: directory.organizerJids(),
         team: directory.team(),
         modelsUrl: config.modelsUrl,
@@ -344,6 +355,53 @@ if (config.alertJid && config.ticketsToken) {
 // ── Twin ─────────────────────────────────────────────────────────────────────────────
 const twin = config.twinUrl ? new TwinClient(config.twinUrl) : undefined;
 let phones = Phones.load(config.phonesFile);
+
+// Unde sunt și dacă sunt liberi oamenii: din ce îi spun botului și din staff.status din twin.
+const presence = new Presence(path.join(config.dataDir, 'presence.json'));
+
+/** Zona din hartă pentru un loc spus liber („lângă scena mare”); fără twin, nu știm zonele. */
+async function zoneOf(location: string): Promise<string | undefined> {
+  if (location.startsWith('zone:')) return location;
+  return twin ? zoneFor(location, await twin.zones().catch(() => [])) : undefined;
+}
+
+/** Cât are fiecare voluntar de mers până la `location` (zona lui proaspătă + /walk din twin) și cine e în pauză. */
+async function near(location: string): Promise<Near> {
+  const zone = await zoneOf(location);
+  const eta = zone && twin ? await twin.walk(zone).catch(() => ({}) as Record<string, number>) : {};
+  const jidOf = (m: { whatsapp_jid: string | null }) => (m.whatsapp_jid ? parseJidInput(m.whatsapp_jid) : null);
+  return {
+    eta: (m) => {
+      // unde a spus că e (proaspăt); altfel zona lui de bază din profil
+      const z = (jidOf(m) && presence.zone(jidOf(m)!)) || m.profile?.home_zone;
+      return z ? eta[z] : undefined;
+    },
+    away: (m) => Boolean(jidOf(m) && presence.away(jidOf(m)!)),
+  };
+}
+
+/** Omul spune unde e / dacă e liber: ținem minte și, dacă e în harta de telefoane, publicăm staff.status în twin. */
+async function setStatus(jid: string, patch: { available?: boolean; location?: string }): Promise<{ zone?: string }> {
+  const zone = patch.location ? await zoneOf(patch.location) : undefined;
+  const s = presence.set(jid, { available: patch.available, zone });
+  const staff = phones.byJid.get(jid);
+  if (twin && staff) {
+    await twin.publish(envelope('staff.status', staff, { available: s.available, ...(s.zone ? { zone: s.zone } : {}) })).catch((err) =>
+      log.warn({ err: (err as Error).message }, 'staff.status nepublicat'));
+  }
+  return { zone: zone && (await twin?.zoneName(zone).catch(() => zone)) };
+}
+
+const followups = new Followups({
+  backend: directory.backend(),
+  notify: async (jid, body, userId) => void (await send(jid, body, userId)),
+  coordinators,
+  organizers: team(),
+  delivered: (id) => markDelivered(id, true),
+  near,
+  log: (m, err) => log.warn({ err: (err as Error)?.message }, m),
+});
+const LOCATION_RE = /\n\nLocație: (.+)$/;
 if (phones.error) log.error({ err: phones.error }, 'harta de telefoane nu se poate citi: nimeni nu primește task-uri');
 // Task-urile trimise: mesajul WhatsApp -> task, și ultimul task al fiecărui om (pentru răspunsuri fără reply).
 const taskByMsg = new Map<string, string>();
@@ -404,6 +462,14 @@ async function onTwinEvent(e: Envelope): Promise<void> {
     taskByMsg.set(sent.key.id, e.entity);
     lastTask.set(assignee, { task: e.entity, at: Date.now() });
     log.info({ task: e.entity, assignee }, 'task trimis pe WhatsApp');
+  } else if (e.type === 'staff.status') {
+    // Disponibilitate publicată de altcineva (frontend, dispecerat); a noastră vine cu source „gateway”.
+    const jid = phones.byStaff.get(e.entity);
+    if (!jid || e.source === 'gateway') return;
+    presence.set(jid, {
+      available: typeof e.payload.available === 'boolean' ? e.payload.available : undefined,
+      zone: typeof e.payload.zone === 'string' ? e.payload.zone : undefined,
+    });
   } else if (e.type === 'outbound.message') {
     const jid = phones.byStaff.get(e.entity) ?? phones.contacts.get(e.entity);
     const text = typeof e.payload.text === 'string' ? e.payload.text.trim() : '';
@@ -421,7 +487,7 @@ if (twin) {
     if (phones.error) log.error({ err: phones.error }, 'harta de telefoane nu se poate citi');
     else log.info({ people: phones.byStaff.size }, 'harta de telefoane reîncărcată');
   });
-  twin.subscribe(['task.assigned', 'outbound.message'], (e) => void safe('twin event', onTwinEvent)(e), (up, err) =>
+  twin.subscribe(['task.assigned', 'outbound.message', 'staff.status'], (e) => void safe('twin event', onTwinEvent)(e), (up, err) =>
     up ? log.info('twin: abonat la task-uri') : log.warn({ err }, 'twin: conexiune pierdută, reîncerc'));
 }
 
@@ -437,14 +503,32 @@ async function autoTicket(msg: WAMessage, chat: string, text: string, ids: strin
   try {
     const organizers = team();
     const volunteers = dispatching ? await directory.members() : [];
-    const t = await triage(config.openrouterKey, config.aiModels[0], clean, history.slice(-5), [...organizers.map((o) => o.name), ...volunteers.map((m) => m.name)]);
+    const zones = twin ? await twin.zones().catch(() => []) : [];
+    const t = await triage(
+      config.openrouterKey,
+      config.aiModels[0],
+      clean,
+      history.slice(-5),
+      [...organizers.map((o) => o.name), ...volunteers.map((m) => m.name)],
+      zones.map((z) => ({ ...z, aliases: ALIASES[z.id] })),
+    );
+    // dacă modelul n-a ales o zonă, o căutăm după numele locului spus
+    t.zone ??= (t.location && zoneFor(t.location, zones)) || null;
     spent.usd += t.cost;
     if (t.p < AUTO_TICKET_P) return;
-    log.info({ p: t.p, area: t.area, critical: t.critical, named: Boolean(t.named) }, 'tichet detectat automat');
+    log.info({ p: t.p, area: t.area, critical: t.critical, named: Boolean(t.named), zone: t.zone }, 'tichet detectat automat');
     if (!takeTurn(ids[0] || 'owner')) return; // aceeași persoană a mai cerut ceva acum câteva secunde
     if (!dispatching) return void (await fileTicket(msg, chat, clean, ids, history, true));
     const { ticket, sentTo } = await dispatch(
-      { backend: directory.backend(), notify: async (jid, body, userId) => void (await send(jid, body, userId)), coordinators, organizers, delivered: (id) => markDelivered(id, true) },
+      {
+        backend: directory.backend(),
+        notify: async (jid, body, userId) => void (await send(jid, body, userId)),
+        coordinators,
+        organizers,
+        delivered: (id) => markDelivered(id, true),
+        near,
+        watch: (tk, m, tr, from) => followups.watch(tk, m, tr, from),
+      },
       t,
       { name: msg.pushName || 'cineva', jid: ids.find(isPn) ?? ids[0] ?? '', ids },
     );

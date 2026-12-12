@@ -529,3 +529,32 @@ textarea.input { resize: vertical; line-height: 1.45; }
 .composer { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .icon-send { width: 44px; height: 44px; padding: 0; justify-content: center; }
 @media (max-width: 640px) { .msg-thread { padding: 8px 18px 16px; } }
+
+/* ---------- Harta live (MiniMap): the twin's map next to the tickets ---------- */
+.minimap { position: fixed; z-index: 45; right: 16px; bottom: 16px; width: min(540px, calc(100vw - 32px)); height: min(380px, 48vh); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--rule-2); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; transition: right 300ms var(--ease, ease); }
+.minimap.beside-panel { right: calc(min(560px, 100vw) + 16px); width: min(540px, calc(100vw - min(560px, 100vw) - 48px)); }
+.minimap.expanded { z-index: 90; inset: 0; width: auto; height: auto; border-radius: 0; border: 0; }
+.minimap-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px 4px 12px; border-bottom: 1px solid var(--rule-2); font: 650 13px var(--text); }
+.minimap-title { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.minimap-where { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; }
+.minimap-actions { display: inline-flex; gap: 2px; flex: none; }
+.minimap-frame { flex: 1; width: 100%; border: 0; background: var(--surface); }
+.minimap-hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); margin: 0; padding: 6px 12px; border-radius: 999px; background: rgb(0 0 0 / 0.7); color: var(--ink); font: 600 13px var(--text); pointer-events: none; }
+.minimap-pill { position: fixed; z-index: 45; right: 16px; bottom: 16px; display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 999px; border: 1px solid var(--rule-2); background: var(--surface); color: var(--ink); font: 650 14px var(--text); box-shadow: var(--shadow); cursor: pointer; }
+.minimap-pill.beside-panel { right: calc(min(560px, 100vw) + 16px); }
+@media (max-width: 720px) {
+  .minimap { height: 240px; }
+  .minimap.beside-panel, .minimap-pill.beside-panel { display: none; }
+}
+/* ---------- report (#raport) ---------- */
+.report h3 { margin: 32px 0 10px; font: 800 22px/1.1 var(--sign); text-transform: uppercase; }
+.report p, .report li { max-width: 68ch; line-height: 1.55; }
+.report ul { padding-left: 20px; }
+.report li { margin: 6px 0; }
+.report-note { color: var(--ink-2); font-size: 13px; }
+.report-note a { color: inherit; }
+.report-table { overflow-x: auto; margin: 12px 0; }
+.report table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.report th, .report td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+.report th { color: var(--ink-2); font-weight: 700; }
+.report td:not(:first-child) { font-variant-numeric: tabular-nums; }

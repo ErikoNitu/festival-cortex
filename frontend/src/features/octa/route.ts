@@ -12,6 +12,10 @@ export interface OctaRoute {
   layer: string
   sel: string
   tab: string
+  /** the map: plan (2D) or 3D */
+  view: '' | '3d'
+  /** ?embed=1: only the live map, for the ticket board's iframe (embed.tsx) */
+  embed: boolean
 }
 
 const EVENT = 'octa:route'
@@ -42,6 +46,8 @@ function parse(): OctaRoute {
     layer: q.get('strat') || (mode === 'live' ? 'zone.occupancy' : 'zone.forecast.occupancy'),
     sel: q.get('sel') || '',
     tab: q.get('tab') || '',
+    view: q.get('vedere') === '3d' ? '3d' : '',
+    embed: q.get('embed') === '1',
   }
   lastKey = key
   return last
@@ -56,12 +62,13 @@ const KEYS: Record<string, string> = {
   layer: 'strat',
   sel: 'sel',
   tab: 'tab',
+  view: 'vedere',
 }
 /** Change the view without stacking history (each slider step would otherwise be a Back step). */
 export function setRoute(patch: Partial<OctaRoute>, push = false) {
   const q = new URLSearchParams(location.search)
   for (const [k, v] of Object.entries(patch)) {
-    if (k === 'mode') continue
+    if (k === 'mode' || k === 'embed') continue
     const key = KEYS[k]
     if (v === '' || v == null) q.delete(key)
     else q.set(key, String(v))

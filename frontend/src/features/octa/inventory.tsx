@@ -18,7 +18,7 @@ const KIND: Record<string, [string, string]> = {
   level_crossing: ['CF', 'Trecere CF'],
 }
 const DEPT: Record<string, string> = { 'd-sec': 'Securitate', 'd-med': 'Medical', 'd-fnb': 'Food & băuturi', 'd-fac': 'Facilități', 'd-tech': 'Tehnic', 'd-ops': 'Operațiuni' }
-const GROUP: [string, string][] = [['', 'Toate'], ['asset', 'Echipamente pe hartă'], ['item', 'Achiziții model']]
+const GROUP: [string, string][] = [['', 'Toate'], ['asset', 'Echipamente'], ['item', 'Achiziții']]
 const COLS: [string, string][] = [['name', 'Nume'], ['kind', 'Tip'], ['zone', 'Zonă'], ['quantity', 'Cantitate'], ['order_by', 'Comandă până la'], ['cost_now_eur', 'Cost acum']]
 const PAGE = 200
 const kindOf = (k: string) => KIND[k] ?? [k.slice(0, 4).toUpperCase(), k]
@@ -37,7 +37,7 @@ function metric(r: InventoryRow) {
   return r.quantity != null && r.quantity !== 1 ? `${n(r.quantity)} buc.` : ''
 }
 
-export function Inventory({ route, hovered, onHover, world }: { route: OctaRoute; hovered?: string; onHover: (id: string | null) => void; world: World }) {
+export function Inventory({ route, onHover, world }: { route: OctaRoute; onHover: (id: string | null) => void; world: World }) {
   const [q, setQ] = useState('')
   const [dq, setDq] = useState('')
   const [group, setGroup] = useState('')
@@ -95,20 +95,23 @@ export function Inventory({ route, hovered, onHover, world }: { route: OctaRoute
           <Search size={16} strokeWidth={1.75} aria-hidden="true" />
           <input ref={input} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Caută: porți, toalete, generatoare, garduri…" aria-label="Caută în inventar" />
         </label>
-      </div>
-      <div className="inv-filters">
-        {GROUP.map(([k, label]) => (
-          <button key={k} className={`chip${group === k ? ' on' : ''}`} aria-pressed={group === k} onClick={() => setGroup(k)}>
-            {label}
-          </button>
-        ))}
+        <div className="seg" role="group" aria-label="Grup">
+          {GROUP.map(([k, label]) => (
+            <button key={k} aria-pressed={group === k} onClick={() => setGroup(k)}>
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="inv-filters">
         {Object.entries(DEPT).map(([k, label]) => (
           <button key={k} className={`chip${dept.includes(k) ? ' on' : ''}`} aria-pressed={dept.includes(k)} onClick={() => setDept(dept.includes(k) ? dept.filter((d) => d !== k) : [...dept, k])}>
+            <i className={`inv-dot ${k}`} aria-hidden="true" />
             {label} <span className="num">{f?.department?.[k] ?? 0}</span>
           </button>
         ))}
+      </div>
+      <div className="inv-filters inv-selects">
         <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Tip">
           <option value="">Toate tipurile</option>
           {Object.entries(f?.kind ?? {}).map(([k, c]) => (
@@ -148,12 +151,12 @@ export function Inventory({ route, hovered, onHover, world }: { route: OctaRoute
               key={r.id}
               id={r.zone ?? r.id}
               sel={open === r.id}
-              hov={!!r.zone && hovered === r.zone}
+              hov={false} /* the row's own :hover lights it; a zone-wide hov would scroll every row of the zone into view */
               onHover={onHover}
               onOpen={() => setOpen(open === r.id ? '' : r.id)}
-              lead={<span className="inv-code">{code}</span>}
+              lead={<span className={`inv-code ${r.department ?? ''}`}>{code}</span>}
               title={r.name}
-              meta={<><span>{label}</span><span>{r.zone_name ?? (r.zone ? zoneName(r.zone) : '—')}</span></>}
+              meta={<>{r.group === 'item' && <span className="inv-tag">achiziție</span>}<span>{label}</span><span>{r.zone_name ?? (r.zone ? zoneName(r.zone) : '—')}</span></>}
               side={<span className="num">{metric(r)}</span>}
               end={r.group === 'item' ? <span className="num">{eur(r.cost_now_eur)}</span> : null}
             >

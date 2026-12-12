@@ -56,6 +56,8 @@ export interface Reading {
   level: number
   text: string
   over: boolean
+  /** Capacity-relative readings only: 85 % or more, the same amber as the zone table. */
+  warn?: boolean
   raw: number
 }
 
@@ -72,7 +74,7 @@ export function read(layer: Layer, env: Envelope | undefined, max: number): Read
     const base = Number(p[layer.relativeTo] ?? 0)
     if (!base) return null
     const f = raw / base
-    return { level: f, text: `${Math.round(f * 100)}%`, over: f > 1, raw }
+    return { level: f, text: `${Math.round(f * 100)}%`, over: f > 1, warn: f >= 0.85, raw }
   }
   if (layer.unit === '0-1') return { level: raw, text: raw.toFixed(2).replace('.', ','), over: raw >= 0.8, raw }
   const unit = layer.unit && layer.unit !== 'people' ? ` ${layer.unit}` : ''
