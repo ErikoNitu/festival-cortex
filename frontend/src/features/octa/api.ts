@@ -157,10 +157,16 @@ export interface InventoryResponse {
   facets: Record<'group' | 'kind' | 'zone' | 'department', Record<string, number>>
 }
 
+/** The official map's vector drawing (GET /twin/map/basemap): surfaces, buildings, 3D props. */
+export interface Basemap {
+  features: { properties: Record<string, unknown>; geometry: { type: string; coordinates: unknown } }[]
+}
+
 export const twin = {
   inventory: (p: Record<string, string | undefined>) => get<InventoryResponse>(`/twin/inventory?${qs(p)}`),
   health: () => get<{ ok: boolean }>('/twin/health'),
   map: () => get<TwinMap>('/twin/map'),
+  basemap: () => get<Basemap>('/twin/map/basemap'),
   registry: () => get<{ types: RegistryType[] }>('/twin/registry'),
   entities: (kind: string) => get<(Record<string, unknown> & { id: string; name?: string; role?: string })[]>(`/twin/entities?kind=${kind}`),
   state: (entity: string, scenario = 'live', at?: string) => get<{ layers: Record<string, Envelope> }>(`/twin/state?${qs({ entity, scenario, at })}`),

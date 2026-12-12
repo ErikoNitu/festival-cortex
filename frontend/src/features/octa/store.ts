@@ -169,8 +169,8 @@ export async function start() {
   if (started) return
   started = true
   try {
-    const [map, reg] = await Promise.all([twin.map(), twin.registry()])
-    set({ world: buildWorld(map, reg.types), layers: layersFrom(reg.types) })
+    const [map, reg, base] = await Promise.all([twin.map(), twin.registry(), twin.basemap().catch(() => null)]) // no basemap: the plain zone plan
+    set({ world: buildWorld(map, reg.types, base), layers: layersFrom(reg.types) })
   } catch (e) {
     set({ loadError: e instanceof Error ? e.message : String(e) })
     started = false

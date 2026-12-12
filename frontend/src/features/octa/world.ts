@@ -1,7 +1,8 @@
 // The venue as the twin knows it (GET /twin/map), projected from WGS84 to local metres so it can be
 // drawn as a plan (and fed to the 3D close-up later). Equirectangular around the venue's middle is
 // exact enough over 1.5 km.
-import type { Feature, RegistryType, TwinMap } from './api'
+import type { Basemap as BasemapGeo, Feature, RegistryType, TwinMap } from './api'
+import { buildBase, type BaseMap } from './basemap'
 
 export type XY = [number, number]
 export interface Zone {
@@ -41,11 +42,15 @@ export interface World {
   /** fence lines (perimeter, crowd barriers…), from the map's LineString assets */
   fences: { kind: string; line: XY[] }[]
   box: { x: number; y: number; w: number; h: number }
+  /** the festival grounds proper (stages, food, gates…), where the plan opens */
+  venue: { x: number; y: number; w: number; h: number }
+  /** the official map's drawing (surfaces, buildings, props, procedural cars and tents); null when the twin has none */
+  base: BaseMap | null
   registry: RegistryType[]
   attribution?: string
 }
 
-export function buildWorld(map: TwinMap, registry: RegistryType[]): World {
+export function buildWorld(map: TwinMap, registry: RegistryType[], basemap?: BasemapGeo | null): World {
   const polys = map.features.filter((f) => f.geometry.type === 'Polygon')
   const pts = polys.flatMap((f) => (f.geometry as { coordinates: [number, number][][] }).coordinates[0])
   const lon0 = pts.reduce((s, p) => s + p[0], 0) / pts.length
@@ -94,7 +99,11 @@ export function buildWorld(map: TwinMap, registry: RegistryType[]): World {
   const pad = 70
   const x = Math.min(...all.map((p) => p[0])) - pad
   const y = Math.min(...all.map((p) => p[1])) - pad
-  return {
+  const vz = zones.filter((z) => ['stage', 'food', 'bar', 'leisure', 'plaza', 'gate', 'backstage', 'medical', 'vip', 'sponsor', 'path'].includes(z.kind) && z.id !== 'zone:gate-camping').flatMap((z) => z.ring)
+  const vp = vz.length ? vz : all
+  const vx = Math.min(...vp.map((p) => p[0])) - 30
+  const vy = Math.min(...vp.map((p) => p[1])) - 30
+  const world: World = {
     walk,
     zones,
     zoneById: Object.fromEntries([...zones, ...sponsors].map((z) => [z.id, z])),
@@ -119,9 +128,13 @@ export function buildWorld(map: TwinMap, registry: RegistryType[]): World {
       w: Math.max(...all.map((p) => p[0])) + pad - x,
       h: Math.max(...all.map((p) => p[1])) + pad - y,
     },
+    venue: { x: vx, y: vy, w: Math.max(...vp.map((p) => p[0])) + 30 - vx, h: Math.max(...vp.map((p) => p[1])) + 40 - vy },
+    base: null,
     registry,
     attribution: map.attribution,
   }
+  if (basemap) world.base = buildBase(world, basemap, P)
+  return world
 }
 
 // Some aliases in data/map/festival.geojson were saved as UTF-8 read back as Windows-1252
