@@ -41,6 +41,11 @@ următoarea publicare.
 - `POST /feedback/tasks`, `POST /feedback/pull`, `GET /feedback` → bucla tichete închise → model (mai jos).
 - `POST /learning/post-event`, `GET /learning`, `POST /learning/simulate`, `GET /learning.png` → învățarea de după eveniment din tichetele de lipsă.
 - `GET /scenarios` · `GET /backtest` (cifre) · `GET /backtest.png` (grafic) · `GET /health`.
+- `POST /assistant/chat {"messages": [{"role": "user", "content": "..."}], "view": {...}}` → `{answer, sources[]}`:
+  asistentul din `/octa` (`assistant.py`). Un LLM prin OpenRouter cu unelte peste prognoza de bază, scenarii,
+  buget, world model (simulări contrafactuale) și starea live din twin (cu prognoza EnKF pe 2 ore).
+  Are nevoie de `OPENROUTER_API_KEY`; opțional `ASSISTANT_MODEL` (implicit `anthropic/claude-opus-5.5`) și
+  `ASSISTANT_MAX_PER_HOUR` (implicit 120 de întrebări pe oră pentru tot serverul).
 
 ## Lanțul unui scenariu
 
@@ -252,7 +257,8 @@ s-au schimbat. Verificare pe server: `docker ps --filter name=models` și
 `deploy/update.sh` construiește imaginea (testele rulează în stage-ul `test`) și pornește containerul
 `models` pe :8001 în rețeaua Docker `octa`, cu `TWIN_URL=http://twin:8000`. Site-ul îl expune sub
 `/models/`, iar nginx limitează doar POST-urile. Opțional, `/etc/octa/models.env` conține
-`TICKETS_URL`, `TICKETS_EMAIL` și `TICKETS_PASSWORD`, pentru bucla tichete → model.
+`TICKETS_URL`, `TICKETS_EMAIL` și `TICKETS_PASSWORD`, pentru bucla tichete → model, și
+`OPENROUTER_API_KEY`, pentru asistent (fără ea, `/assistant/chat` răspunde 503).
 
 ## Verificat cu twin-ul real
 

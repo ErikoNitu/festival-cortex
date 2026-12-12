@@ -7,7 +7,7 @@ import type { Reading } from './layers'
 import type { Mark } from './OctaMap'
 import { CountBubble, Pin } from './pins'
 import { crowdTarget, useSim } from './sim'
-import type { VenueApi } from './venue3d'
+import type { VenueApi } from './venue3d-scene'
 import type { World } from './world'
 
 interface Props {
@@ -32,7 +32,7 @@ export function Venue3D({ world, readings, marks, people, selected, hovered, onH
 
   useEffect(() => {
     let alive = true
-    import('./venue3d')
+    import('./venue3d-scene')
       .then((m) => {
         if (!alive || !host.current) return
         try {
