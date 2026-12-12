@@ -12,6 +12,9 @@ import { clock, useNow } from '../../lib/derive'
 import { Sheet } from '../sheet/Sheet'
 import { Copilot } from '../copilot/Copilot'
 
+// The ticket board (WhatsApp intake, queues) is its own site; the console links to it.
+const TICKETS_URL = 'https://hack.alexmicu.site/'
+
 export function Shell() {
   const d = useData()
   const can = useCan()
@@ -71,6 +74,11 @@ export function Shell() {
               {!!n.count && <span className="count" aria-label={`${n.count} waiting`}>{n.count}</span>}
             </NavLink>
           ))}
+          {!staff && (
+            <a href={TICKETS_URL} target="_blank" rel="noopener noreferrer" title="Opens the ticket board in a new tab">
+              Tickets ↗
+            </a>
+          )}
         </nav>
         <time className="clock" aria-label={`Festival time ${clock(now)}`}>{clock(now)}</time>
         <div className="end">

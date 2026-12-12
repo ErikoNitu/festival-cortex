@@ -1,14 +1,14 @@
 {
-  "id": "01JF8Z7Q4N2W8R3T5Y6U7I8O9P",
+  "id": "01JF8Z7Q4N2W8R3T5Y6M7K8N4A",
   "type": "scenario.completed",
   "version": 1,
   "source": "models",
   "entity": "festival:bp2027",
   "time": "2026-12-12T10:42:11Z",
   "emitted_at": "2026-12-12T10:42:11Z",
-  "scenario": "scn-01JF8Z7Q4N2W8R3T5Y6U7I8O9P",
+  "scenario": "scn-01JF8Z7Q4N2W8R3T5Y6M7K8N4A",
   "payload": {
-    "scenario": "scn-01JF8Z7Q4N2W8R3T5Y6U7I8O9P",
+    "scenario": "scn-01JF8Z7Q4N2W8R3T5Y6M7K8N4A",
     "summary": {
       "revenue_eur": 9990000,
       "delta_revenue_eur": 140000,
