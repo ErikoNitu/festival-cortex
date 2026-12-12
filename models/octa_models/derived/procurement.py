@@ -31,7 +31,7 @@ EMERGENCY_WINDOW = 7
 
 # item -> rule parameters. base_price is the 2027 list price per unit (overridden by calibration).
 ITEM_RULES: dict[str, dict] = {
-    "item:fences": dict(unit="m", base_price=24.0, lead_time_days=14, flat_days=68,
+    "item:fences": dict(unit="m", base_price=38.0, lead_time_days=14, flat_days=68,
                         emergency_mult=2.3, round_to=10, label="garduri"),
     "item:toilets": dict(unit="buc", base_price=85.0, lead_time_days=21, flat_days=60,
                          emergency_mult=2.0, round_to=5, label="toalete"),
@@ -46,7 +46,7 @@ ITEM_RULES: dict[str, dict] = {
 
 # sizing constants
 FENCE_THRESHOLD = 0.8          # fence the part of a crowd above 80% of zone capacity
-FENCE_PEOPLE_PER_M = 65        # 1 m of crowd-control barrier per 65 people above threshold
+FENCE_PEOPLE_PER_M = 55        # 1 m of crowd-control barrier per 55 people above threshold (beyond layout barriers)
 FENCE_KINDS = ("stage", "gate")
 TOILET_PEOPLE_PER_UNIT = 100
 GENERATOR_KW_PER_UNIT = 400.0  # 500 kVA at pf 0.8
@@ -55,13 +55,42 @@ SECURITY_PEOPLE_PER_CREW = 1000
 AMBULANCE_PEOPLE_PER_UNIT = 10000
 
 
-def fence_metres(peak_by_zone: dict[str, float], caps: dict[str, float]) -> float:
-    return sum(max(0.0, peak_by_zone[z] - FENCE_THRESHOLD * caps[z]) / FENCE_PEOPLE_PER_M
-               for z in peak_by_zone)
+CROWD_FENCE_TYPES = ("crowd-barrier", "front-of-stage")
+
+
+def planned_layout() -> dict:
+    """What the twin's map already plans (asset:* features): crowd barriers per zone (m), toilet
+    units, generator kVA. Empty when the map has no assets."""
+    try:
+        from ..mapdata import load_assets
+
+        assets = load_assets()
+    except Exception:
+        assets = []
+    fences: dict[str, float] = {}
+    for a in assets:
+        if a.get("asset_kind") == "fence" and a.get("fence_type") in CROWD_FENCE_TYPES:
+            fences[a.get("zone")] = fences.get(a.get("zone"), 0.0) + float(a.get("length_m") or 0)
+    return dict(
+        fences_by_zone=fences,
+        toilet_units=sum(int(a.get("units") or 0) for a in assets
+                         if a.get("asset_kind") == "toilet_block"),
+        generator_kva=sum(float(a.get("kva") or 0) for a in assets
+                          if a.get("asset_kind") == "generator"),
+    )
+
+
+def fence_metres(peak_by_zone: dict[str, float], caps: dict[str, float],
+                 existing: dict[str, float] | None = None) -> float:
+    """Extra crowd-control barrier (m) beyond the barriers already in the layout."""
+    existing = existing or {}
+    return sum(max(0.0, (peak_by_zone[z] - FENCE_THRESHOLD * caps[z]) / FENCE_PEOPLE_PER_M
+                   - existing.get(z, 0.0)) for z in peak_by_zone)
 
 
 def needs(peak_by_zone: dict[str, float], caps: dict[str, float], kinds: dict[str, str],
-          peak_attendance: float, peak_kw: float) -> dict[str, float]:
+          peak_attendance: float, peak_kw: float,
+          existing_fences: dict[str, float] | None = None) -> dict[str, float]:
     """Raw (unrounded) need per item from peak quantities.
 
     peak_by_zone: peak hourly people per zone; kinds: zone -> kind.
@@ -69,7 +98,7 @@ def needs(peak_by_zone: dict[str, float], caps: dict[str, float], kinds: dict[st
     fz = {z: v for z, v in peak_by_zone.items() if kinds.get(z) in FENCE_KINDS}
     stage_crowd = sum(v for z, v in peak_by_zone.items() if kinds.get(z) == "stage")
     return {
-        "item:fences": fence_metres(fz, caps),
+        "item:fences": fence_metres(fz, caps, existing_fences),
         "item:toilets": peak_attendance / TOILET_PEOPLE_PER_UNIT,
         "item:generators": peak_kw * GENERATOR_RESERVE / GENERATOR_KW_PER_UNIT,
         "item:security-crews": stage_crowd / SECURITY_PEOPLE_PER_CREW,
@@ -168,8 +197,9 @@ def recommend(occ_df: pd.DataFrame, power_df: pd.DataFrame | None, attendance_da
         kw50, kw90 = float(tot["kw"].max()), float(tot["p90_kw"].max())
     else:
         kw50 = kw90 = 0.0
-    n50 = needs(peak50, caps, kinds, att50, kw50)
-    n90 = needs(peak90, caps, kinds, att90, kw90)
+    layout = planned_layout()
+    n50 = needs(peak50, caps, kinds, att50, kw50, layout["fences_by_zone"])
+    n90 = needs(peak90, caps, kinds, att90, kw90, layout["fences_by_zone"])
 
     days_now = (fest_start - as_of).days
     cal_items = calib.get("procurement", {})
@@ -215,6 +245,13 @@ def recommend(occ_df: pd.DataFrame, power_df: pd.DataFrame | None, attendance_da
             f"(preț de urgență x{ce_mult:.1f}) ar costa {_fmt_eur(late_cost)}, adică "
             f"{_fmt_eur(savings)} în plus."
         )
+        if item == "item:fences" and layout["fences_by_zone"]:
+            rationale += (f" Peste cei {sum(layout['fences_by_zone'].values()):.0f} m de bariere "
+                          "deja în planul hărții.")
+        elif item == "item:toilets" and layout["toilet_units"]:
+            rationale += f" Planul hărții are acum {layout['toilet_units']} cabine."
+        elif item == "item:generators" and layout["generator_kva"]:
+            rationale += f" Planul hărții are {layout['generator_kva']:.0f} kVA instalați."
         out.append(dict(
             entity=item, quantity=qty, unit=rule["unit"], order_by=order_by.isoformat(),
             cost_now_eur=round(cost_now, 0), cost_late_eur=round(late_cost, 0),

@@ -1,39 +1,41 @@
 edition,item,ordered_date,quantity,unit,unit_price_eur,total_eur,emergency
-2023,item:fences,2023-03-11,90.0,m,20.32,1828.57,False
-2023,item:fences,2023-07-03,70.0,m,47.71,3339.91,True
-2023,item:toilets,2023-03-09,385.0,buc,70.09,26985.31,False
-2023,item:toilets,2023-07-02,120.0,buc,135.47,16255.87,True
-2023,item:generators,2023-03-24,8.0,buc (500 kVA),2819.54,22556.35,False
-2023,item:generators,2023-06-29,2.0,buc (500 kVA),7031.86,14063.73,True
-2023,item:security-crews,2023-03-26,31.0,echipaje (4 agenți),1203.66,37313.35,False
-2023,item:security-crews,2023-06-29,12.0,echipaje (4 agenți),2473.78,29685.38,True
-2023,item:ambulances,2023-03-18,5.0,buc,2046.38,10231.89,False
-2023,item:ambulances,2023-07-03,2.0,buc,3852.72,7705.45,True
-2024,item:fences,2024-03-05,100.0,m,20.52,2052.08,False
-2024,item:fences,2024-06-28,100.0,m,48.01,4800.61,True
-2024,item:toilets,2024-02-29,460.0,buc,70.77,32552.24,False
-2024,item:toilets,2024-06-28,75.0,buc,152.47,11434.9,True
-2024,item:generators,2024-03-19,9.0,buc (500 kVA),2858.81,25729.28,False
-2024,item:generators,2024-07-01,1.0,buc (500 kVA),7243.95,7243.95,True
-2024,item:security-crews,2024-02-07,39.0,echipaje (4 agenți),1288.44,50249.01,False
-2024,item:security-crews,2024-06-30,6.0,echipaje (4 agenți),2372.95,14237.73,True
-2024,item:ambulances,2024-02-05,6.0,buc,2223.5,13340.98,False
-2024,item:ambulances,2024-06-30,1.0,buc,4382.39,4382.39,True
-2025,item:fences,2025-02-13,130.0,m,22.36,2906.73,False
-2025,item:fences,2025-07-04,70.0,m,46.28,3239.27,True
-2025,item:toilets,2025-02-20,495.0,buc,78.61,38911.65,False
-2025,item:toilets,2025-07-07,70.0,buc,150.73,10551.34,True
-2025,item:generators,2025-03-28,10.0,buc (500 kVA),2901.65,29016.46,False
-2025,item:security-crews,2025-03-04,39.0,echipaje (4 agenți),1362.72,53146.19,False
-2025,item:security-crews,2025-07-03,5.0,echipaje (4 agenți),2690.02,13450.09,True
-2025,item:ambulances,2025-02-15,6.0,buc,2217.07,13302.45,False
-2025,item:ambulances,2025-07-07,1.0,buc,4679.32,4679.32,True
-2026,item:fences,2026-03-14,130.0,m,22.48,2922.51,False
-2026,item:fences,2026-07-06,160.0,m,54.71,8753.4,True
-2026,item:toilets,2026-03-31,555.0,buc,85.56,47487.63,False
-2026,item:toilets,2026-07-04,40.0,buc,152.28,6091.02,True
-2026,item:generators,2026-03-18,9.0,buc (500 kVA),3408.2,30673.76,False
-2026,item:generators,2026-07-05,1.0,buc (500 kVA),7813.5,7813.5,True
-2026,item:security-crews,2026-04-01,43.0,echipaje (4 agenți),1445.33,62149.28,False
-2026,item:security-crews,2026-07-02,7.0,echipaje (4 agenți),2801.62,19611.35,True
-2026,item:ambulances,2026-03-02,7.0,buc,2227.67,15593.71,False
+2023,item:fences,2023-03-11,20.0,m,32.17,643.39,False
+2023,item:fences,2023-07-03,10.0,m,75.55,755.46,True
+2023,item:toilets,2023-03-09,960.0,buc,70.09,67288.05,False
+2023,item:toilets,2023-07-02,295.0,buc,135.47,39962.34,True
+2023,item:generators,2023-03-24,16.0,buc (500 kVA),2819.54,45112.7,False
+2023,item:generators,2023-06-29,3.0,buc (500 kVA),7031.86,21095.59,True
+2023,item:security-crews,2023-03-26,91.0,echipaje (4 agenți),1203.66,109532.73,False
+2023,item:security-crews,2023-06-29,32.0,echipaje (4 agenți),2473.78,79161.02,True
+2023,item:ambulances,2023-03-18,11.0,buc,2046.38,22510.16,False
+2023,item:ambulances,2023-07-03,3.0,buc,3852.72,11558.17,True
+2024,item:fences,2024-03-05,20.0,m,32.49,649.82,False
+2024,item:fences,2024-06-28,60.0,m,76.01,4560.58,True
+2024,item:toilets,2024-02-29,1145.0,buc,70.77,81026.77,False
+2024,item:toilets,2024-06-28,200.0,buc,152.47,30493.06,True
+2024,item:generators,2024-03-19,18.0,buc (500 kVA),2858.81,51458.57,False
+2024,item:generators,2024-07-01,2.0,buc (500 kVA),7243.95,14487.91,True
+2024,item:security-crews,2024-02-07,113.0,echipaje (4 agenți),1288.44,145593.28,False
+2024,item:security-crews,2024-06-30,8.0,echipaje (4 agenți),2372.95,18983.63,True
+2024,item:ambulances,2024-02-05,13.0,buc,2223.5,28905.46,False
+2024,item:ambulances,2024-06-30,2.0,buc,4382.39,8764.78,True
+2025,item:fences,2025-02-13,50.0,m,35.4,1770.12,False
+2025,item:fences,2025-07-04,240.0,m,73.27,17584.63,True
+2025,item:toilets,2025-02-20,1245.0,buc,78.61,97868.7,False
+2025,item:toilets,2025-07-07,170.0,buc,150.73,25624.68,True
+2025,item:generators,2025-03-28,19.0,buc (500 kVA),2901.65,55131.28,False
+2025,item:generators,2025-07-05,1.0,buc (500 kVA),7524.37,7524.37,True
+2025,item:security-crews,2025-02-13,107.0,echipaje (4 agenți),1401.78,149990.27,False
+2025,item:security-crews,2025-07-03,28.0,echipaje (4 agenți),2762.89,77361.06,True
+2025,item:ambulances,2025-04-03,15.0,buc,2215.29,33229.35,False
+2025,item:ambulances,2025-07-04,1.0,buc,4295.18,4295.18,True
+2026,item:fences,2026-03-14,190.0,m,35.59,6762.99,False
+2026,item:fences,2026-07-06,60.0,m,86.62,5197.33,True
+2026,item:toilets,2026-03-31,1400.0,buc,85.56,119788.61,False
+2026,item:toilets,2026-07-04,95.0,buc,152.28,14466.17,True
+2026,item:generators,2026-03-18,17.0,buc (500 kVA),3408.2,57939.33,False
+2026,item:generators,2026-07-05,3.0,buc (500 kVA),7813.5,23440.49,True
+2026,item:security-crews,2026-04-01,131.0,echipaje (4 agenți),1445.33,189338.49,False
+2026,item:security-crews,2026-07-02,14.0,echipaje (4 agenți),2801.62,39222.7,True
+2026,item:ambulances,2026-03-02,14.0,buc,2227.67,31187.43,False
+2026,item:ambulances,2026-07-04,2.0,buc,4726.62,9453.23,True

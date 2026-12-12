@@ -26,8 +26,8 @@ folosit pentru prezența pe zone.
 ### Tipare puse intenționat (pe care modelul trebuie să le găsească)
 
 1. **Difuzie Bass cu saturație.** `n = (p(t) + q·N/M)·(M − N)`, cu q = 0.012/zi. Piața M crește
-   de la o ediție la alta: 95k, 101k, 107k, 113k, 119k. La final se vinde cam 89% din M
-   (85k bilete în 2023, 101k în 2026). Vânzările nu ajung la sold-out, deci campaniile aduc și
+   de la o ediție la alta: 228k, 242k, 257k, 271k, 286k (scara hărții Nibiru). La final se vinde cam 89% din M
+   (212k bilete în 2023, 252k în 2026). Vânzările nu ajung la sold-out, deci campaniile aduc și
    cumpărători în plus, nu doar mută cumpărările mai devreme.
 2. **Salturi la anunțuri.** Anunțurile vin în 6 valuri (deschidere cu 2 headlineri, apoi câte un
    headliner în valurile următoare). Efectul este `0.003·Σ popularitate²·e^(−zile/4)`, deci un
@@ -47,7 +47,7 @@ folosit pentru prezența pe zone.
    `0.6·(1 − progres)` la pass și 0.4 la vip).
 7. **Prezența.** Deținătorii de pass și vip vin cu rate diferite pe zile: pass 0.82, 0.86, 0.90,
    0.95 și 0.85, iar vip puțin mai mult. Biletele de o zi sunt folosite în proporție de 97%.
-   Sâmbăta este mereu ziua de vârf: 50k în 2023, 59k în 2026.
+   Sâmbăta este mereu ziua de vârf (125k în 2023, 149k în 2026).
 8. **Zgomot.** Fiecare zi are zgomot lognormal (σ = 0.07) și zgomot Poisson. Împărțirea pe tipuri
    de bilete este multinomială.
 
@@ -60,7 +60,7 @@ seri de festival. `time` e UTC.
 
 | Fișier | Ce conține | Tipare puse intenționat |
 |---|---|---|
-| `occupancy_hourly.csv` | oameni pe zonă și oră | sosiri puține după-amiaza, vârf 22-23, plecări după headliner; scenele trag publicul după popularitatea artistului (softmax, temperatură 3); food după orele de masă, bar noaptea; porțile se aglomerează la sosiri/plecări; campingul se golește seara. Main stage sâmbătă la headliner: 120-135% din capacitate. |
+| `occupancy_hourly.csv` | oameni pe zonă și oră | sosiri puține după-amiaza, vârf 22-23, plecări după headliner; scenele trag publicul după popularitatea artistului (fiecare zonă atrage oameni proporțional cu capacitatea × atractivitatea (scenele: exp(4.5·(popularitate−1)) cât cântă cineva)); food după orele de masă, bar noaptea; porțile se aglomerează la sosiri/plecări; campingul se golește seara. Main stage sâmbătă la headliner: ~110-120% din capacitate, golden circle ~130%. |
 | `weather_hourly.csv` | temperatura pe ore | ciclu zilnic (vârf la 15:00, amplitudine 5°C, medie 26°C); ~30% din zile sunt caniculare (+2-4°C, vârf ≥31°C). |
 | `power_hourly.csv` | kW pe zonă și oră | bază pe tip de zonă + kW/persoană + iluminat după 21:00 + vârf de concert la scene (main ~950 kW × (0.6 + 0.4·popularitate)); zgomot 4%. |
 | `food_hourly.csv` | porții pe oră (food, bar) | porții = oameni × rată × profil de masă (prânz 13-14, cină 18-20) × (1 + 2.5%/°C peste 25°C), zgomot Poisson. |
@@ -69,6 +69,13 @@ seri de festival. `time` e UTC.
 
 Calibrarea (`octa_models/calibrate.py`) recuperează coeficienții din aceste fișiere și îi
 salvează în `models/artifacts/derived_calib.json`. Regulile de dimensionare a achizițiilor sunt
-aceleași în generator și în `derived/procurement.py` (1 m de gard la 65 de oameni peste 80% din
+aceleași în generator și în `derived/procurement.py` (1 m de gard la 55 de oameni (minus barierele deja în planul hărții) peste 80% din
 capacitate la scene și porți, 1 toaletă la 100 de oameni, generatoare de 400 kW cu rezervă 20%,
 1 echipaj de pază la 1000 de oameni la scene, 1 ambulanță la 10.000 de oameni + 1).
+
+## Harta și programul
+
+Zonele vin din harta reală a twin-ului (`data/map/festival.geojson`, 28 de zone), iar programul
+din `data/scenarios/lineup.yaml` (5 scene × 6 sloturi pe seară). Edițiile trecute folosesc aceeași
+structură de program, cu popularitate re-trasă pe ediție. `occupancy_hourly.csv` are și coloana
+`hour_utc` (cerere twin: `edition,date,hour_utc,zone,people`).
