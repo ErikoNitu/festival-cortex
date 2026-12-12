@@ -34,16 +34,14 @@ log = logging.getLogger("tickets.octa")
 SOURCE = "tickets"
 SCENARIO = "live"
 
-# How our free-text categories map onto the contract's fixed list (incident.reported).
-# Anything we can't place goes to "logistics"; see docs/contract-requests.md.
+# How our free-text categories map onto the contract's fixed list (incident.reported); default "other".
 CATEGORIES = [
     ("medical", ("medical", "medic", "lesin", "ranit", "sanatate", "prim ajutor")),
+    ("fire", ("foc", "incendiu", "fum", "fire")),
     ("security", ("securitate", "security", "paza", "bataie", "furt", "agresiune")),
     ("crowd", ("crowd", "aglomer", "multime", "coada", "acces")),
     ("technical", ("tehnic", "technical", "sunet", "sonor", "lumini", "curent", "it", "wifi", "retea", "energie")),
-    ("lost-found", ("pierdut", "gasit", "lost", "found")),
-    ("artist", ("artist", "backstage", "rider")),
-    ("logistics", ("logistic", "transport", "aprovizionare", "stoc", "toalet", "apa", "curatenie", "operatiuni")),
+    ("lost-person", ("pierdut", "gasit", "lost", "found")),
 ]
 SEVERITY = {"urgent": 5, "high": 4, "medium": 3, "low": 2}
 
@@ -94,7 +92,40 @@ def category_for(text: str) -> str:
     for name, words in CATEGORIES:
         if any(w in plain for w in words):
             return name
-    return "logistics"
+    return "other"
+
+
+# Zone names from the twin's map. The fetch runs on a background thread (first use, retried at most once
+# a minute), so a down twin never slows a request; until it lands, zones stay "unknown".
+_zones: list = []  # [(" padded alias ", "zone:id")]
+_zones_tried = 0.0
+
+
+def _load_zones() -> None:
+    global _zones
+    try:
+        with urllib.request.urlopen(f"{twin_url()}/map", timeout=5) as res:
+            feats = json.load(res)["features"]
+    except Exception as exc:
+        log.warning("could not load the twin map: %s", exc)
+        return
+    _zones = [
+        (f" {slug(n).replace('-', ' ')} ", p["id"])
+        for f in feats
+        if str((p := f.get("properties", {})).get("id", "")).startswith("zone:")
+        for n in [p.get("name", ""), *p.get("aliases", [])]
+        if n
+    ]
+
+
+def zone_for(text: str) -> str:
+    global _zones_tried
+    if not _zones and enabled() and time.time() - _zones_tried > 60:
+        _zones_tried = time.time()
+        threading.Thread(target=_load_zones, daemon=True).start()
+    plain = f" {slug(text).replace('-', ' ')} "
+    hits = [(len(alias), zone) for alias, zone in _zones if alias in plain]
+    return max(hits)[1] if hits else "unknown"
 
 
 def envelope(type_: str, entity: str, payload: dict, at: Optional[str] = None) -> dict:
@@ -162,7 +193,7 @@ def reported(ticket: dict, staff_by_jid: dict) -> dict:
         "incident.reported",
         ticket["incident_id"],
         {
-            "zone": "unknown",  # tickets don't know the map; the brain uses "unknown" the same way
+            "zone": zone_for(f"{ticket['title']} {ticket.get('description') or ''} {ticket.get('category', '')}"),
             "category": category_for(f"{ticket.get('category', '')} {ticket['title']}"),
             "severity": SEVERITY.get(ticket["priority"], 3),
             "description": ticket["title"] + (f"\n{ticket['description']}" if ticket.get("description") and ticket["description"] != ticket["title"] else ""),
@@ -223,6 +254,7 @@ def start_listener(handle: Callable[[dict], None]) -> None:
     """Follow the twin's task.acknowledged events on a background thread, reconnecting as needed."""
     if not enabled():
         return
+    zone_for("")  # load the map now, so the first ticket already lands in a zone
 
     async def run() -> None:
         import websockets  # installed with uvicorn[standard]

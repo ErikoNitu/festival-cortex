@@ -133,3 +133,14 @@ def test_health(app):
     client, _, _ = app
     r = client.get("/health")
     assert r.status_code == 200 and r.json()["status"] == "ok"
+
+
+def test_zone_is_resolved_from_the_twin_map(monkeypatch):
+    from app import octa
+
+    monkeypatch.setattr(octa, "_zones", [(" main stage ", "zone:main-stage"), (" poarta plaja ", "zone:gate-beach"),
+                                         (" plaja ", "zone:beach")])
+    assert octa.zone_for("cineva a leșinat lângă bariera din stânga la Main Stage") == "zone:main-stage"
+    assert octa.zone_for("bataie la poarta plaja") == "zone:gate-beach"  # longest alias wins
+    assert octa.zone_for("nimic") == "unknown"
+    assert octa.category_for("copil pierdut") == "lost-person" and octa.category_for("ceva") == "other"
