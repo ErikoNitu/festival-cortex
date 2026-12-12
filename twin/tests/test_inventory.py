@@ -12,7 +12,9 @@ def test_inventory_search_filter_sort():
     with TestClient(create_app()) as c:
         c.post("/events", json=json.loads((EX / "procurement.recommendation.json").read_text()))
         r = c.get("/inventory", params={"q": "GARDURI"}).json()
-        assert [x["id"] for x in r["rows"]] == ["item:fences"] and r["rows"][0]["quantity"] == 300.0
+        ids = [x["id"] for x in r["rows"]]
+        assert next(x for x in r["rows"] if x["id"] == "item:fences")["quantity"] == 300.0
+        assert "asset:fence-front-arena" in ids  # Romanian words find the map's English-named assets
 
         r = c.get("/inventory", params={"q": "gate", "kind": "gate", "sort": "name", "order": "desc"}).json()
         names = [x["name"] for x in r["rows"]]

@@ -7,16 +7,52 @@ from fastapi import APIRouter, Query, Request
 
 DEPARTMENT = {
     **dict.fromkeys(
-        ("gate", "security_post", "cctv", "fence", "emergency_exit", "video_dispatch", "level_crossing"), "d-sec"
+        ("gate", "security_post", "cctv", "fence", "emergency_exit", "video_dispatch", "level_crossing"),
+        "d-sec",
     ),
     **dict.fromkeys(("medical_point", "ambulance_access", "helipad"), "d-med"),
     **dict.fromkeys(("food_stall", "bar", "water_point", "topup_point", "atm"), "d-fnb"),
     **dict.fromkeys(("toilet_block", "fire_point", "lockers", "charging", "info_point"), "d-fac"),
     **dict.fromkeys(("generator", "power_board", "screen", "stage_structure"), "d-tech"),
 }
+# Romanian words people search with (the map's names are English); the frontend keeps its own display labels.
+KIND_RO = {
+    "food_stall": "stand mancare",
+    "cctv": "camera",
+    "toilet_block": "toalete wc",
+    "bar": "bar",
+    "water_point": "apa",
+    "fire_point": "psi extinctor incendiu",
+    "generator": "generator curent",
+    "medical_point": "punct medical",
+    "security_post": "post paza securitate",
+    "emergency_exit": "iesire urgenta",
+    "power_board": "tablou electric",
+    "fence": "gard garduri bariera",
+    "topup_point": "incarcare bratari",
+    "screen": "ecran led",
+    "info_point": "informatii",
+    "charging": "incarcare telefoane",
+    "gate": "poarta intrare",
+    "atm": "bancomat",
+    "stage_structure": "scena structura",
+    "ambulance_access": "ambulanta",
+    "lockers": "vestiar",
+    "bus_bay": "statie autobuz",
+    "video_dispatch": "dispecerat video",
+    "helipad": "heliport elicopter",
+    "level_crossing": "trecere cale ferata",
+}
 NOT_ATTRS = {"id", "kind", "asset_kind", "name", "zone", "source"}
 ITEM_FIELDS = (
-    "quantity", "unit", "order_by", "cost_now_eur", "cost_late_eur", "savings_eur", "lead_time_days", "rationale",
+    "quantity",
+    "unit",
+    "order_by",
+    "cost_now_eur",
+    "cost_late_eur",
+    "savings_eur",
+    "lead_time_days",
+    "rationale",
 )
 
 
@@ -36,7 +72,9 @@ def _asset_rows(world) -> list[dict]:
             "zone_name": zone_name.get(a.get("zone")),
             "department": DEPARTMENT.get(a.get("asset_kind"), "d-ops"),
             "quantity": 1,
-            "attrs": {k: v for k, v in a.items() if k not in NOT_ATTRS and isinstance(v, (str, int, float, bool))},
+            "attrs": {
+                k: v for k, v in a.items() if k not in NOT_ATTRS and isinstance(v, (str, int, float, bool))
+            },
             "source": a.get("source"),
         }
         for a in world.assets
@@ -54,9 +92,14 @@ def _item_rows(store, scenario: str) -> list[dict]:
         p = e.payload
         rows.append(
             {
-                "id": ent, "group": "item", "kind": p.get("category") or "item", "name": p.get("label") or ent,
-                "zone": None, "department": p.get("department"),
-                **{f: p.get(f) for f in ITEM_FIELDS}, "scenario": scenario,
+                "id": ent,
+                "group": "item",
+                "kind": p.get("category") or "item",
+                "name": p.get("label") or ent,
+                "zone": None,
+                "department": p.get("department"),
+                **{f: p.get(f) for f in ITEM_FIELDS},
+                "scenario": scenario,
             }
         )
     return rows
@@ -91,13 +134,24 @@ def setup(app) -> None:
     ):
         rows = assets + _item_rows(store, scenario)
         needle = _plain(q)
-        for field, wanted in (("group", _csv(group)), ("kind", _csv(kind)), ("zone", _csv(zone)), ("department", _csv(department))):
+        for field, wanted in (
+            ("group", _csv(group)),
+            ("kind", _csv(kind)),
+            ("zone", _csv(zone)),
+            ("department", _csv(department)),
+        ):
             if wanted:
                 rows = [r for r in rows if r.get(field) in wanted]
         if needle:
             rows = [
-                r for r in rows
-                if needle in _plain(" ".join(str(r.get(f) or "") for f in ("id", "name", "kind", "zone_name", "department")))
+                r
+                for r in rows
+                if needle
+                in _plain(
+                    " ".join(str(r.get(f) or "") for f in ("id", "name", "kind", "zone_name", "department"))
+                    + " "
+                    + KIND_RO.get(r.get("kind"), "")
+                )
             ]
         present = [r for r in rows if r.get(sort) is not None]
         missing = [r for r in rows if r.get(sort) is None]  # None always last
