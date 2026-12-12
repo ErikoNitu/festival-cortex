@@ -304,6 +304,55 @@ def get_budget(scenario_id: str = "baseline") -> dict:
     return {"scenario_id": scenario_id, **_jsonable(st.budget)}
 
 
+class PostEvent(BaseModel):
+    edition: int = 2027
+    reset: bool = Field(False, description="forget earlier corrections first (demo)")
+
+
+@app.post("/learning/post-event")
+async def learning_post_event(req: PostEvent) -> dict:
+    """After the event: tickets that signalled missing (or leftover) equipment correct the sizing
+    of the next edition (negative reinforcement). Uses every closed task in the field log."""
+    from . import learning
+
+    eng = _engine()
+    if req.reset:
+        learning.save_corrections({"factors": {}, "history": []})
+    _, ordered, _, _, predicted = await asyncio.to_thread(eng.learning_inputs)
+    c = learning.learn_post_event(list(eng.field.records.values()), ordered, req.edition,
+                                  predicted)
+    await _refresh_field()
+    return {"factors": c["factors"], "evidence": c["history"][-1]["evidence"],
+            "ordered": ordered}
+
+
+@app.get("/learning")
+def learning_state() -> dict:
+    from . import learning
+
+    return learning.load_corrections()
+
+
+@app.post("/learning/simulate")
+async def learning_simulate(editions: int = 4) -> dict:
+    """Fake world: the base rules underestimate reality; each simulated edition writes shortage
+    tickets as text, they go through the same pipeline, and the model corrects itself."""
+    from . import learning
+
+    eng = _engine()
+    base, _, price, mult, _ = await asyncio.to_thread(eng.learning_inputs)
+    rep = learning.simulate(base, price, mult, editions=max(2, min(editions, 8)))
+    return rep | {"chart": "/learning.png"}
+
+
+@app.get("/learning.png")
+def learning_png() -> FileResponse:
+    p = REPORTS / "learning_loop.png"
+    if not p.exists():
+        raise HTTPException(404, "run `make -C models seed`")
+    return FileResponse(p, media_type="image/png")
+
+
 @app.get("/backtest")
 def backtest() -> dict:
     p = REPORTS / "backtest_2026.json"

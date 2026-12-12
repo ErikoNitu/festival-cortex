@@ -116,6 +116,9 @@ class FieldRecord:
     created_at: str  # ISO UTC
     resolved_at: str | None
     duration_min: float | None = None
+    # learning signals parsed from the text (no text is stored): item -> units (0 = unknown)
+    shortage: dict = field(default_factory=dict)
+    overstock: dict = field(default_factory=dict)
 
     def key(self) -> str:
         return f"{self.source}:{self.ref}"
@@ -138,15 +141,22 @@ def _duration(a: str | None, b: str | None) -> float | None:
     return None
 
 
+def _signals(text: str) -> tuple[dict, dict]:
+    from .learning import extract_signals
+
+    return extract_signals(text)
+
+
 def record_from_ticket(t: dict, matcher: ZoneMatcher) -> FieldRecord | None:
     """Ticket from the ticket app (`GET /api/tickets`). Only closed (`done`) tickets count."""
     if t.get("status") != "done":
         return None
     text = f"{t.get('title', '')} {t.get('description', '')}"
     created, resolved = t.get("created_at"), t.get("updated_at")
+    short, over = _signals(text)
     return FieldRecord("tickets", str(t.get("id")), classify(text, t.get("category", "")),
                        matcher.match(text), str(t.get("priority", "medium")), str(created),
-                       str(resolved), _duration(created, resolved))
+                       str(resolved), _duration(created, resolved), short, over)
 
 
 def record_from_task(d: dict, matcher: ZoneMatcher) -> FieldRecord:
@@ -161,10 +171,11 @@ def record_from_task(d: dict, matcher: ZoneMatcher) -> FieldRecord:
     if dur is None:
         dur = _duration(created, resolved)
     zone = zone or matcher.match(text)
+    short, over = _signals(text)
     return FieldRecord("api", str(d.get("id") or f"{created}-{zone}-{text[:20]}"),
                        classify(text, d.get("category", "")), zone,
                        str(d.get("priority", "medium")), str(created), resolved,
-                       None if dur is None else float(dur))
+                       None if dur is None else float(dur), short, over)
 
 
 class FieldStore:
@@ -220,10 +231,11 @@ class FieldStore:
             sev = rep.get("severity")
             prio = {5: "urgent", 4: "high", 3: "medium"}.get(sev, "low") if sev else "medium"
             created = rep.get("time") or ev.get("time")
+            short, over = _signals(rep.get("description", ""))
             rec = FieldRecord("twin", ent, classify(rep.get("description", ""),
                                                     rep.get("category", "")),
                               zone, prio, str(created), ev.get("time"),
-                              _duration(created, ev.get("time")))
+                              _duration(created, ev.get("time")), short, over)
             return self.add([rec])
         return 0
 

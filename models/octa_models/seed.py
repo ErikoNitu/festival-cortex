@@ -59,6 +59,17 @@ def main(argv: list[str] | None = None) -> None:
     log.info("baseline: %s tickets, %.0f EUR, peak %s kW; published %d events (%d queued)",
              st.summary["tickets"], st.summary["revenue_eur"], st.summary["peak_power_kw"],
              eng.publisher.sent, len(eng.publisher.outbox))
+    from . import learning
+    from .config import MODELS_DIR
+
+    base, _, price, mult, _ = eng.learning_inputs()
+    rep = learning.simulate(base, price, mult, editions=4)
+    (MODELS_DIR / "reports").mkdir(exist_ok=True)
+    (MODELS_DIR / "reports" / "learning_loop.json").write_text(
+        json.dumps(rep, indent=2, ensure_ascii=False))
+    learning.plot(rep, MODELS_DIR / "reports" / "learning_loop.png")
+    log.info("learning loop (fake world): emergency spend %s",
+             [r["emergency_cost_eur"] for r in rep["editions"]])
     log.info("seed done in %.0fs", time.perf_counter() - t0)
 
 

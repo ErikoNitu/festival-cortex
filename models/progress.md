@@ -58,3 +58,6 @@ Branch: `models/forecasting`. Specificația: `5-forecasting-models.md`. Document
   (`zone.staffing`).
 - **Deploy pe CT 103:** container `models` pe :8001 lângă twin, expus pe site sub `/models/`;
   testele rulează în build-ul imaginii.
+- **Învățare după eveniment** (`learning.py`): tichetele de lipsă sunt negative reinforcement
+  pentru dimensionarea achizițiilor la ediția următoare. Pe o lume falsă, cheltuielile de urgență
+  scad de la 105k la 1.3k EUR în 4 ediții (`reports/learning_loop.png`).
