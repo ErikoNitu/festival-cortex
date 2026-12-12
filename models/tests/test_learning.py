@@ -81,3 +81,69 @@ def test_fake_world_learns_over_editions():
     assert eds[-1]["mean_abs_error_pct"] < eds[0]["mean_abs_error_pct"]
     for i, t in learning.TRUE_FACTOR.items():  # learned factors close to the hidden truth
         assert abs(rep["learned_factors"].get(i, 1.0) - t) < 0.15, i
+
+
+def test_ticket_app_incidents_through_twin(tmp_path, monkeypatch):
+    """The ticket app publishes tickets as incidents with zone 'unknown'; models finds the zone in
+    the text, reads the shortage, and recovers reports it missed from the twin (restart)."""
+    from octa_models.feedback import FieldStore
+
+    s = FieldStore(tmp_path / "log.jsonl")
+    env = lambda t, e, p, at: {"type": t, "entity": e, "payload": p, "time": at}  # noqa: E731
+    s.on_twin_event(env("incident.reported", "incident:A",
+                        {"zone": "unknown", "category": "logistics", "severity": 3,
+                         "description": "Nu mai avem prelungitoare la food court 1\nmai trebuie 25"},
+                        "2027-07-09T18:00:00Z"))
+    assert s.on_twin_event(env("incident.updated", "incident:A", {"status": "resolved"},
+                               "2027-07-09T18:30:00Z")) == 1
+    r = s.records["twin:incident:A"]
+    assert r.zone == "zone:food-court-1" and r.shortage == {"item:extension-leads": 25.0}
+    assert r.duration_min == 30.0
+
+    # missed report (models restarted): fetched from the twin's /state
+    monkeypatch.setattr(s, "_twin_get", lambda path, params: {"layers": {"incident.reported": {
+        "payload": {"zone": "unknown", "description": "S-au terminat bridele la arena"},
+        "time": "2027-07-09T19:00:00Z"}}})
+    assert s.on_twin_event(env("incident.updated", "incident:B", {"status": "resolved"},
+                               "2027-07-09T19:10:00Z")) == 1
+    assert s.records["twin:incident:B"].shortage == {"item:cable-ties-plastic": 0.0}
+
+    # backfill after a restart: resolved incidents from /state/batch, open ones skipped
+    monkeypatch.setattr(s, "_twin_get", lambda path, params: {"entities": {
+        "incident:C": {"incident.reported": {"payload": {"description": "Lipsă fibră 150 m"},
+                                             "time": "2027-07-09T20:00:00Z"},
+                       "incident.updated": {"payload": {"status": "resolved"},
+                                            "time": "2027-07-09T21:00:00Z"}},
+        "incident:D": {"incident.reported": {"payload": {"description": "x"}, "time": "t"},
+                       "incident.updated": {"payload": {"status": "open"}, "time": "t"}}}})
+    assert s.backfill_from_twin() == 1 and s.backfill_from_twin() == 0
+    assert s.records["twin:incident:C"].shortage == {"item:fiber-optic": 150.0}
+
+
+def test_corrections_path_from_env(tmp_path, monkeypatch):
+    import importlib
+
+    monkeypatch.setenv("OCTA_CORRECTIONS", str(tmp_path / "c.json"))
+    m = importlib.reload(learning)
+    try:
+        assert m.CORRECTIONS_PATH == tmp_path / "c.json"
+    finally:
+        monkeypatch.delenv("OCTA_CORRECTIONS")
+        importlib.reload(learning)
+
+
+def test_consumable_kits_add_up():
+    from octa_models.derived import consumables
+    from octa_models.mapdata import load_assets, load_map
+
+    zones, _ = load_map()
+    a = load_assets()
+    inst = consumables.installed(a, zones)
+    kits = consumables.kits(a, zones)
+    for item, k in kits.items():
+        need = consumables.needs(a, zones)[item]
+        assert abs(sum(k["by_zone"].values()) - need) <= max(2, 0.01 * need), item
+    pc = kits["item:power-cables"]["by_type"]
+    assert set(pc) == {"63A", "32A", "16A"} and all(v > 0 for v in pc.values())
+    assert abs(sum(pc.values()) - consumables.needs(a, zones)["item:power-cables"]) < 5
+    assert inst["item:power-cables"] > 0

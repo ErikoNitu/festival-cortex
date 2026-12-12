@@ -61,3 +61,7 @@ Branch: `models/forecasting`. Specificația: `5-forecasting-models.md`. Document
 - **Învățare după eveniment** (`learning.py`): tichetele de lipsă sunt negative reinforcement
   pentru dimensionarea achizițiilor la ediția următoare. Pe o lume falsă, cheltuielile de urgență
   scad de la 105k la 1.3k EUR în 4 ediții (`reports/learning_loop.png`).
+- **Pentru demo:** `make demo-learning` (și din rădăcină). Tichetele închise vin singure prin twin
+  (aplicația de tichete publică deja incidentele), cu backfill la pornire. Corecțiile învățate stau
+  în volum. Consumabilele au kit pe zone și tipuri de cablu. Frontend-ul are tab-ul „Buget”, cu
+  propunerea pentru director și graficul de învățare.

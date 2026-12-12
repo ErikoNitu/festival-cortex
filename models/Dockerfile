@@ -14,7 +14,8 @@ COPY data/history data/history
 COPY models models
 # history is versioned; calibrate + train at build time so the container starts in seconds
 RUN cd models && OCTA_PUBLISH=0 uv run --frozen --no-dev python -m octa_models.seed --no-publish
-ENV PORT=8001 TWIN_URL=http://twin:8000 OCTA_FIELD_LOG=/var/lib/models/field_log.jsonl
+ENV PORT=8001 TWIN_URL=http://twin:8000 OCTA_FIELD_LOG=/var/lib/models/field_log.jsonl \
+    OCTA_CORRECTIONS=/var/lib/models/sizing_corrections.json
 RUN mkdir -p /var/lib/models
 
 FROM base AS test
