@@ -273,7 +273,7 @@ async function publishMessage(
 
 async function acknowledge(msg: WAMessage, chat: string, task: string, by: string, ack: { accepted: boolean; eta_min?: number }): Promise<void> {
   await twin!.publish(envelope('task.acknowledged', task, { by, accepted: ack.accepted, ...(ack.eta_min !== undefined ? { eta_min: ack.eta_min } : {}) }));
-  if (!ack.accepted) lastTask.delete(by);
+  lastTask.delete(by); // un singur răspuns pe task; altfel orice „ok” de mai târziu ar fi luat drept confirmare
   log.info({ task, accepted: ack.accepted, eta: ack.eta_min }, 'task confirmat');
   await sender.send(chat, { text: ack.accepted ? `👍 Am transmis coordonatorului${ack.eta_min !== undefined ? `: ajungi în ${ack.eta_min} min` : ''}.` : '👌 Am transmis că nu poți. Coordonatorul trimite pe altcineva.' }, { quoted: msg });
 }
@@ -288,11 +288,12 @@ async function onTwinEvent(e: Envelope): Promise<void> {
     const incident = typeof e.payload.incident === 'string' ? e.payload.incident : '';
     const where = incident ? await twin!.incident(incident).catch(() => ({})) : {};
     const sent = await sender.send(jid, { text: taskMessage(e.payload, where) });
-    if (sent?.key.id) taskByMsg.set(sent.key.id, e.entity);
+    if (!sent?.key.id) return void log.error({ task: e.entity }, 'task netrimis pe WhatsApp');
+    taskByMsg.set(sent.key.id, e.entity);
     lastTask.set(assignee, { task: e.entity, at: Date.now() });
     log.info({ task: e.entity, assignee }, 'task trimis pe WhatsApp');
   } else if (e.type === 'outbound.message') {
-    const jid = phones.byStaff.get(e.entity);
+    const jid = phones.byStaff.get(e.entity) ?? phones.contacts.get(e.entity);
     const text = typeof e.payload.text === 'string' ? e.payload.text.trim() : '';
     if (!jid || !text) return void log.info({ entity: e.entity }, 'outbound.message fără telefon în hartă sau fără text');
     await sender.send(jid, { text });

@@ -32,9 +32,9 @@ export const config = {
   /** Twin-ul (digital twin). Gol = botul nu publică și nu ascultă nimic de acolo. Ex. http://10.10.0.13:8000 */
   twinUrl: (process.env.TWIN_URL ?? '').trim(),
   /** Harta staff:id → telefon (în afara git-ului). Doar oamenii de aici primesc task-uri. */
-  phonesFile: process.env.PHONES_FILE ?? path.resolve(root, 'data', 'phones.local.yaml'),
+  phonesFile: process.env.PHONES_FILE || path.resolve(root, 'data', 'phones.local.yaml'),
   /** Modele pentru mesajele vocale (primul = cel bun pe română). */
-  transcribeModels: (process.env.TRANSCRIBE_MODELS ?? 'mistralai/voxtral-small-24b-2507,google/gemini-2.5-flash-lite')
+  transcribeModels: (process.env.TRANSCRIBE_MODELS || 'mistralai/voxtral-small-24b-2507,google/gemini-2.5-flash-lite')
     .split(',').map((m) => m.trim()).filter(Boolean),
   allowedJids: (process.env.ALLOWED_NUMBERS ?? '').split(',').map((n) => parseJidInput(n)).filter((j): j is string => !!j),
   /**

@@ -62,6 +62,8 @@ export function inbound(e: Envelope): { personId: string; name: string; role: st
   if (e.type === 'message.received') {
     // A reply to a task arrives as task.acknowledged; the raw text would read as a new report.
     if (p.reply_to) return null
+    // Group chatter is not a report; the console takes private messages to the bot.
+    if (str('chat_id').endsWith('@g.us')) return null
     const text = (str('transcript') || str('text')).trim()
     if (!text) return null
     return { personId: e.entity, name: str('sender_name'), role: str('role') || 'unknown', text, kind: p.kind === 'audio' ? 'voice' : 'text' }
@@ -77,25 +79,27 @@ export function inbound(e: Envelope): { personId: string; name: string; role: st
   return null
 }
 
-const SEEN_KEY = 'cortex.twin.seen'
+const AFTER_KEY = 'cortex.twin.after'
 const REPLAY_MS = 6 * 60 * 60_000
+
+/** The console's own assignments end like this (mock engine); everything else about an incident is a plain message. */
+export const isAssignment = (text: string) => /Reply OK to confirm\.$/.test(text)
 
 export function createHybridApi(twinUrl: string): CortexApi {
   const api = createMockApi()
   const base = new URL(twinUrl.replace(/\/?$/, '/'), location.href)
   const url = (path: string) => new URL(path, base).toString()
-  // A fresh demo (no saved state) has seen nothing: replay the recent WhatsApp messages into it.
-  const seen = new Set<string>(sessionStorage.getItem('cortex.mock.v1') ? JSON.parse(sessionStorage.getItem(SEEN_KEY) ?? '[]') : [])
-  const markSeen = (id: string) => {
-    seen.add(id)
-    sessionStorage.setItem(SEEN_KEY, JSON.stringify([...seen].slice(-500)))
-  }
+  // Watermark: the newest event time applied to the saved demo. A fresh demo (no saved state) replays the last hours.
+  let after = sessionStorage.getItem('cortex.mock.v1') ? sessionStorage.getItem(AFTER_KEY) ?? '' : ''
+  const seen = new Set<string>()
 
   api.simulation.addPeople(WHATSAPP_STAFF.map((s) => toPerson(s.id, s.name, s.role)))
 
+  // Duplicates within a page are caught by `seen`; across reloads, the replay asks only for what is after the watermark.
   const apply = (e: Envelope) => {
     if (seen.has(e.id)) return
-    markSeen(e.id)
+    seen.add(e.id)
+    if (e.type === 'message.received' && e.time > after) sessionStorage.setItem(AFTER_KEY, (after = e.time))
     const m = inbound(e)
     if (!m) return
     api.simulation.addPeople([toPerson(m.personId, m.name, m.role)])
@@ -111,9 +115,9 @@ export function createHybridApi(twinUrl: string): CortexApi {
   const forwarded = new Set<string>()
   const outbound = (m: Message) => {
     if (m.direction !== 'out' || m.delivery !== 'queued' || !m.authorId || m.authorId === 'cortex') return
-    if (!m.personId.startsWith('staff:') || forwarded.has(m.id)) return
+    if (!/^(staff|contact):/.test(m.personId) || forwarded.has(m.id)) return
     forwarded.add(m.id)
-    const env = m.incidentId || m.taskId
+    const env = (m.incidentId || m.taskId) && isAssignment(m.text) && m.personId.startsWith('staff:')
       ? envelope('task.assigned', `task:${ulid()}`, { assignee: m.personId, text: m.text })
       : envelope('outbound.message', m.personId, { text: m.text })
     publish(env).catch((err) => console.warn('WhatsApp send failed', err))
@@ -123,32 +127,34 @@ export function createHybridApi(twinUrl: string): CortexApi {
   })
 
   // shortcut: replayed messages get the time they are replayed at, not when they were sent; fine for a live demo.
-  void (async () => {
+  const replay = async () => {
     try {
-      const since = new Date(Date.now() - REPLAY_MS).toISOString()
+      const mark = after
+      const since = [new Date(Date.now() - REPLAY_MS).toISOString(), mark].sort().pop()!
       const batch = await fetch(url('state/batch?types=message.received&scenario=live')).then((r) => r.json())
       const series = await Promise.all(
         Object.keys(batch.entities ?? {}).map((ent) =>
-          fetch(url(`timeseries?entity=${encodeURIComponent(ent)}&type=message.received&scenario=live&from=${since}`))
+          fetch(url(`timeseries?entity=${encodeURIComponent(ent)}&type=message.received&scenario=live&from=${encodeURIComponent(since)}`))
             .then((r) => r.json())
             .then((j) => (j.points ?? []) as Envelope[]),
         ),
       )
-      series.flat().sort((a, b) => a.time.localeCompare(b.time)).forEach(apply)
+      series.flat().filter((p) => p.time > mark).sort((a, b) => a.time.localeCompare(b.time)).forEach(apply)
     } catch (err) {
       console.warn('twin replay failed', err)
     }
-    const ws = new URL('ws?types=message.received,task.acknowledged&scenario=live', base)
-    ws.protocol = ws.protocol === 'https:' ? 'wss:' : 'ws:'
-    let retry = 1000
-    const connect = () => {
-      const sock = new WebSocket(ws)
-      sock.onopen = () => { retry = 1000 }
-      sock.onmessage = (ev) => { try { apply(JSON.parse(ev.data)) } catch { /* not an envelope */ } }
-      sock.onclose = () => setTimeout(connect, (retry = Math.min(retry * 2, 30_000)))
-    }
-    connect()
-  })()
+  }
+  // The socket opens first and each (re)connect catches up from the watermark, so nothing sent meanwhile is lost.
+  const ws = new URL('ws?types=message.received,task.acknowledged&scenario=live', base)
+  ws.protocol = ws.protocol === 'https:' ? 'wss:' : 'ws:'
+  let retry = 1000
+  const connect = () => {
+    const sock = new WebSocket(ws)
+    sock.onopen = () => { retry = 1000; void replay() }
+    sock.onmessage = (ev) => { try { apply(JSON.parse(ev.data)) } catch { /* not an envelope */ } }
+    sock.onclose = () => setTimeout(connect, (retry = Math.min(retry * 2, 30_000)))
+  }
+  connect()
 
   return api
 }
