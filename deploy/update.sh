@@ -122,13 +122,22 @@ build_web() {
 deploy_web() {
   echo "== aplicația Octa: container nou pe :$WEB_PORT"
   docker rm -f octa-frontend >/dev/null 2>&1 || true
-  docker network create octa >/dev/null 2>&1 || true
+  octa_network
   docker run -d --name octa-frontend --restart unless-stopped --network octa -p "$WEB_PORT:6767" octa-frontend:latest >/dev/null
   docker image prune -f >/dev/null
   healthy "http://127.0.0.1:$WEB_PORT/" || { echo "aplicația Octa nu răspunde după deploy"; return 1; }
 }
 
 # Răspunde (orice cod sub 500) în maxim 20 de secunde.
+# Rețeaua comună twin + aplicație, cu MTU-ul bridge-ului implicit (din /etc/docker/daemon.json: 1450 pe lan10).
+# Cu MTU 1500, răspunsurile mari (ex. /entities, 2,5 MB) se blochează între servere.
+octa_network() {
+  docker network inspect octa >/dev/null 2>&1 && return 0
+  local mtu
+  mtu=$(docker network inspect bridge --format '{{index .Options "com.docker.network.driver.mtu"}}' 2>/dev/null || true)
+  docker network create ${mtu:+--opt com.docker.network.driver.mtu=$mtu} octa >/dev/null
+}
+
 build_twin() {
   echo "== twin: teste + docker build"
   # Imaginea care rulează acum rămâne ca rezervă, dacă cea nouă nu pornește.
@@ -139,7 +148,7 @@ build_twin() {
 
 deploy_twin() {
   echo "== twin: container nou pe :$TWIN_PORT"
-  docker network create octa >/dev/null 2>&1 || true
+  octa_network
   docker rm -f twin >/dev/null 2>&1 || true
   # Volumul twin-data ține evenimentele între deploy-uri.
   run_twin() { docker run -d --name twin --restart unless-stopped --network octa -p "$TWIN_PORT:8000" -v twin-data:/var/lib/twin "$1" >/dev/null; }
