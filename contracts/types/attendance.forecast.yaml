@@ -1,0 +1,21 @@
+type: attendance.forecast
+version: 1
+owner: models
+entity_kind: festival
+description: Prezența prognozată pe fiecare zi de festival (oameni unici pe zi), cu bandă p10-p90. Consumat de twin pentru simularea fluxului.
+payload:
+  days:
+    type: array
+    required: true
+    items:
+      date: { type: string, format: date, required: true }     # zi locală de festival, YYYY-MM-DD
+      people: { type: integer, required: true }               # p50
+      p10: { type: integer, required: true }
+      p90: { type: integer, required: true }
+      by_type: { type: object, required: false }              # {pass, vip, day}: oameni pe tip de bilet
+  observed_until: { type: string, format: date, required: false }  # ultima zi de vânzări reale folosită
+display:
+  layer: timeseries
+  value: days.people
+  band: [days.p10, days.p90]
+  unit: oameni/zi

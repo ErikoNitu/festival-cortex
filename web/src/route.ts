@@ -1,12 +1,22 @@
 // The link is the state (DESIGN.md 7b): filters in the query, the open panel in the hash.
 //   ?coada=3&q=scena&cine=12&cat=tehnic&pri=urgent&f=triage   filters
-//   #t12 a ticket · #nou a new ticket · #voluntari · #manageri · #cozi
+//   &v=backlog|toate   which statuses (active by default) · &proiect=4|fara · &eticheta=2 · &termen=intarziate|saptamana|fara
+//   #t12 a ticket · #nou a new ticket · #voluntari · #manageri · #cozi · #proiecte · #etichete
 import { useSyncExternalStore } from 'react'
 import type { Priority } from './api'
 
 /** The lit numbers: 'triage' = open tickets still in the WhatsApp queue. */
 export type Quick = 'triage' | 'nobody' | 'urgent' | ''
+/** Which statuses the board shows: '' = active (to do, in progress, done folded), as in Linear's tabs. */
+export type View = '' | 'backlog' | 'toate'
+export type Due = '' | 'intarziate' | 'saptamana' | 'fara'
 export interface Filters {
+  v: View
+  /** a project id, 'fara' (no project) or '' */
+  proiect: string
+  /** a label id or '' */
+  eticheta: string
+  termen: Due
   /** a queue id or '' (all queues) */
   coada: string
   q: string
@@ -16,7 +26,7 @@ export interface Filters {
   pri: Priority | ''
   f: Quick
 }
-export type Panel = { kind: 'ticket'; id: number } | { kind: 'new' } | { kind: 'team' } | { kind: 'managers' } | { kind: 'queues' } | { kind: 'none' }
+export type Panel = { kind: 'ticket'; id: number } | { kind: 'new' } | { kind: 'team' } | { kind: 'managers' } | { kind: 'queues' } | { kind: 'projects' } | { kind: 'labels' } | { kind: 'none' }
 
 const EVENT = 'tichete:route'
 const subscribe = (l: () => void) => {
@@ -42,6 +52,10 @@ function parse(key: string) {
   if (hit) return hit
   const p = new URLSearchParams(location.search)
   const filters: Filters = {
+    v: (p.get('v') as View) ?? '',
+    proiect: p.get('proiect') ?? '',
+    eticheta: p.get('eticheta') ?? '',
+    termen: (p.get('termen') as Due) ?? '',
     coada: p.get('coada') ?? '',
     q: p.get('q') ?? '',
     cine: p.get('cine') ?? '',
@@ -60,7 +74,11 @@ function parse(key: string) {
           ? { kind: 'managers' }
           : h === 'cozi'
             ? { kind: 'queues' }
-            : { kind: 'none' }
+            : h === 'proiecte'
+              ? { kind: 'projects' }
+              : h === 'etichete'
+                ? { kind: 'labels' }
+                : { kind: 'none' }
   const out = { filters, panel }
   cache.clear()
   cache.set(key, out)

@@ -1,0 +1,14 @@
+{
+  "id": "01JF8Z7Q4N2W8R3T5Y6M7K8N6A",
+  "type": "zone.food_demand",
+  "version": 1,
+  "source": "models",
+  "entity": "zone:food-court-1",
+  "time": "2027-07-10T17:00:00Z",
+  "emitted_at": "2026-12-12T10:42:11Z",
+  "scenario": "baseline",
+  "payload": {
+    "portions_per_hour": 2350,
+    "p90_portions_per_hour": 2780
+  }
+}

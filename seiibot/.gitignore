@@ -1,0 +1,5 @@
+auth/
+.env
+data/
+node_modules/
+dist/

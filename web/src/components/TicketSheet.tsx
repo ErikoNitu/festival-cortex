@@ -1,10 +1,11 @@
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { Priority, Status, Ticket } from '../api'
-import { ackPhrase, ago, clock, firstName, nextAssignee, PRIORITIES, STATUS_LABEL } from '../lib'
+import { ackPhrase, ago, clock, dueLabel, firstName, isClosed, isOverdue, nextAssignee, PRIORITIES, STATUS_LABEL } from '../lib'
 import { swapPanel } from '../route'
 import { advanceLabel, changeTicket, useStore } from '../store'
-import { Avatar, Flap, Nobody, Pri, useNow, WhatsApp } from './bits'
+import { Avatar, Code, Due, Flap, Labels, Nobody, Pri, useNow, WhatsApp } from './bits'
+import { LabelPicker } from './LabelPicker'
 import { Panel } from './Panel'
 import { PersonPicker } from './PersonPicker'
 
@@ -26,7 +27,7 @@ export function TicketSheet({ id, order }: { id: number; order: number[] }) {
     </div>
   )
   return (
-    <Panel label={t ? `Tichetul #${t.id}` : 'Tichet'} actions={nav}>
+    <Panel label={t ? `Tichetul ${t.key}` : 'Tichet'} actions={nav}>
       {t ? <Body key={t.id} t={t} /> : loaded ? <Missing id={id} /> : <p className="panel-note">Se încarcă…</p>}
     </Panel>
   )
@@ -46,20 +47,30 @@ function Body({ t }: { t: Ticket }) {
   const members = useStore((s) => s.members)
   const queues = useStore((s) => s.queues)
   const tickets = useStore((s) => s.tickets)
+  const projects = useStore((s) => s.projects)
   const [picking, setPicking] = useState(false)
+  const [pickingLabels, setPickingLabels] = useState(false)
+  const closed = isClosed(t)
   const suggestion = useMemo(() => nextAssignee(members.filter((m) => m.id !== t.assignee_id), tickets), [members, tickets, t.assignee_id])
   const categories = useMemo(() => [...new Set(tickets.map((x) => x.category.toLowerCase()).filter(Boolean))].sort(), [tickets])
 
   const setStatus = (s: Status) => s !== t.status && void changeTicket(t.id, { status: s }, { undo: advanceLabel(t, s) })
   const setPriority = (p: Priority) => p !== t.priority && void changeTicket(t.id, { priority: p })
   const assign = (id: number | null, msg: string) => void changeTicket(t.id, { assignee_id: id }, { undo: msg })
-  const inTriage = queues.find((q) => q.id === t.queue_id)?.kind === 'intake' && t.status !== 'done'
-  const nextAction: { label: string; to: Status } = t.status === 'todo' ? { label: 'Încep', to: 'in_progress' } : t.status === 'in_progress' ? { label: 'Gata', to: 'done' } : { label: 'Redeschid', to: 'todo' }
+  const inTriage = queues.find((q) => q.id === t.queue_id)?.kind === 'intake' && !closed
+  const nextAction: { label: string; to: Status } =
+    t.status === 'backlog'
+      ? { label: 'Îl planific', to: 'todo' }
+      : t.status === 'todo'
+        ? { label: 'Încep', to: 'in_progress' }
+        : t.status === 'in_progress'
+          ? { label: 'Gata', to: 'done' }
+          : { label: 'Redeschid', to: 'todo' }
 
   return (
-    <div className={`sheet${t.priority === 'urgent' && t.status !== 'done' ? ' urgent' : ''}`}>
+    <div className={`sheet${t.priority === 'urgent' && !closed ? ' urgent' : ''}`}>
       <div className="sheet-top">
-        <span className="big-no num">#{t.id}</span>
+        <Code t={t} className="big-no" />
         <Flap status={t.status} />
       </div>
       <EditableTitle t={t} />
@@ -76,6 +87,16 @@ function Body({ t }: { t: Ticket }) {
               Înapoi la {STATUS_LABEL.todo}
             </button>
           )}
+          {t.status === 'todo' && (
+            <button className="textbtn back" onClick={() => setStatus('backlog')}>
+              Mută în Backlog
+            </button>
+          )}
+          {!closed && (
+            <button className="textbtn back" onClick={() => setStatus('canceled')}>
+              Nu se mai face
+            </button>
+          )}
         </div>
       )}
 
@@ -90,8 +111,8 @@ function Body({ t }: { t: Ticket }) {
               includeInactive={false}
               onPick={(p) => {
                 setPicking(false)
-                if (p.kind === 'nobody') assign(null, `#${t.id} nu mai e al nimănui`)
-                else if (p.id !== t.assignee_id) assign(p.id, `#${t.id} e acum al lui ${firstName(members.find((m) => m.id === p.id)?.name ?? '')}`)
+                if (p.kind === 'nobody') assign(null, `${t.key} nu mai e al nimănui`)
+                else if (p.id !== t.assignee_id) assign(p.id, `${t.key} e acum al lui ${firstName(members.find((m) => m.id === p.id)?.name ?? '')}`)
               }}
               onCancel={() => setPicking(false)}
             />
@@ -102,7 +123,7 @@ function Body({ t }: { t: Ticket }) {
                   <Avatar name={t.assignee_name} size={32} />
                   <span>
                     {t.assignee_name}
-                    {ackPhrase(t) ? <small className="ack"> · {ackPhrase(t)}, {clock(t.ack_at!)}</small> : t.task_id && t.status !== 'done' ? <small className="muted"> · așteaptă confirmarea pe WhatsApp</small> : null}
+                    {ackPhrase(t) ? <small className="ack"> · {ackPhrase(t)}, {clock(t.ack_at!)}</small> : t.task_id && !isClosed(t) ? <small className="muted"> · așteaptă confirmarea pe WhatsApp</small> : null}
                   </span>
                 </>
               ) : (
@@ -112,7 +133,7 @@ function Body({ t }: { t: Ticket }) {
                 {t.assignee_name ? 'Dă-l altcuiva' : 'Dă-l cuiva'}
               </button>
               {!t.assignee_id && suggestion && !inTriage && (
-                <button className="textbtn" onClick={() => assign(suggestion.id, `#${t.id} e acum al lui ${firstName(suggestion.name)}`)}>
+                <button className="textbtn" onClick={() => assign(suggestion.id, `${t.key} e acum al lui ${firstName(suggestion.name)}`)}>
                   Cel mai liber: {firstName(suggestion.name)} ({suggestion.open_tickets})
                 </button>
               )}
@@ -132,7 +153,7 @@ function Body({ t }: { t: Ticket }) {
             value={t.queue_id}
             onChange={(e) => {
               const q = queues.find((x) => x.id === Number(e.target.value))
-              if (q) void changeTicket(t.id, { queue_id: q.id }, { undo: `#${t.id} e acum în ${q.name}` })
+              if (q) void changeTicket(t.id, { queue_id: q.id }, { undo: `${t.title} e acum în ${q.name} (codul nou: ${q.key})` })
             }}
           >
             {queues.map((q) => (
@@ -144,6 +165,66 @@ function Body({ t }: { t: Ticket }) {
         </dd>
           </>
         )}
+
+        <dt>
+          <label htmlFor="project">Proiect</label>
+        </dt>
+        <dd>
+          <select
+            id="project"
+            className="input select-input"
+            value={t.project_id ?? ''}
+            onChange={(e) => {
+              const id = e.target.value ? Number(e.target.value) : null
+              const name = projects.find((x) => x.id === id)?.name
+              void changeTicket(t.id, { project_id: id }, { undo: id ? `${t.key} e acum în proiectul ${name}` : `${t.key} nu mai e într-un proiect` })
+            }}
+          >
+            <option value="">Fără proiect</option>
+            {projects
+              .filter((x) => x.status !== 'done' || x.id === t.project_id)
+              .map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+          </select>
+        </dd>
+
+        <dt id="lbl-labels">Etichete</dt>
+        <dd>
+          {pickingLabels ? (
+            <LabelPicker selected={t.labels.map((l) => l.id)} onChange={(ids) => void changeTicket(t.id, { label_ids: ids })} onClose={() => setPickingLabels(false)} />
+          ) : (
+            <div className="labels-line" aria-labelledby="lbl-labels">
+              <Labels labels={t.labels} />
+              <button className="textbtn" onClick={() => setPickingLabels(true)}>
+                {t.labels.length ? 'Schimbă' : 'Adaugă etichete'}
+              </button>
+            </div>
+          )}
+        </dd>
+
+        <dt>
+          <label htmlFor="due">Termen</label>
+        </dt>
+        <dd className="due-line">
+          <input
+            id="due"
+            type="date"
+            className="input date-input"
+            value={t.due_date ?? ''}
+            onChange={(e) => void changeTicket(t.id, { due_date: e.target.value || null })}
+          />
+          {t.due_date && (
+            <>
+              <Due date={t.due_date} closed={closed} overdue={isOverdue(t)} label={dueLabel(t.due_date)} />
+              <button className="textbtn" onClick={() => void changeTicket(t.id, { due_date: null })}>
+                Fără termen
+              </button>
+            </>
+          )}
+        </dd>
 
         <dt id="lbl-pri">Prioritate</dt>
         <dd>
@@ -271,7 +352,7 @@ function Triage({ t }: { t: Ticket }) {
         onClick={() => {
           if (!target) return
           const assignee = give && suggestion && !t.assignee_id ? suggestion : undefined
-          void changeTicket(t.id, { queue_id: target.id, ...(assignee ? { assignee_id: assignee.id } : {}) }, { undo: `#${t.id} e în ${target.name}${assignee ? `, la ${firstName(assignee.name)}` : ''}` })
+          void changeTicket(t.id, { queue_id: target.id, ...(assignee ? { assignee_id: assignee.id } : {}) }, { undo: `„${t.title}” e în ${target.name}${assignee ? `, la ${firstName(assignee.name)}` : ''}` })
         }}
       >
         Mută în {target?.name ?? '…'}

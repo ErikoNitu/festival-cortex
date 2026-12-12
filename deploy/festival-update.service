@@ -1,0 +1,9 @@
+[Unit]
+Description=Festival Cortex: deploy automat din main
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/src/deploy/update.sh
+TimeoutStartSec=20min

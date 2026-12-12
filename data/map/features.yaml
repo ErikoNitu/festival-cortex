@@ -1,0 +1,476 @@
+# Hand-authored layer of the venue map (owner: twin). Read by twin/tools/build_map.py.
+# Coordinates are pixels of the official 2026 map image (1600x1304, x right, y down) unless `ll: [lon, lat]`.
+# The image itself is not committed (copyright); see data/map/README.md.
+# `source`: osm | official-map-2026 | estimate. Defaults per kind live in the builder.
+
+georef:
+  # Similarity (rotation + uniform scale + shift) fitted by least squares in the builder.
+  # Entrance px = OSM entrance node, refined by maximising overlap of the OSM pedestrian network with the
+  # image's path-coloured pixels (score 0.29 -> 0.58). The crossing is only loosely drawn in the illustration.
+  control_points:
+    - {name: General Access Parcare, ll: [28.6410998, 43.9667806], px: [720.4, 397.7], weight: 1.0}
+    - {name: General Access Faleza, ll: [28.6456961, 43.9618164], px: [1190.8, 1209.2], weight: 1.0}
+    - {name: railway level crossing, ll: [28.6407959, 43.9668974], px: [650, 377], weight: 0.3}
+
+zones:
+  - id: zone:main-stage
+    kind: stage
+    name: Main Stage
+    stage_order: 1
+    ui_id: z-main
+    surface: grass
+    parent_of: [zone:golden-circle]
+    px: [[698, 640], [700, 600], [735, 590], [790, 595], [805, 620], [852, 664], [900, 705], [906, 770], [895, 815],
+      [850, 870], [815, 950], [700, 968], [610, 955], [570, 905], [575, 860], [645, 858], [645, 800], [696, 790]]
+    aliases: [main stage, scena mare, scena principala, scena principală, bariera din stânga la main stage,
+      bariera din stanga, bariera main stage, fata scenei, în fața scenei, pelusa main stage]
+  - id: zone:golden-circle
+    kind: stage
+    name: Golden Circle
+    parent: zone:main-stage
+    surface: grass
+    px: [[652, 818], [700, 806], [760, 812], [820, 835], [830, 862], [790, 886], [745, 882], [700, 862], [652, 854]]
+    aliases: [golden circle, pit, fosa, fosa main stage, front stage, pit main stage]
+  - id: zone:vip-main
+    kind: vip
+    name: VIP Main Stage
+    ui_id: z-vip
+    surface: paving
+    px: [[582, 800], [632, 795], [638, 842], [590, 850]]
+    aliases: [vip, zona vip, vip main stage, tribuna vip]
+  - id: zone:arena
+    kind: stage
+    name: NIBIRU Arena
+    stage_order: 2
+    ui_id: z-hangar
+    surface: indoor
+    covered: true
+    px: [[607, 617], [690, 640], [662, 790], [572, 757]]
+    aliases: [arena, nibiru arena, hala, hala arena, scena arena, hangar, scena 2, stage 2]
+  - id: zone:essence-stage
+    kind: stage
+    name: Essence Stage
+    stage_order: 3
+    ui_id: z-forest
+    surface: paving
+    px: [[850, 880], [940, 855], [1010, 890], [1020, 960], [1005, 1030], [900, 1062], [840, 1000]]
+    aliases: [essence, essence stage, scena essence, scena verde, scena 3, stage 3, scena mica, scena mică]
+  - id: zone:hype-stage
+    kind: stage
+    name: Hype Stage
+    stage_order: 4
+    surface: paving
+    px: [[1000, 950], [1075, 925], [1170, 960], [1175, 1075], [1075, 1112], [1010, 1090], [995, 1010]]
+    usable_factor: 0.6
+    aliases: [hype, hype stage, scena hype, scena 4, stage 4]
+  - id: zone:beach-stage
+    kind: stage
+    name: Beach Stage
+    stage_order: 5
+    surface: paving
+    source: estimate
+    px: [[1150, 610], [1270, 615], [1370, 640], [1385, 780], [1300, 800], [1190, 770], [1140, 690]]
+    aliases: [beach stage, scena plajei, scena de la plaja, scena de la plajă, scena 5, stage 5]
+  - id: zone:food-court-1
+    kind: food
+    name: Food Court 1 (central market)
+    ui_id: z-food-a
+    surface: paving
+    px: [[985, 685], [1080, 670], [1160, 715], [1190, 770], [1130, 795], [1040, 775], [980, 735]]
+    aliases: [food court 1, piata centrala, piața centrală, zona de mâncare 1, zona de mancare 1, foodcourt 1, food court nord]
+  - id: zone:food-court-2
+    kind: food
+    name: Food Court 2 (NE stalls)
+    ui_id: z-food-b
+    surface: paving
+    px: [[1000, 555], [1100, 525], [1215, 590], [1250, 625], [1230, 660], [1140, 640], [1040, 610]]
+    aliases: [food court 2, zona de mâncare 2, zona de mancare 2, foodcourt 2, food court sud]
+  - id: zone:food-court-3
+    kind: food
+    name: Food Court 3 (west)
+    surface: paving
+    source: estimate
+    px: [[695, 500], [780, 480], [830, 525], [800, 590], [715, 585]]
+    aliases: [food court 3, zona de mâncare 3, zona de mancare 3, foodcourt 3, food court arena]
+  - id: zone:bar-main
+    kind: bar
+    name: Main Bar
+    surface: grass
+    source: estimate
+    px: [[912, 800], [945, 790], [960, 835], [930, 868], [905, 845]]
+    aliases: [bar main, barul de la main stage, barul mare, bar principal, main bar]
+  - id: zone:fun-park
+    kind: leisure
+    name: Fun Park
+    ui_id: z-market
+    surface: paving
+    usable_factor: 0.5
+    px: [[835, 425], [895, 405], [940, 460], [935, 505], [880, 520], [850, 490]]
+    aliases: [fun park, parc de distractii, parc de distracții, roata, roata mare, ferris wheel, vanatoare, târg]
+  - id: zone:sports-court
+    kind: leisure
+    name: Sports Courts
+    surface: paving
+    px: [[935, 590], [985, 572], [1020, 610], [1005, 650], [960, 655], [930, 625]]
+    aliases: [terenuri sport, teren de tenis, teren de baschet, sports courts, tenis, baschet]
+  - id: zone:plaza-central
+    kind: plaza
+    name: Central Plaza
+    surface: paving
+    px: [[1000, 800], [1060, 760], [1160, 785], [1200, 830], [1190, 900], [1120, 925], [1040, 900], [1000, 850]]
+    aliases: [plaza, piata centrala rotonda, piațeta centrală, central plaza, fantana, fântâna]
+  - id: zone:gate-north
+    kind: gate
+    name: North Gate (General Access Parcare)
+    ui_id: z-entrance
+    surface: paving
+    px: [[685, 385], [770, 385], [800, 420], [790, 470], [740, 470], [700, 440]]
+    aliases: [poarta nord, gate north, intrarea dinspre gară, intrarea dinspre gara, intrarea de la gară, intrarea nord,
+      intrarea principala, intrarea principală, general access parcare, fast lane, poarta principala]
+  - id: zone:gate-beach
+    kind: gate
+    name: Beach Gate (General Access Faleza)
+    surface: paving
+    px: [[1105, 1105], [1185, 1105], [1215, 1160], [1195, 1215], [1150, 1215], [1105, 1160]]
+    aliases: [poarta plajă, poarta plaja, gate beach, intrarea de la plajă, intrarea dinspre mare, beach gate,
+      general access faleza, poarta faleza, poarta sud, gate south, intrarea sud]
+  - id: zone:gate-camping
+    kind: gate
+    name: Camping Gate
+    surface: paving
+    source: estimate
+    px: [[910, 432], [985, 440], [1005, 470], [950, 480], [905, 455]]
+    aliases: [poarta camping, gate camping, intrarea din camping, intrarea camping]
+  - id: zone:camping
+    kind: camping
+    name: Camping
+    ui_id: z-camping
+    surface: grass
+    px: [[770, 250], [830, 222], [1080, 308], [1215, 372], [1235, 420], [1160, 462], [1060, 450], [990, 428], [900, 408],
+      [840, 392], [790, 375]]
+    aliases: [camping, cortul, corturi, zona de camping, tents, campsite, campingul]
+  - id: zone:parking
+    kind: parking
+    name: Parking
+    ui_id: z-parking
+    surface: gravel
+    px: [[200, 105], [250, 10], [470, 5], [675, 125], [676, 190], [640, 265], [525, 265], [520, 300], [440, 300],
+      [345, 230], [335, 195], [200, 150]]
+    aliases: [parcare, parcarea, parking, parcare mașini, parcare masini, car park]
+  - id: zone:bus-terminal
+    kind: transport
+    name: Bus Terminal
+    surface: gravel
+    px: [[525, 238], [632, 258], [642, 312], [600, 336], [522, 292]]
+    aliases: [autobuze, statia de autobuz, stația de autobuz, bus terminal, navete, autogara, autogară]
+  - id: zone:beach
+    kind: beach
+    name: Beach
+    ui_id: z-beach
+    surface: sand
+    px: [[1405, 690], [1505, 655], [1450, 790], [1390, 900], [1330, 980], [1285, 1040], [1250, 1100], [1225, 1175],
+      [1215, 1170], [1235, 1090], [1272, 1000], [1312, 900], [1362, 800]]
+    aliases: [plaja, plajă, beach, marea, litoral, malul marii]
+  - id: zone:backstage-main
+    kind: backstage
+    name: Backstage Main Stage
+    ui_id: z-backstage
+    surface: grass
+    px: [[560, 930], [700, 970], [805, 980], [795, 1012], [690, 1002], [560, 975]]
+    aliases: [backstage, culise, zona artiști, zona artisti, artist area, backstage main, backstage main stage]
+  - id: zone:backstage-south
+    kind: backstage
+    name: Backstage South
+    surface: paving
+    source: estimate
+    px: [[880, 1070], [1005, 1082], [1090, 1125], [1060, 1160], [960, 1122], [880, 1100]]
+    aliases: [backstage sud, culise sud, backstage hype, backstage essence]
+  - id: zone:medical-1
+    kind: medical
+    name: Medical Centre 1 (main)
+    surface: paving
+    covered: true
+    px: [[650, 532], [695, 550], [675, 612], [622, 600]]
+    aliases: [medical 1, punctul medical 1, punct medical main stage, cortul medical, first aid 1, salvarea,
+      centrul medical, punctul medical principal]
+  - id: zone:medical-2
+    kind: medical
+    name: Medical 2 (mobile hospital south-east)
+    surface: paving
+    source: estimate
+    px: [[1140, 990], [1190, 975], [1210, 1030], [1160, 1050]]
+    aliases: [medical 2, punctul medical 2, punct medical sud, first aid 2, spital mobil, spitalul mobil]
+  - id: zone:path-west
+    kind: path
+    name: West Promenade
+    surface: paving
+    width_m: 55
+    line_px: [[690, 430], [655, 500], [600, 600], [555, 700], [520, 800], [510, 900], [540, 980], [600, 1030]]
+    aliases: [aleea de la cale ferata, aleea vest, promenada vest, west path, aleea de langa calea ferata]
+  - id: zone:path-central
+    kind: path
+    name: Central Promenade
+    surface: paving
+    width_m: 65
+    line_px: [[770, 470], [800, 545], [880, 600], [950, 690], [1030, 790], [1050, 860]]
+    aliases: [aleea centrală, aleea centrala, aleea principală, aleea principala, central path, main path]
+  - id: zone:path-beach
+    kind: path
+    name: Beach Promenade (Faleza)
+    surface: paving
+    width_m: 60
+    line_px: [[1380, 700], [1340, 800], [1290, 900], [1250, 1000], [1210, 1090], [1190, 1170]]
+    aliases: [faleza, aleea de la plajă, aleea plajei, promenada, beach path, boardwalk]
+
+sponsors:
+  - {id: sponsor:energy-drink-1, name: Energy Drink Stand, zone: zone:gate-north, brand_category: energy-drink,
+     box: [748, 470, 38, 30], capacity_override: null,
+     aliases: [standul energy drink, energy drink, stand energy]}
+  - {id: sponsor:telecom-1, name: Telecom Lounge, zone: zone:path-central, brand_category: telecom,
+     box: [905, 600, 40, 30],
+     aliases: [standul telecom, telecom, stand telecom]}
+  - {id: sponsor:beer-1, name: Beer Garden, zone: zone:bar-main, brand_category: beer, box: [932, 832, 40, 34],
+     aliases: [standul de bere, beer stand, stand bere, beer garden]}
+  - {id: sponsor:bank-1, name: Bank Activation, zone: zone:food-court-1, brand_category: bank, box: [1030, 745, 40, 28],
+     aliases: [standul băncii, standul bancii, bank stand, stand banca]}
+  - {id: sponsor:retail-1, name: Retail Pop-up, zone: zone:plaza-central, brand_category: retail,
+     box: [1112, 845, 40, 30], aliases: [retail pop-up, magazin pop-up, standul retail]}
+  - {id: sponsor:soft-drink-1, name: Soft Drink Lounge, zone: zone:beach-stage, brand_category: soft-drink,
+     box: [1235, 735, 44, 30], aliases: [soft drink, standul de suc, stand suc]}
+
+# --- assets ---------------------------------------------------------------------------------------------
+# Without `px`/`ll`/`osm`, `n` points are placed deterministically inside `zone` (source: estimate).
+# Explicit px => source official-map-2026 unless `source` is given.
+assets:
+  # gates: lanes x throughput_per_lane_h (default 400); fast lanes scan faster
+  - {kind: gate, id: gate-north-main, name: General Access Parcare, zone: zone:gate-north, osm: parcare,
+     lanes: 30, scanners: 30, fast_lane: false, direction: entry, source: osm}
+  - {kind: gate, id: gate-north-fast, name: Fast Lane North, zone: zone:gate-north, px: [735, 402], lanes: 6,
+     scanners: 6, throughput_per_lane_h: 600, fast_lane: true, direction: entry}
+  - {kind: gate, id: gate-north-exit, name: North Exit, zone: zone:gate-north, px: [760, 440], lanes: 10,
+     scanners: 0, fast_lane: false, direction: exit, source: estimate}
+  - {kind: gate, id: gate-beach-main, name: General Access Faleza, zone: zone:gate-beach, osm: faleza,
+     lanes: 20, scanners: 20, fast_lane: false, direction: both, source: osm}
+  - {kind: gate, id: gate-beach-fast, name: Fast Lane Beach, zone: zone:gate-beach, px: [1138, 1150], lanes: 4,
+     scanners: 4, throughput_per_lane_h: 600, fast_lane: true, direction: entry}
+  - {kind: gate, id: gate-camping-main, name: Camping Gate, zone: zone:gate-camping, px: [955, 458], lanes: 8,
+     scanners: 8, fast_lane: false, direction: both, source: estimate}
+
+  # stages
+  - {kind: stage_structure, id: stage-main, name: Main Stage, zone: zone:main-stage, px: [715, 896], width_m: 80,
+     depth_m: 30, pa_kw: 600, screens: 3}
+  - {kind: stage_structure, id: stage-arena, name: Arena Stage, zone: zone:arena, px: [622, 765], width_m: 40,
+     depth_m: 18, pa_kw: 300, screens: 2, source: estimate}
+  - {kind: stage_structure, id: stage-essence, name: Essence Stage, zone: zone:essence-stage, px: [930, 1022],
+     width_m: 45, depth_m: 20, pa_kw: 250, screens: 1}
+  - {kind: stage_structure, id: stage-hype, name: Hype Stage, zone: zone:hype-stage, px: [1060, 1040], width_m: 50,
+     depth_m: 25, pa_kw: 350, screens: 2}
+  - {kind: stage_structure, id: stage-beach, name: Beach Stage, zone: zone:beach-stage, px: [1322, 698], width_m: 30,
+     depth_m: 15, pa_kw: 150, screens: 1}
+  - {kind: screen, id: screen-main-left, name: Main Stage screen left, zone: zone:main-stage, px: [650, 880], size_m2: 90}
+  - {kind: screen, id: screen-main-right, name: Main Stage screen right, zone: zone:main-stage, px: [775, 905], size_m2: 90}
+  - {kind: screen, id: screen-main-center, name: Main Stage screen centre, zone: zone:main-stage, px: [705, 875], size_m2: 150}
+  - {kind: screen, id: screen-arena, name: Arena screen, zone: zone:arena, n: 2, size_m2: 60}
+  - {kind: screen, id: screen-hype, name: Hype screen, zone: zone:hype-stage, n: 2, size_m2: 60}
+  - {kind: screen, id: screen-essence, name: Essence screen, zone: zone:essence-stage, n: 1, size_m2: 40}
+  - {kind: screen, id: screen-beach, name: Beach screen, zone: zone:beach-stage, n: 1, size_m2: 40}
+
+  # food & beverage (1,600 F&B staff, POS terminals)
+  - {kind: bar, id: bar-main-stage, name: Bar, zone: zone:bar-main, n: 6, pos: 8, taps: 12}
+  - {kind: bar, id: bar-main-lawn, name: Bar, zone: zone:main-stage, n: 6, pos: 6, taps: 8}
+  - {kind: bar, id: bar-arena, name: Bar, zone: zone:arena, n: 4, pos: 6, taps: 8}
+  - {kind: bar, id: bar-essence, name: Bar, zone: zone:essence-stage, n: 4, pos: 6, taps: 8}
+  - {kind: bar, id: bar-hype, name: Bar, zone: zone:hype-stage, n: 5, pos: 6, taps: 8}
+  - {kind: bar, id: bar-beach-stage, name: Bar, zone: zone:beach-stage, n: 4, pos: 6, taps: 8}
+  - {kind: bar, id: bar-plaza, name: Bar, zone: zone:plaza-central, n: 4, pos: 6, taps: 8}
+  - {kind: bar, id: bar-fc1, name: Bar, zone: zone:food-court-1, n: 3, pos: 6, taps: 8}
+  - {kind: bar, id: bar-beach, name: Beach Bar, zone: zone:beach, n: 4, pos: 6, taps: 8}
+  - {kind: bar, id: bar-camping, name: Camping Bar, zone: zone:camping, n: 4, pos: 6, taps: 8}
+  - {kind: bar, id: bar-fun-park, name: Bar, zone: zone:fun-park, n: 2, pos: 6, taps: 8}
+  - {kind: food_stall, id: stall-fc1, name: Food Stall, zone: zone:food-court-1, n: 32, pos: 3, menu: [burger, pizza, asian, healthy, sweets, grill]}
+  - {kind: food_stall, id: stall-fc2, name: Food Stall, zone: zone:food-court-2, n: 24, pos: 3, menu: [burger, pizza, asian, sweets, grill]}
+  - {kind: food_stall, id: stall-fc3, name: Food Stall, zone: zone:food-court-3, n: 12, pos: 3, menu: [pizza, healthy, sweets]}
+  - {kind: food_stall, id: stall-plaza, name: Food Stall, zone: zone:plaza-central, n: 8, pos: 3, menu: [asian, sweets]}
+  - {kind: food_stall, id: stall-beach, name: Food Stall, zone: zone:beach, n: 8, pos: 3, menu: [grill, sweets, healthy]}
+  - {kind: food_stall, id: stall-camping, name: Camping Food Stall, zone: zone:camping, n: 10, pos: 3, menu: [burger, pizza, sweets]}
+  - {kind: food_stall, id: stall-stages, name: Food Stall, zone: zone:hype-stage, n: 6, pos: 3, menu: [burger, pizza, sweets]}
+  - {kind: food_stall, id: stall-main, name: Food Stall, zone: zone:main-stage, n: 8, pos: 3, menu: [burger, pizza, sweets]}
+
+  # toilets: ~1 unit per 100 people on site
+  - {kind: toilet_block, id: wc-main-stage, name: Toilets, zone: zone:main-stage, n: 14, units: 16, accessible_units: 2, urinals: 12}
+  - {kind: toilet_block, id: wc-arena, name: Toilets, zone: zone:arena, n: 4, units: 16, accessible_units: 2, urinals: 10}
+  - {kind: toilet_block, id: wc-essence, name: Toilets, zone: zone:essence-stage, n: 5, units: 16, accessible_units: 2, urinals: 10}
+  - {kind: toilet_block, id: wc-hype, name: Toilets, zone: zone:hype-stage, n: 6, units: 16, accessible_units: 2, urinals: 10}
+  - {kind: toilet_block, id: wc-beach-stage, name: Toilets, zone: zone:beach-stage, n: 5, units: 16, accessible_units: 2, urinals: 10}
+  - {kind: toilet_block, id: wc-fc, name: Toilets, zone: zone:food-court-1, n: 4, units: 12, accessible_units: 2, urinals: 6}
+  - {kind: toilet_block, id: wc-fc2, name: Toilets, zone: zone:food-court-2, n: 3, units: 12, accessible_units: 2, urinals: 6}
+  - {kind: toilet_block, id: wc-plaza, name: Toilets, zone: zone:plaza-central, n: 3, units: 12, accessible_units: 2, urinals: 6}
+  - {kind: toilet_block, id: wc-camping, name: Camping Toilets, zone: zone:camping, n: 16, units: 20, accessible_units: 2, urinals: 8}
+  - {kind: toilet_block, id: wc-gate-north, name: Toilets, zone: zone:gate-north, n: 3, units: 12, accessible_units: 2, urinals: 6}
+  - {kind: toilet_block, id: wc-gate-beach, name: Toilets, zone: zone:gate-beach, n: 2, units: 12, accessible_units: 2, urinals: 6}
+  - {kind: toilet_block, id: wc-beach, name: Toilets, zone: zone:beach, n: 4, units: 12, accessible_units: 2, urinals: 6}
+  - {kind: toilet_block, id: wc-parking, name: Toilets, zone: zone:parking, n: 4, units: 12, accessible_units: 2, urinals: 6}
+  - {kind: toilet_block, id: wc-backstage, name: Backstage Toilets, zone: zone:backstage-main, n: 2, units: 10, accessible_units: 1, urinals: 4}
+  - {kind: toilet_block, id: wc-fun-park, name: Toilets, zone: zone:fun-park, n: 2, units: 12, accessible_units: 2, urinals: 6}
+
+  # free water
+  - {kind: water_point, id: water-main, name: Water Point, zone: zone:main-stage, n: 5, taps: 6}
+  - {kind: water_point, id: water-golden, name: Water Point, zone: zone:golden-circle, n: 2, taps: 6}
+  - {kind: water_point, id: water-arena, name: Water Point, zone: zone:arena, n: 2, taps: 6}
+  - {kind: water_point, id: water-essence, name: Water Point, zone: zone:essence-stage, n: 2, taps: 6}
+  - {kind: water_point, id: water-hype, name: Water Point, zone: zone:hype-stage, n: 3, taps: 6}
+  - {kind: water_point, id: water-beach-stage, name: Water Point, zone: zone:beach-stage, n: 2, taps: 6}
+  - {kind: water_point, id: water-plaza, name: Water Point, zone: zone:plaza-central, n: 3, taps: 6}
+  - {kind: water_point, id: water-fc, name: Water Point, zone: zone:food-court-1, n: 2, taps: 6}
+  - {kind: water_point, id: water-camping, name: Water Point, zone: zone:camping, n: 8, taps: 8}
+  - {kind: water_point, id: water-gates, name: Water Point, zone: zone:gate-north, n: 2, taps: 6}
+  - {kind: water_point, id: water-gate-beach, name: Water Point, zone: zone:gate-beach, n: 2, taps: 6}
+  - {kind: water_point, id: water-beach, name: Water Point, zone: zone:beach, n: 3, taps: 6}
+  - {kind: water_point, id: water-medical, name: Water Point, zone: zone:medical-1, n: 1, taps: 4}
+
+  # medical: 4 advanced points + 2 mobile hospitals + first-aid points
+  - {kind: medical_point, id: med-1-advanced, name: Advanced Medical Point 1, zone: zone:medical-1, px: [655, 575],
+     level: advanced, beds: 24, staff_min: 12}
+  - {kind: medical_point, id: med-main-stage-advanced, name: Advanced Medical Point Main Stage,
+     zone: zone:main-stage, px: [790, 800], level: advanced, beds: 12, staff_min: 8, source: estimate}
+  - {kind: medical_point, id: med-hype-advanced, name: Advanced Medical Point Hype, zone: zone:essence-stage,
+     px: [1010, 1000], level: advanced, beds: 12, staff_min: 8, source: estimate}
+  - {kind: medical_point, id: med-beach-advanced, name: Advanced Medical Point Beach, zone: zone:beach-stage,
+     px: [1285, 770], level: advanced, beds: 12, staff_min: 8, source: estimate}
+  - {kind: medical_point, id: med-2-mobile-hospital, name: Mobile Hospital South-East, zone: zone:medical-2,
+     px: [1175, 1012], level: mobile-hospital, beds: 40, staff_min: 20, source: estimate}
+  - {kind: medical_point, id: med-camping-mobile-hospital, name: Mobile Hospital Camping, zone: zone:camping,
+     level: mobile-hospital, beds: 30, staff_min: 14, n: 1}
+  - {kind: medical_point, id: med-fa-main, name: First Aid, zone: zone:main-stage, n: 2, level: first-aid, beds: 2, staff_min: 2}
+  - {kind: medical_point, id: med-fa-golden, name: First Aid Golden Circle, zone: zone:golden-circle, n: 1, level: first-aid, beds: 2, staff_min: 2}
+  - {kind: medical_point, id: med-fa-arena, name: First Aid, zone: zone:arena, n: 1, level: first-aid, beds: 2, staff_min: 2}
+  - {kind: medical_point, id: med-fa-hype, name: First Aid, zone: zone:hype-stage, n: 1, level: first-aid, beds: 2, staff_min: 2}
+  - {kind: medical_point, id: med-fa-essence, name: First Aid, zone: zone:essence-stage, n: 1, level: first-aid, beds: 2, staff_min: 2}
+  - {kind: medical_point, id: med-fa-beach-stage, name: First Aid, zone: zone:beach-stage, n: 1, level: first-aid, beds: 2, staff_min: 2}
+  - {kind: medical_point, id: med-fa-plaza, name: First Aid, zone: zone:plaza-central, n: 1, level: first-aid, beds: 2, staff_min: 2}
+  - {kind: medical_point, id: med-fa-fc, name: First Aid, zone: zone:food-court-1, n: 1, level: first-aid, beds: 2, staff_min: 2}
+  - {kind: medical_point, id: med-fa-camping, name: First Aid Camping, zone: zone:camping, n: 2, level: first-aid, beds: 2, staff_min: 2}
+  - {kind: medical_point, id: med-fa-gates, name: First Aid Gate, zone: zone:gate-north, n: 1, level: first-aid, beds: 2, staff_min: 2}
+  - {kind: medical_point, id: med-fa-beach, name: First Aid Beach, zone: zone:beach, n: 1, level: first-aid, beds: 2, staff_min: 2}
+
+  # security / CCTV / dispatch
+  - {kind: video_dispatch, id: video-dispatch, name: Central Video Dispatch, zone: zone:backstage-main, px: [680, 985],
+     source: estimate}
+  - {kind: security_post, id: sec-gate-north, name: Security Post North Gate, zone: zone:gate-north, n: 2}
+  - {kind: security_post, id: sec-gate-beach, name: Security Post Beach Gate, zone: zone:gate-beach, n: 2}
+  - {kind: security_post, id: sec-gate-camping, name: Security Post Camping Gate, zone: zone:gate-camping, n: 1}
+  - {kind: security_post, id: sec-main, name: Security Post Main Stage, zone: zone:main-stage, n: 2}
+  - {kind: security_post, id: sec-camping, name: Security Post Camping, zone: zone:camping, n: 2}
+  - {kind: security_post, id: sec-parking, name: Security Post Parking, zone: zone:parking, n: 1}
+  - {kind: security_post, id: sec-arena, name: Security Post Arena, zone: zone:arena, n: 1}
+  - {kind: security_post, id: sec-hype, name: Security Post Hype, zone: zone:hype-stage, n: 1}
+  - {kind: security_post, id: sec-backstage, name: Security Post Backstage, zone: zone:backstage-main, n: 1}
+  - {kind: security_post, id: sec-beach, name: Security Post Beach, zone: zone:beach, n: 1}
+  - {kind: security_post, id: sec-plaza, name: Security Post Plaza, zone: zone:plaza-central, n: 1}
+  - {kind: cctv, id: cctv-main, name: CCTV Main Stage, zone: zone:main-stage, n: 12, ptz_n: 3, covers: [zone:main-stage, zone:golden-circle, zone:vip-main]}
+  - {kind: cctv, id: cctv-golden, name: CCTV Golden Circle, zone: zone:golden-circle, n: 2, ptz_n: 1, covers: [zone:golden-circle]}
+  - {kind: cctv, id: cctv-arena, name: CCTV Arena, zone: zone:arena, n: 8, ptz_n: 1, covers: [zone:arena]}
+  - {kind: cctv, id: cctv-essence, name: CCTV Essence, zone: zone:essence-stage, n: 5, ptz_n: 1, covers: [zone:essence-stage]}
+  - {kind: cctv, id: cctv-hype, name: CCTV Hype, zone: zone:hype-stage, n: 7, ptz_n: 2, covers: [zone:hype-stage]}
+  - {kind: cctv, id: cctv-beach-stage, name: CCTV Beach Stage, zone: zone:beach-stage, n: 6, ptz_n: 1, covers: [zone:beach-stage]}
+  - {kind: cctv, id: cctv-fc1, name: CCTV Food Court 1, zone: zone:food-court-1, n: 5, ptz_n: 1, covers: [zone:food-court-1]}
+  - {kind: cctv, id: cctv-fc2, name: CCTV Food Court 2, zone: zone:food-court-2, n: 3, ptz_n: 0, covers: [zone:food-court-2]}
+  - {kind: cctv, id: cctv-fc3, name: CCTV Food Court 3, zone: zone:food-court-3, n: 2, ptz_n: 0, covers: [zone:food-court-3]}
+  - {kind: cctv, id: cctv-gate-north, name: CCTV North Gate, zone: zone:gate-north, n: 10, ptz_n: 2, covers: [zone:gate-north]}
+  - {kind: cctv, id: cctv-gate-beach, name: CCTV Beach Gate, zone: zone:gate-beach, n: 6, ptz_n: 1, covers: [zone:gate-beach]}
+  - {kind: cctv, id: cctv-gate-camping, name: CCTV Camping Gate, zone: zone:gate-camping, n: 3, ptz_n: 0, covers: [zone:gate-camping]}
+  - {kind: cctv, id: cctv-camping, name: CCTV Camping, zone: zone:camping, n: 6, ptz_n: 2, covers: [zone:camping]}
+  - {kind: cctv, id: cctv-parking, name: CCTV Parking, zone: zone:parking, n: 5, ptz_n: 1, covers: [zone:parking, zone:bus-terminal]}
+  - {kind: cctv, id: cctv-beach, name: CCTV Beach, zone: zone:beach, n: 3, ptz_n: 1, covers: [zone:beach, zone:path-beach]}
+  - {kind: cctv, id: cctv-fun-park, name: CCTV Fun Park, zone: zone:fun-park, n: 3, ptz_n: 0, covers: [zone:fun-park]}
+  - {kind: cctv, id: cctv-plaza, name: CCTV Plaza, zone: zone:plaza-central, n: 4, ptz_n: 1, covers: [zone:plaza-central, zone:sports-court]}
+  - {kind: cctv, id: cctv-path-west, name: CCTV West Promenade, zone: zone:path-west, n: 3, ptz_n: 0, covers: [zone:path-west]}
+  - {kind: cctv, id: cctv-path-central, name: CCTV Central Promenade, zone: zone:path-central, n: 3, ptz_n: 0, covers: [zone:path-central]}
+  - {kind: cctv, id: cctv-medical, name: CCTV Medical, zone: zone:medical-1, n: 2, ptz_n: 0, covers: [zone:medical-1]}
+  - {kind: cctv, id: cctv-backstage, name: CCTV Backstage, zone: zone:backstage-main, n: 2, ptz_n: 0, covers: [zone:backstage-main, zone:backstage-south]}
+
+  # info / top-up / ATM / charging / lockers
+  - {kind: info_point, id: info-gate-north, name: Info Point, zone: zone:gate-north, n: 2}
+  - {kind: info_point, id: info-gate-beach, name: Info Point, zone: zone:gate-beach, n: 1}
+  - {kind: info_point, id: info-plaza, name: Info Point, zone: zone:plaza-central, n: 2}
+  - {kind: info_point, id: info-camping, name: Info Point Camping, zone: zone:camping, n: 2}
+  - {kind: info_point, id: info-main, name: Info Point, zone: zone:main-stage, n: 1}
+  - {kind: topup_point, id: topup-gate-north, name: Wristband Top-up, zone: zone:gate-north, n: 2, pos: 6}
+  - {kind: topup_point, id: topup-gate-beach, name: Wristband Top-up, zone: zone:gate-beach, n: 1, pos: 6}
+  - {kind: topup_point, id: topup-plaza, name: Wristband Top-up, zone: zone:plaza-central, n: 3, pos: 6}
+  - {kind: topup_point, id: topup-fc1, name: Wristband Top-up, zone: zone:food-court-1, n: 2, pos: 6}
+  - {kind: topup_point, id: topup-main, name: Wristband Top-up, zone: zone:main-stage, n: 2, pos: 6}
+  - {kind: topup_point, id: topup-camping, name: Wristband Top-up, zone: zone:camping, n: 2, pos: 6}
+  - {kind: atm, id: atm-gate-north, name: ATM, zone: zone:gate-north, n: 2}
+  - {kind: atm, id: atm-plaza, name: ATM, zone: zone:plaza-central, n: 2}
+  - {kind: atm, id: atm-gate-beach, name: ATM, zone: zone:gate-beach, n: 1}
+  - {kind: atm, id: atm-camping, name: ATM, zone: zone:camping, n: 1}
+  - {kind: charging, id: charging-plaza, name: Phone Charging, zone: zone:plaza-central, n: 3, sockets: 40}
+  - {kind: charging, id: charging-camping, name: Phone Charging, zone: zone:camping, n: 3, sockets: 40}
+  - {kind: charging, id: charging-fc1, name: Phone Charging, zone: zone:food-court-1, n: 2, sockets: 40}
+  - {kind: lockers, id: lockers-gate-north, name: Lockers, zone: zone:gate-north, n: 1, units: 300}
+  - {kind: lockers, id: lockers-plaza, name: Lockers, zone: zone:plaza-central, n: 1, units: 300}
+  - {kind: lockers, id: lockers-beach, name: Lockers, zone: zone:beach, n: 1, units: 200}
+  - {kind: lockers, id: lockers-camping, name: Lockers, zone: zone:camping, n: 1, units: 300}
+
+  # power: generators (kVA) and distribution boards
+  - {kind: generator, id: gen-main, name: Generator Main Stage, zone: zone:backstage-main, n: 3, kva: 1000, feeds: [zone:main-stage, zone:golden-circle, zone:vip-main, zone:backstage-main]}
+  - {kind: generator, id: gen-arena, name: Generator Arena, zone: zone:arena, n: 2, kva: 800, feeds: [zone:arena, zone:food-court-3]}
+  - {kind: generator, id: gen-essence, name: Generator Essence, zone: zone:essence-stage, n: 2, kva: 500, feeds: [zone:essence-stage, zone:plaza-central]}
+  - {kind: generator, id: gen-hype, name: Generator Hype, zone: zone:backstage-south, n: 2, kva: 630, feeds: [zone:hype-stage, zone:backstage-south, zone:medical-2]}
+  - {kind: generator, id: gen-beach-stage, name: Generator Beach Stage, zone: zone:beach-stage, n: 2, kva: 500, feeds: [zone:beach-stage, zone:path-beach]}
+  - {kind: generator, id: gen-fc1, name: Generator Food Court 1, zone: zone:food-court-1, n: 2, kva: 630, feeds: [zone:food-court-1, zone:sports-court]}
+  - {kind: generator, id: gen-fc2, name: Generator Food Court 2, zone: zone:food-court-2, n: 1, kva: 630, feeds: [zone:food-court-2]}
+  - {kind: generator, id: gen-fun-park, name: Generator Fun Park, zone: zone:fun-park, n: 1, kva: 400, feeds: [zone:fun-park, zone:gate-camping]}
+  - {kind: generator, id: gen-camping, name: Generator Camping, zone: zone:camping, n: 2, kva: 500, feeds: [zone:camping]}
+  - {kind: generator, id: gen-gate-north, name: Generator North Gate, zone: zone:gate-north, n: 1, kva: 250, feeds: [zone:gate-north, sponsor:energy-drink-1]}
+  - {kind: generator, id: gen-gate-beach, name: Generator Beach Gate, zone: zone:gate-beach, n: 1, kva: 250, feeds: [zone:gate-beach, zone:beach]}
+  - {kind: generator, id: gen-medical, name: Generator Medical, zone: zone:medical-1, n: 1, kva: 250, feeds: [zone:medical-1, zone:path-west]}
+  - {kind: generator, id: gen-parking, name: Generator Parking, zone: zone:parking, n: 1, kva: 100, feeds: [zone:parking, zone:bus-terminal]}
+  - {kind: power_board, id: board-main, name: Power Board, zone: zone:main-stage, n: 3, feeds: [zone:main-stage, zone:golden-circle]}
+  - {kind: power_board, id: board-stages, name: Power Board, zone: zone:hype-stage, n: 2, feeds: [zone:hype-stage, zone:essence-stage]}
+  - {kind: power_board, id: board-food, name: Power Board, zone: zone:food-court-1, n: 3, feeds: [zone:food-court-1, zone:food-court-2]}
+  - {kind: power_board, id: board-camping, name: Power Board, zone: zone:camping, n: 3, feeds: [zone:camping]}
+  - {kind: power_board, id: board-plaza, name: Power Board, zone: zone:plaza-central, n: 2, feeds: [zone:plaza-central, zone:bar-main]}
+
+  # safety
+  - {kind: emergency_exit, id: exit-perimeter, name: Emergency Exit, perimeter_n: 14}
+  - {kind: ambulance_access, id: amb-medical-1, name: Ambulance Access Medical 1, zone: zone:medical-1, px: [665, 500], source: estimate}
+  - {kind: ambulance_access, id: amb-gate-north, name: Ambulance Access North, zone: zone:gate-north, px: [715, 430], source: estimate}
+  - {kind: ambulance_access, id: amb-gate-beach, name: Ambulance Access Beach, zone: zone:gate-beach, px: [1170, 1190], source: estimate}
+  - {kind: ambulance_access, id: amb-main-stage, name: Ambulance Access Main Stage, zone: zone:backstage-main, px: [815, 990], source: estimate}
+  - {kind: ambulance_access, id: amb-camping, name: Ambulance Access Camping, zone: zone:gate-camping, px: [975, 450], source: estimate}
+  - {kind: fire_point, id: fire-main, name: Fire Point, zone: zone:main-stage, n: 3, extinguishers: 6}
+  - {kind: fire_point, id: fire-arena, name: Fire Point, zone: zone:arena, n: 2, extinguishers: 6}
+  - {kind: fire_point, id: fire-fc, name: Fire Point, zone: zone:food-court-1, n: 3, extinguishers: 6}
+  - {kind: fire_point, id: fire-fc2, name: Fire Point, zone: zone:food-court-2, n: 2, extinguishers: 6}
+  - {kind: fire_point, id: fire-hype, name: Fire Point, zone: zone:hype-stage, n: 2, extinguishers: 6}
+  - {kind: fire_point, id: fire-camping, name: Fire Point, zone: zone:camping, n: 6, extinguishers: 6}
+  - {kind: fire_point, id: fire-backstage, name: Fire Point, zone: zone:backstage-main, n: 2, extinguishers: 6}
+  - {kind: fire_point, id: fire-parking, name: Fire Point, zone: zone:parking, n: 2, extinguishers: 6}
+  - {kind: helipad, id: helipad, name: Helipad, zone: zone:parking, px: [430, 200]}
+  - {kind: level_crossing, id: level-crossing, name: Railway Level Crossing, zone: zone:gate-north, osm: level_crossing, hazard: railway, source: osm}
+  - {kind: bus_bay, id: bus-bays-a, name: Bus Bays A, zone: zone:bus-terminal, px: [570, 262], bays: 12}
+  - {kind: bus_bay, id: bus-bays-b, name: Bus Bays B, zone: zone:bus-terminal, px: [590, 305], bays: 8}
+
+  # fences (LineString). Perimeter follows the OSM venue outline.
+  - {kind: fence, id: fence-perimeter, name: Perimeter Fence, fence_type: perimeter, zone: zone:path-west, ring_of: osm_outline, source: osm}
+  - {kind: fence, id: fence-camping, name: Camping Fence, fence_type: heras, zone: zone:camping, ring_of: zone:camping}
+  - {kind: fence, id: fence-backstage-main, name: Backstage Main Fence, fence_type: heras, zone: zone:backstage-main, ring_of: zone:backstage-main}
+  - {kind: fence, id: fence-backstage-south, name: Backstage South Fence, fence_type: heras, zone: zone:backstage-south, ring_of: zone:backstage-south}
+  - {kind: fence, id: fence-medical-1, name: Medical Fence, fence_type: heras, zone: zone:medical-1, ring_of: zone:medical-1}
+  - {kind: fence, id: fence-golden, name: Golden Circle Barrier, fence_type: crowd-barrier, zone: zone:golden-circle, ring_of: zone:golden-circle}
+  - {kind: fence, id: fence-front-main, name: Main Stage Front Barrier, fence_type: front-of-stage, zone: zone:main-stage,
+     line_px: [[650, 858], [700, 866], [745, 888], [790, 892]], source: estimate}
+  - {kind: fence, id: fence-front-hype, name: Hype Stage Front Barrier, fence_type: front-of-stage, zone: zone:hype-stage,
+     line_px: [[1000, 950], [1075, 925], [1130, 960]], source: estimate}
+  - {kind: fence, id: fence-front-essence, name: Essence Front Barrier, fence_type: front-of-stage, zone: zone:essence-stage,
+     line_px: [[865, 960], [900, 1005], [990, 1000]], source: estimate}
+  - {kind: fence, id: fence-front-beach, name: Beach Stage Front Barrier, fence_type: front-of-stage, zone: zone:beach-stage,
+     line_px: [[1215, 740], [1300, 760], [1345, 745]], source: estimate}
+  - {kind: fence, id: fence-front-arena, name: Arena Front Barrier, fence_type: front-of-stage, zone: zone:arena,
+     line_px: [[582, 740], [640, 760], [662, 790]], source: estimate}
+  - {kind: fence, id: fence-main-lawn, name: Main Stage Lawn Barrier, fence_type: crowd-barrier, zone: zone:main-stage,
+     line_px: [[755, 700], [795, 765], [815, 840]], source: estimate}
+  - {kind: fence, id: fence-hype-side, name: Hype Crowd Barrier, fence_type: crowd-barrier, zone: zone:hype-stage,
+     line_px: [[1130, 960], [1135, 1075], [1075, 1112]], source: estimate}

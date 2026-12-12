@@ -1,0 +1,20 @@
+type: zone.occupancy
+version: 1
+owner: twin
+entity_kind: zone
+description: Ocuparea live a unei zone (scenariu live). Include și amplasamentele de sponsor (sponsor:*).
+payload:
+  people:
+    type: number
+    min: 0
+    required: true
+  capacity:
+    type: number
+    min: 0
+    required: true
+display:
+  layer: heatmap
+  value: people
+  relative_to: capacity
+  scale: green-red
+  unit: people

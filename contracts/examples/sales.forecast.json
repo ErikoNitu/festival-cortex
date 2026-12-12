@@ -1,0 +1,56 @@
+{
+  "id": "01JF8Z7Q4N2W8R3T5Y6M7K8N3A",
+  "type": "sales.forecast",
+  "version": 1,
+  "source": "models",
+  "entity": "festival:bp2027",
+  "time": "2026-12-12T00:00:00Z",
+  "emitted_at": "2026-12-12T10:42:11Z",
+  "scenario": "baseline",
+  "payload": {
+    "curve": [
+      {
+        "date": "2026-10-05",
+        "sold": 1800,
+        "p10": 1800,
+        "p90": 1800,
+        "observed": true
+      },
+      {
+        "date": "2026-12-12",
+        "sold": 21400,
+        "p10": 21400,
+        "p90": 21400,
+        "observed": true
+      },
+      {
+        "date": "2027-03-31",
+        "sold": 52000,
+        "p10": 45800,
+        "p90": 58900,
+        "observed": false
+      },
+      {
+        "date": "2027-07-06",
+        "sold": 98500,
+        "p10": 86200,
+        "p90": 111000,
+        "observed": false
+      }
+    ],
+    "revenue_eur": 9850000,
+    "revenue_p10_eur": 8620000,
+    "revenue_p90_eur": 11100000,
+    "tickets_total": 98500,
+    "by_type": {
+      "pass": 26000,
+      "vip": 1900,
+      "day-wed": 7900,
+      "day-thu": 10800,
+      "day-fri": 16800,
+      "day-sat": 23900,
+      "day-sun": 11200
+    },
+    "observed_until": "2026-12-12"
+  }
+}

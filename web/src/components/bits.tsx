@@ -86,3 +86,46 @@ export function useNow(every = 30_000) {
   }, [every])
   return now
 }
+
+/** The ticket's code, Linear-style: the queue's key small, the number big (GEN-12). */
+export function Code({ t, className = 'nr' }: { t: { key: string | null; number: number | null; id?: number }; className?: string }) {
+  // Tolerant reader: a ticket without a code (an old row, a queue without a key) still shows, as #id.
+  if (!t.key || t.number == null) return <span className={`${className} num`}>#{t.id ?? t.number ?? '?'}</span>
+  const prefix = t.key.slice(0, t.key.length - String(t.number).length)
+  return (
+    <span className={`${className} num`} aria-label={t.key}>
+      <small aria-hidden="true">{prefix}</small>
+      <span aria-hidden="true">{t.number}</span>
+    </span>
+  )
+}
+
+/** Labels as small outlined tags. No colours (DESIGN.md 3): the word is the label. */
+export function Labels({ labels }: { labels: { id: number; name: string }[] }) {
+  if (!labels.length) return null
+  return (
+    <>
+      {labels.map((l) => (
+        <span key={l.id} className="tag">
+          {l.name}
+        </span>
+      ))}
+    </>
+  )
+}
+
+/** The due date; past it, the word is loud (white, bold, underlined), never a colour. */
+export function Due({ date, closed, overdue, label }: { date: string; closed: boolean; overdue: boolean; label: string }) {
+  return (
+    <span className={`due${overdue ? ' over' : ''}${closed ? ' closed' : ''}`} title={`Termen: ${date}`}>
+      <CalendarIcon /> {overdue ? `întârziat ${label}` : label}
+    </span>
+  )
+}
+
+const CalendarIcon = () => (
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
+    <rect x="3" y="5" width="18" height="16" rx="3" />
+    <path d="M3 10h18M8 3v4M16 3v4" />
+  </svg>
+)
