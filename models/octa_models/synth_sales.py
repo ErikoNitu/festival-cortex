@@ -38,7 +38,10 @@ from .mapdata import generate_lineup
 
 # ---- true process constants (hidden from the model) ----
 # scaled to the twin's Nibiru venue (~100-155k people/day in 2027)
-MARKET = {2023: 228_000, 2024: 242_000, 2025: 257_000, 2026: 271_000, 2027: 286_000}
+# Calibrated to the real Beach, Please! 2025 (data/history/README.md, "Calibrare"): ~120k tickets (organizers: >100k a
+# month before, "98% sold"), ~EUR 16-17M gross from tickets next to a ~EUR 17.6M edition (Selly: EUR 16M cost + ~10%
+# profit), so final sales ~0.93 of M; 2026 = 1.2 x 2025 (600k vs 500k declared participants).
+MARKET = {2023: 95_000, 2024: 112_000, 2025: 128_000, 2026: 154_000, 2027: 166_000}
 P0 = 0.0005
 Q = 0.012
 A_ANN = 0.003
@@ -49,14 +52,15 @@ ELAST = 0.4
 NOISE_SD = 0.07
 LATE_TAU = 30.0
 
+# Beach, Please! sells mostly 5-day passes (General Access / Under25 / Plus); day tickets are few and Saturday-heavy.
 BASE_SHARE = {
-    "pass": 0.30,
-    "vip": 0.02,
-    "day-wed": 0.07,
-    "day-thu": 0.09,
-    "day-fri": 0.14,
-    "day-sat": 0.24,
-    "day-sun": 0.14,
+    "pass": 0.70,
+    "vip": 0.05,
+    "day-wed": 0.03,
+    "day-thu": 0.04,
+    "day-fri": 0.05,
+    "day-sat": 0.09,
+    "day-sun": 0.04,
 }
 EARLY_PASS_DRIFT = {"pass": 0.6, "vip": 0.4}  # log-share bonus * (1 - tfrac)
 SHARE_BETA = 2.5
