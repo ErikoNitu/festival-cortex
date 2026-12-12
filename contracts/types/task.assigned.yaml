@@ -1,0 +1,16 @@
+type: task.assigned
+version: 1
+owner: frontend
+entity_kind: task
+description: Task dat unei persoane (de obicei din dispecerat, pentru un incident). SeiiBot il trimite pe WhatsApp.
+payload:
+  assignee:
+    type: string
+    required: true
+  text:
+    type: string
+    required: true
+  incident:
+    type: string
+  due:
+    type: string

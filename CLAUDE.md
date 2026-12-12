@@ -148,7 +148,7 @@ Plus un exemplu valid în `contracts/examples/<type>.json`. Twin-ul expune regis
 | `incident.reported` | brain, frontend | `incident:*` | `zone, category, severity 1-5, description, reporter, evidence[]` |
 | `incident.updated` | frontend, twin | `incident:*` | `status open/assigned/resolved, assignee?` |
 | `task.assigned` | frontend | `task:*` | `assignee, incident?, text, due?` |
-| `task.acknowledged` | brain | `task:*` | `by, eta_min?, accepted` |
+| `task.acknowledged` | gateway (SeiiBot) | `task:*` | `by, eta_min?, accepted` |
 | `zone.occupancy` | twin | `zone:*` | `people, capacity` (scenario `live`) |
 | `zone.forecast.occupancy` | twin | `zone:*` | `people, capacity, p10, p90, density?` |
 | `attendance.forecast` | models | `festival:bp2027` | `days[{date, people, p10, p90}]` |
