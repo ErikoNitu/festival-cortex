@@ -43,6 +43,8 @@ interface State {
   modelsUp: boolean | null
   scenarios: ScenarioSummary[]
   toasts: { id: number; text: string; tone?: 'error' }[]
+  /** incident id -> when it arrived over the WebSocket (not in a snapshot): its pin drops in */
+  fresh: Record<string, number>
 }
 
 export const useOcta = create<State>(() => ({
@@ -59,6 +61,7 @@ export const useOcta = create<State>(() => ({
   modelsUp: null,
   scenarios: [],
   toasts: [],
+  fresh: {},
 }))
 const set = useOcta.setState
 const get = useOcta.getState
@@ -72,6 +75,7 @@ export function toast(text: string, tone?: 'error') {
 
 // ---------- applying events (REST snapshot or WebSocket, same code) ----------
 const taskIncident: Record<string, string> = {}
+let snapshotting = false
 function apply(e: Envelope) {
   const s = get()
   switch (e.type) {
@@ -88,12 +92,18 @@ function apply(e: Envelope) {
     }
     case 'incident.reported': {
       const prev = s.incidents[e.entity]
+      const isNew = !prev && !snapshotting
       set({
         incidents: {
           ...s.incidents,
           [e.entity]: { ...prev, id: e.entity, reported: e },
         },
+        ...(isNew ? { fresh: { ...s.fresh, [e.entity]: Date.now() } } : {}),
       })
+      if (isNew) {
+        const p = e.payload as { zone?: string; description?: string }
+        toast(`Tichet nou · ${s.world?.zoneById[p.zone ?? '']?.name ?? 'zonă necunoscută'}: ${(p.description ?? '').slice(0, 60)}`)
+      }
       break
     }
     case 'incident.updated': {
@@ -174,7 +184,9 @@ export async function start() {
       twin.batch({ kind: 'task', types: 'task.*' }),
       twin.batch({ kind: 'staff', types: 'staff.status,message.received' }),
     ])
+    snapshotting = true // synchronous from here to the reset: nothing from the socket can interleave
     for (const group of [zones, incs, tasks, staff]) for (const layers of Object.values(group.entities)) for (const e of Object.values(layers)) apply(e)
+    snapshotting = false
     // reported before updated, assigned before acknowledged
     for (const l of Object.values(incs.entities)) if (l['incident.updated']) apply(l['incident.updated'])
     for (const l of Object.values(tasks.entities)) if (l['task.acknowledged']) apply(l['task.acknowledged'])

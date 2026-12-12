@@ -3,16 +3,24 @@
 // hovering or clicking a zone lights its row, and the other way round.
 import { Maximize2, Minus, Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { CrowdCanvas } from './CrowdCanvas'
 import type { Reading } from './layers'
+import { CountBubble, Pin } from './pins'
+import { useSim } from './sim'
+import { SimCallouts, SimHud, SimSummary } from './simui'
 import { lineD, pathD, type World, type XY } from './world'
 
 export interface Mark {
   id: string
   at: XY
-  /** urgent: inverted pill, pulsing (severity 5); strong: white disc; ring; dot; square (gates) */
-  look: 'urgent' | 'strong' | 'ring' | 'dot' | 'square' | 'hollow'
+  /** pin: a red incident pin sized by severity; count: its zone's tally; dot / hollow: people; square: gates */
+  look: 'pin' | 'count' | 'dot' | 'square' | 'hollow'
   label?: string
   size?: number
+  severity?: number
+  assigned?: boolean
+  /** arrived a moment ago: drops in with shockwaves */
+  fresh?: boolean
 }
 
 interface Props {
@@ -83,6 +91,7 @@ export function OctaMap({ world, readings, marks = [], selected, hovered, onHove
 
   const zones = useMemo(() => [...world.zones].sort((a, b) => b.area - a.area), [world])
   const k = view.w / box.w // label scale follows zoom
+  const flashing = useSim((s) => s.callouts)
   const fill = (id: string) => {
     const r = readings[id]
     if (!r) return 'transparent'
@@ -144,7 +153,7 @@ export function OctaMap({ world, readings, marks = [], selected, hovered, onHove
             <path
               key={z.id}
               d={pathD(z.ring)}
-              className={`ozone${selected === z.id ? ' sel' : ''}${hovered === z.id ? ' hov' : ''}`}
+              className={`ozone${selected === z.id ? ' sel' : ''}${hovered === z.id ? ' hov' : ''}${flashing.some((c) => c.zone === z.id) ? ' flash' : ''}`}
               style={{ fill: fill(z.id) }}
               onPointerEnter={() => onHover(z.id)}
               onClick={() => !drag.current?.moved && onSelect(z.id)}
@@ -181,18 +190,10 @@ export function OctaMap({ world, readings, marks = [], selected, hovered, onHove
               if (!drag.current?.moved) onSelect(m.id)
             }}
           >
-            {m.look === 'urgent' ? (
-              <>
-                <circle r={22} className="halo" />
-                <rect x={-28} y={-11} width={56} height={22} rx={11} />
-                <text y={5} textAnchor="middle">
-                  {m.label}
-                </text>
-              </>
-            ) : m.look === 'strong' ? (
-              <circle r={m.size ?? 8} />
-            ) : m.look === 'ring' ? (
-              <circle r={m.size ?? 8} className="ringc" />
+            {m.look === 'pin' ? (
+              <Pin m={m} />
+            ) : m.look === 'count' ? (
+              <CountBubble m={m} />
             ) : m.look === 'square' ? (
               <rect x={-(m.size ?? 6)} y={-(m.size ?? 6)} width={(m.size ?? 6) * 2} height={(m.size ?? 6) * 2} />
             ) : m.look === 'hollow' ? (
@@ -200,11 +201,15 @@ export function OctaMap({ world, readings, marks = [], selected, hovered, onHove
             ) : (
               <circle r={m.size ?? 3} />
             )}
-            <circle r={18} className="hit" />
-            {m.label && m.look !== 'urgent' && <title>{m.label}</title>}
+            {m.look !== 'pin' && m.look !== 'count' && <circle r={18} className="hit" />}
+            {m.label && m.look !== 'count' && <title>{m.label}</title>}
           </g>
         ))}
+        <SimCallouts world={world} k={k} />
       </svg>
+      <CrowdCanvas world={world} view={view} />
+      <SimHud />
+      <SimSummary />
       <div className="omap-tools">
         <button className="icon-btn" onClick={() => zoom(1.4)} aria-label="Mărește">
           <Plus size={18} strokeWidth={1.75} />
