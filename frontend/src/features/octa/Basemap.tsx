@@ -3,7 +3,7 @@
 // parked cars, tents, buses. The geometry comes from basemap.ts; this only turns it into SVG strings, once
 // (memo on the data), so panning and zooming never rebuild it. Colours live in octa.css (.obase).
 import { memo, useMemo } from 'react'
-import { CAR_COLORS, TENT_COLORS, type BaseMap } from './basemap'
+import { CAR_COLORS, TENT_COLORS, type BaseMap } from './basemap-data'
 import type { XY } from './world'
 
 const f1 = (v: number) => Math.round(v * 10) / 10
