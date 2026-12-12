@@ -1,3 +1,4 @@
+import { MapPin } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { Priority } from '../api'
 import { firstName, nextAssignee, PRIORITIES } from '../lib'
@@ -7,7 +8,7 @@ import { Avatar, Labels, Pri } from './bits'
 import { LabelPicker } from './LabelPicker'
 import { Panel } from './Panel'
 import { PersonPicker } from './PersonPicker'
-import { useZones } from '../zones'
+import { pickZoneOnMap, useZones } from '../zones'
 
 type Who = { kind: 'auto' } | { kind: 'nobody' } | { kind: 'member'; id: number }
 
@@ -90,17 +91,24 @@ export function NewTicket() {
               ))}
             </select>
           </label>
-          <label className="field">
-            <span className="label">Zonă</span>
-            <select className="input select-input" value={zone} onChange={(e) => setZone(e.target.value)}>
-              <option value="">Ghicită din text</option>
-              {zones.map((z) => (
-                <option key={z.id} value={z.id}>
-                  {z.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="field">
+            <label className="label" htmlFor="new-zone">
+              Zonă
+            </label>
+            <div className="zone-row">
+              <select id="new-zone" className="input select-input" value={zone} onChange={(e) => setZone(e.target.value)}>
+                <option value="">Ghicită din text</option>
+                {zones.map((z) => (
+                  <option key={z.id} value={z.id}>
+                    {z.name}
+                  </option>
+                ))}
+              </select>
+              <button type="button" className="btn" onClick={() => pickZoneOnMap(setZone)}>
+                <MapPin size={14} aria-hidden="true" /> Alege pe hartă
+              </button>
+            </div>
+          </div>
           <label className="field">
             <span className="label">Categorie</span>
             <input className="input" list="new-cats" value={category} onChange={(e) => setCategory(e.target.value)} placeholder="ex. tehnic, logistică" />
