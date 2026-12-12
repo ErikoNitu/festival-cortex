@@ -32,6 +32,7 @@ SPECIFIC_FLOW = (_FD["max_specific_flow"] if _FD else 1.3) * 60  # people per me
 WIDTH_M = {"path": 14.0, "plaza": 12.0, "stage": 10.0, "gate": 10.0, "parking": 10.0, "transport": 10.0,
            "beach": 10.0, "food": 8.0, "leisure": 8.0, "camping": 8.0, "bar": 5.0, "vip": 4.0}  # fmt: skip
 DEFAULT_WIDTH_M = 6.0
+FRONT = 0.25
 # Routing: people prefer walkways; crossing a crowded area (food court, sports court...) "costs" more metres.
 CORRIDOR = {"path", "plaza", "gate", "pending", "gone"}
 DETOUR = 2.5
@@ -158,7 +159,11 @@ def load(path: Path = MAP_PATH) -> VenueGraph:
         a, b = e["a"], e["b"]
         if a in index and b in index and a not in ("pending", "gone") and b not in ("pending", "gone"):
             # throughput limited by the narrower side
-            w = min(WIDTH_M.get(kind[index[a]], DEFAULT_WIDTH_M), WIDTH_M.get(kind[index[b]], DEFAULT_WIDTH_M))
+            # open fields share a long front: the border grows with the smaller zone's size (~1/4 of its side)
+            w = min(
+                max(WIDTH_M.get(kind[index[k]], DEFAULT_WIDTH_M), FRONT * float(np.sqrt(usable[index[k]])))
+                for k in (a, b)
+            )
             add(a, b, float(e["m"]), w * SPECIFIC_FLOW)
             add(b, a, float(e["m"]), w * SPECIFIC_FLOW)
     gates = _gate_throughput(g["features"])
