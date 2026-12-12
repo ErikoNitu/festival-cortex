@@ -64,3 +64,14 @@ def test_intake_creates_assigned_ticket_and_reply(client):
     assert body["ticket"]["source"] == "whatsapp"
     assert body["ticket"]["reporter_name"] == "Mihai"
     assert "#1" in body["reply"] and "Ana" in body["reply"]
+
+
+def test_board_page_and_its_assets_are_served(client):
+    page = client.get("/")
+    assert page.status_code == 200
+    assert "text/html" in page.headers["content-type"]
+    # The built board references its bundle under /assets/; it must be reachable.
+    import re
+    src = re.search(r'src="(/assets/[^"]+\.js)"', page.text)
+    assert src, "index.html should load the built bundle"
+    assert client.get(src.group(1)).status_code == 200

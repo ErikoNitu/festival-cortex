@@ -8,6 +8,7 @@ from typing import List, Literal, Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import ai, db
@@ -157,6 +158,15 @@ def patch_member(member_id: int, body: MemberPatch):
     return dict(row)
 
 
+STATIC = Path(__file__).parent / "static"
+
+
 @app.get("/")
 def index():
-    return FileResponse(Path(__file__).parent / "static" / "index.html")
+    # Always revalidated, so a new build shows up after a deploy; the hashed assets can be cached.
+    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
+
+
+# The board is built from web/ (npm run build) into static/; its JS, CSS and fonts live in assets/.
+if (STATIC / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=STATIC / "assets"), name="assets")
