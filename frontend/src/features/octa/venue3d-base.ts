@@ -6,7 +6,7 @@
 // wheel and the stage light beams (animate).
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { densify, inPoly, offset, CAR_COLORS, TENT_COLORS, type BaseMap } from './basemap'
+import { densify, inPoly, offset, CAR_COLORS, TENT_COLORS, type BaseMap } from './basemap-data'
 import type { World, XY } from './world'
 
 export const Y = 1.6 // the standing surface for everything the map puts on the ground
