@@ -16,6 +16,7 @@ const MEMBERS: Member[] = [
   { id: 4, name: 'Dan Fără WhatsApp', whatsapp_jid: null, active: 1, open_tickets: 0 },
 ];
 const task = (x: Partial<Triage>): Triage => ({
+  zone: null,
   needs: { carry_kg: 0, skills: [], languages: [] },
   p: 0.95, title: 'Apă la Poarta 2', description: 'adu 2 baxuri', location: 'Poarta 2', priority: 'medium', area: 'altele', critical: false, named: null, ...x,
 });
@@ -207,4 +208,22 @@ test('parseNeeds: doar abilități cunoscute, limbi de 2 litere fără română,
   const t = parseTriage('{"p":0.95,"title":"Butoaie la bar","description":"mută 2 butoaie","location":"Bar","priority":"medium","area":"altele","critical":false,"named":null,"needs":{"carry_kg":50,"skills":[],"languages":[]}}', []);
   assert.equal(t.needs.carry_kg, 50);
   assert.deepEqual(parseTriage('{"p":0.95,"title":"x"}', []).needs, { carry_kg: 0, skills: [], languages: [] });
+});
+
+test('dispatch: zona aleasă la triaj ajunge în tichet (pinul pe hartă) și în calculul de mers', async () => {
+  const f = fake();
+  const asked: string[] = [];
+  const deps = { ...f.deps, near: async (where: string) => (asked.push(where), near({ 2: 3 })) };
+  await dispatch(deps, task({ zone: 'zone:bar-main', location: 'la bar' }), { name: 'Ion', jid: SENDER[0], ids: SENDER });
+  assert.equal(f.created[0].zone, 'zone:bar-main');
+  assert.deepEqual(asked, ['zone:bar-main']);
+  await dispatch(f.deps, task({}), { name: 'Ion', jid: SENDER[0], ids: SENDER });
+  assert.equal('zone' in f.created[1], false); // fără zonă: aplicația o ghicește din text
+});
+
+test('parseTriage: zona doar dintre id-urile date', () => {
+  const body = (z: string) => `{"p":0.95,"title":"Butoaie","zone":"${z}"}`;
+  assert.equal(parseTriage(body('zone:bar-main'), [], ['zone:bar-main', 'zone:arena']).zone, 'zone:bar-main');
+  assert.equal(parseTriage(body('zone:inventata'), [], ['zone:bar-main']).zone, null);
+  assert.equal(parseTriage(body('zone:bar-main'), []).zone, null); // fără hartă, nicio zonă
 });

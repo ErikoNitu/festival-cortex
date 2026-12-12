@@ -15,7 +15,7 @@ import pino from 'pino';
 import qrcode from 'qrcode-terminal';
 import { AREAS, classifyArea, isForBot, stripMention, transcribe, triage, type Area, type Line } from './ai.js';
 import { Followups, dispatch, type Near } from './dispatch.js';
-import { Presence, zoneFor } from './presence.js';
+import { ALIASES, Presence, zoneFor } from './presence.js';
 import { noteSent, openRouter, reply } from './assistant/agent.js';
 import { Directory } from './assistant/identity.js';
 import type { Who } from './assistant/tools.js';
@@ -361,6 +361,7 @@ const presence = new Presence(path.join(config.dataDir, 'presence.json'));
 
 /** Zona din hartă pentru un loc spus liber („lângă scena mare”); fără twin, nu știm zonele. */
 async function zoneOf(location: string): Promise<string | undefined> {
+  if (location.startsWith('zone:')) return location;
   return twin ? zoneFor(location, await twin.zones().catch(() => [])) : undefined;
 }
 
@@ -502,10 +503,20 @@ async function autoTicket(msg: WAMessage, chat: string, text: string, ids: strin
   try {
     const organizers = team();
     const volunteers = dispatching ? await directory.members() : [];
-    const t = await triage(config.openrouterKey, config.aiModels[0], clean, history.slice(-5), [...organizers.map((o) => o.name), ...volunteers.map((m) => m.name)]);
+    const zones = twin ? await twin.zones().catch(() => []) : [];
+    const t = await triage(
+      config.openrouterKey,
+      config.aiModels[0],
+      clean,
+      history.slice(-5),
+      [...organizers.map((o) => o.name), ...volunteers.map((m) => m.name)],
+      zones.map((z) => ({ ...z, aliases: ALIASES[z.id] })),
+    );
+    // dacă modelul n-a ales o zonă, o căutăm după numele locului spus
+    t.zone ??= (t.location && zoneFor(t.location, zones)) || null;
     spent.usd += t.cost;
     if (t.p < AUTO_TICKET_P) return;
-    log.info({ p: t.p, area: t.area, critical: t.critical, named: Boolean(t.named) }, 'tichet detectat automat');
+    log.info({ p: t.p, area: t.area, critical: t.critical, named: Boolean(t.named), zone: t.zone }, 'tichet detectat automat');
     if (!takeTurn(ids[0] || 'owner')) return; // aceeași persoană a mai cerut ceva acum câteva secunde
     if (!dispatching) return void (await fileTicket(msg, chat, clean, ids, history, true));
     const { ticket, sentTo } = await dispatch(

@@ -105,7 +105,8 @@ export async function dispatch(
   from: { name: string; jid: string; ids: string[] },
 ): Promise<Dispatched> {
   const members = await deps.backend.members();
-  const near = t.location && deps.near ? await deps.near(t.location).catch(() => undefined) : undefined;
+  const where = t.zone ?? t.location;
+  const near = where && deps.near ? await deps.near(where).catch(() => undefined) : undefined;
   let routes = decide(t, deps.organizers, members, from.ids, near);
 
   // Un voluntar primește doar sarcina: fără telefoane și fără numele altor voluntari.
@@ -127,6 +128,8 @@ export async function dispatch(
     priority: t.priority,
     queue_id: queue.id,
     assignee_id: assignee?.id ?? null,
+    // unde apare pe hartă (fără: aplicația o ghicește din text)
+    ...(t.zone ? { zone: t.zone } : {}),
     reporter_name: from.name,
     reporter_jid: from.jid,
     source: 'whatsapp',
@@ -164,7 +167,7 @@ export const ACK_MIN: Record<string, number> = { urgent: 3, high: 5, medium: 10,
 /** După atâția voluntari care n-au confirmat, taskul merge la coordonatori. */
 export const MAX_TRIES = 2;
 
-type Where = Pick<Triage, 'location' | 'area'> & { needs?: Needs };
+type Where = Pick<Triage, 'location' | 'area'> & { needs?: Needs; zone?: string | null };
 type Watch = { ticket: Ticket; t: Where; from: string[]; tried: number[]; timer?: ReturnType<typeof setTimeout> };
 export type FollowupDeps = Omit<DispatchDeps, 'watch'> & { ackMs?(priority: string): number; log?(msg: string, err?: unknown): void };
 
@@ -230,7 +233,8 @@ export class Followups {
       const msg = why === 'timeout' ? `⏱️ #${w.ticket.key}: n-am primit confirmare, l-am dat altcuiva. Nu mai e nevoie să te ocupi.` : `👍 Am înțeles, #${w.ticket.key} merge la altcineva.`;
       await deps.notify(waJid(prev)!, msg, `vol-${prev.id}`).catch(() => undefined);
     }
-    const near = w.t.location && deps.near ? await deps.near(w.t.location).catch(() => undefined) : undefined;
+    const where = w.t.zone ?? w.t.location;
+    const near = where && deps.near ? await deps.near(where).catch(() => undefined) : undefined;
     const left = members.filter((m) => !w.tried.includes(m.id) && Boolean(m.active) && waJid(m) && !w.from.includes(waJid(m)!));
     const pick = w.tried.length < MAX_TRIES ? rank(left, near, w.t.needs)[0] : undefined;
     if (pick) {
