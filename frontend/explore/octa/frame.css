@@ -1,0 +1,41 @@
+/* Octa prototypes: the ticket board's tokens (web/DESIGN.md), nothing else. */
+@import '/node_modules/@fontsource-variable/big-shoulders-display/index.css';
+@import '/node_modules/@fontsource-variable/inter-tight/index.css';
+
+:root {
+  --wall: #050505; --surface: #0c0d0c; --raised: #161816; --raised-2: #232523;
+  --ink: #fff; --ink-2: rgb(255 255 255 / 0.66); --ink-3: rgb(255 255 255 / 0.48);
+  --rule: rgb(255 255 255 / 0.09); --rule-2: rgb(255 255 255 / 0.16);
+  --accent: #00ff00; --on-ink: #050505;
+  --sign: 'Big Shoulders Display Variable', 'Arial Narrow', sans-serif;
+  --text: 'Inter Tight Variable', system-ui, sans-serif;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wall); color: var(--ink); font: 450 15px/1.45 var(--text); }
+body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 100; opacity: 0.05; mix-blend-mode: screen;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+button { font: inherit; color: inherit; cursor: pointer; }
+.sign { font-family: var(--sign); text-transform: uppercase; }
+.num { font-variant-numeric: tabular-nums; }
+.btn { height: 40px; padding: 0 18px; border-radius: 999px; border: 1.5px solid var(--ink); background: none; font-weight: 700; font-size: 14px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-ink); }
+.seg { display: inline-flex; gap: 3px; padding: 3px; border-radius: 999px; background: var(--raised); }
+.seg button { height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--ink-2); font-weight: 650; font-size: 14px; }
+.seg button[aria-pressed='true'] { background: var(--ink); color: var(--on-ink); }
+.pill { display: inline-block; padding: 2px 8px 1px; border-radius: 999px; background: var(--ink); color: var(--on-ink); font: 800 11px/1.3 var(--sign); letter-spacing: 0.07em; text-transform: uppercase; }
+.pulse { animation: urgent 1.6s ease-out infinite; }
+@keyframes urgent { from { box-shadow: 0 0 0 0 rgb(255 255 255 / 0.55); } to { box-shadow: 0 0 0 10px rgb(255 255 255 / 0); } }
+/* map */
+svg.map { width: 100%; height: 100%; display: block; }
+.zone { stroke: rgb(255 255 255 / 0.5); stroke-width: 1.2; vector-effect: non-scaling-stroke; cursor: pointer; transition: fill-opacity 300ms; }
+.zone:hover { stroke: #fff; stroke-width: 2; }
+.zone.sel { stroke: var(--accent); stroke-width: 2.5; }
+.zlabel { font: 800 11px var(--sign); letter-spacing: 0.05em; text-transform: uppercase; fill: #fff; pointer-events: none; paint-order: stroke; stroke: #050505; stroke-width: 3px; }
+.zval { font: 900 15px var(--sign); fill: #fff; pointer-events: none; paint-order: stroke; stroke: #050505; stroke-width: 3px; }
+.ctx { fill: none; stroke: rgb(255 255 255 / 0.18); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.coast { fill: none; stroke: rgb(255 255 255 / 0.35); stroke-width: 1.5; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+.asset { fill: rgb(255 255 255 / 0.35); }
+.proto-tag { position: fixed; right: 12px; bottom: 10px; z-index: 50; font: 600 12px var(--text); color: var(--ink-3); }
+@media (prefers-reduced-motion: reduce) { .pulse { animation: none; box-shadow: 0 0 0 2px var(--wall), 0 0 0 3.5px var(--ink); } }

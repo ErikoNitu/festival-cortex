@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B · Firul timpului</title>
+<link rel="stylesheet" href="./frame.css">
+<style>
+  /* B: time is the spine (reference: a film editor's timeline, a tour's production schedule). The five
+     festival days run across the whole width; each lane is one forecast (people per day, each stage's
+     evening, the gates' waits). Clicking anywhere on the lanes moves the playhead, and the map above
+     shows that moment. Live mode = the playhead pinned to "acum" at the right edge. */
+  .app { height: 100dvh; display: grid; grid-template-rows: 64px 1fr auto; }
+  header { display: flex; align-items: center; gap: 18px; padding: 0 20px; }
+  header h1 { margin: 0; font: 900 34px/1 var(--sign); text-transform: uppercase; }
+  .sp { flex: 1; }
+  .top { display: grid; grid-template-columns: 1fr 340px; min-height: 0; }
+  .top .map { min-height: 0; }
+  .read { padding: 18px 20px; border-left: 1px solid var(--rule); overflow: auto; }
+  .read .big { font: 900 64px/0.85 var(--sign); }
+  .read h2 { margin: 0 0 14px; font: 800 22px var(--sign); text-transform: uppercase; color: var(--ink-2); }
+  .read ol { list-style: none; margin: 18px 0 0; padding: 0; border-top: 2px solid #fff; }
+  .read li { display: grid; grid-template-columns: 1fr auto; padding: 9px 0; border-bottom: 1px solid var(--rule); }
+  .read li b { font: 900 20px var(--sign); }
+  .lanes { position: relative; border-top: 2px solid #fff; padding: 0 20px 14px; user-select: none; cursor: crosshair; }
+  .days { display: grid; grid-template-columns: 160px repeat(5, 1fr); }
+  .days span { padding: 8px 0 6px; font: 800 14px var(--sign); letter-spacing: 0.06em; text-transform: uppercase; border-left: 1px solid var(--rule); padding-left: 8px; }
+  .lane { display: grid; grid-template-columns: 160px 1fr; align-items: center; height: 58px; border-top: 1px solid var(--rule); }
+  .lane > span { font-weight: 650; font-size: 14px; }
+  .lane > span small { display: block; color: var(--ink-3); font-weight: 500; }
+  .lane svg { width: 100%; height: 52px; display: block; }
+  .head { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); pointer-events: none; }
+  .head span { position: absolute; top: -26px; left: 50%; transform: translateX(-50%); padding: 2px 8px; border-radius: 999px; background: var(--accent); color: #050505; font: 800 13px var(--sign); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header><h1>Cortex</h1><div class="seg"><button id="m-plan" aria-pressed="true">Înainte</button><button id="m-live" aria-pressed="false">Live</button></div><span class="sp"></span><span class="sign" id="when" style="font-size:24px"></span></header>
+  <div class="top"><div class="map" id="map"></div><aside class="read" id="read"></aside></div>
+  <section class="lanes" id="lanes"></section>
+</div>
+<span class="proto-tag">Direcția B · Firul timpului · date reale din twin</span>
+<script type="module">
+  import { loadWorld, mapSvg, paint, loads, twin, DAYS, utcAt, esc } from './data.js'
+  const W = await loadWorld()
+  document.getElementById('map').innerHTML = mapSvg(W)
+  const svg = document.querySelector('#map svg')
+  const START = Date.parse(utcAt(DAYS[0].date, 12)), END = Date.parse(utcAt(DAYS[4].date, 28))
+  const STAGES = ['zone:main-stage', 'zone:beach-stage', 'zone:camping']
+  const name = (id) => W.zones.find((f) => f.properties.id === id)?.properties.name || id
+  // Lanes: hourly forecast per zone from /timeseries, attendance per day from attendance.forecast.
+  const att = await twin('/timeseries?entity=festival:bp2027&type=attendance.forecast&scenario=baseline')
+  const days = att.points.at(-1)?.payload.days || []
+  const series = await Promise.all(STAGES.map((id) => twin(`/timeseries?entity=${id}&type=zone.forecast.occupancy&scenario=baseline`)))
+  const x = (t) => ((t - START) / (END - START)) * 1000
+  const lane = (label, sub, body) => `<div class="lane"><span>${label}<small>${sub}</small></span><svg viewBox="0 0 1000 52" preserveAspectRatio="none">${body}</svg></div>`
+  const maxAtt = Math.max(...days.map((d) => d.people), 1)
+  let html = `<div class="days"><span></span>${DAYS.map((d) => `<span>${d.long}</span>`).join('')}</div>`
+  html += lane('Oameni pe zi', `vârf ${Math.round(maxAtt / 1000)}k`, days.map((d, i) => `<rect x="${i * 200 + 8}" y="${52 - (d.people / maxAtt) * 46}" width="184" height="${(d.people / maxAtt) * 46}" fill="rgb(255 255 255 / .5)"/><text x="${i * 200 + 14}" y="${52 - (d.people / maxAtt) * 46 + 14}" fill="#050505" font-size="12" font-weight="800">${Math.round(d.people / 1000)}k</text>`).join(''))
+  series.forEach((s, k) => {
+    const pts = s.points.map((p) => [x(Date.parse(p.time)), 50 - Math.min(1.2, p.payload.people / p.payload.capacity) * 40])
+    const over = s.points.filter((p) => p.payload.people > p.payload.capacity).map((p) => `<rect x="${x(Date.parse(p.time)) - 2}" y="0" width="4" height="52" fill="#fff"/>`).join('')
+    html += lane(esc(name(STAGES[k])), 'ocupare pe oră', `<line x1="0" x2="1000" y1="10" y2="10" stroke="rgb(255 255 255 / .2)" stroke-dasharray="4 4"/><polyline points="${pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#fff" stroke-width="1.6" vector-effect="non-scaling-stroke"/>${over}`)
+  })
+  html += lane('Achiziții', 'termene din models', `<text x="8" y="32" fill="rgb(255 255 255 / .48)" font-size="13">apar când rulează models</text>`)
+  html += `<div class="head" id="head"><span id="headl"></span></div>`
+  const lanes = document.getElementById('lanes'); lanes.innerHTML = html
+  let t = Date.parse(utcAt(DAYS[3].date, 21))
+  const headAt = () => { const r = lanes.querySelector('.lane svg').getBoundingClientRect(), L = lanes.getBoundingClientRect(); document.getElementById('head').style.left = `${r.left - L.left + ((t - START) / (END - START)) * r.width}px` }
+  async function show() {
+    headAt()
+    const d = new Date(t), lbl = d.toLocaleString('ro-RO', { weekday: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Bucharest' })
+    document.getElementById('headl').textContent = lbl; document.getElementById('when').textContent = lbl
+    const at = new Date(Math.round(t / 3600000) * 3600000).toISOString().replace('.000Z', 'Z')
+    const b = await twin(`/state/batch?kind=zone&types=zone.forecast.occupancy&scenario=baseline&at=${at}`)
+    const v = loads(b, 'zone.forecast.occupancy'); paint(svg, v)
+    const top = Object.entries(v).sort((a, b) => b[1] - a[1]).slice(0, 6)
+    document.getElementById('read').innerHTML = `<h2>Cele mai pline</h2><div class="big num">${Math.round(top[0][1] * 100)}%</div><div>${esc(name(top[0][0]))}</div><ol>${top.slice(1).map(([id, l]) => `<li><span>${esc(name(id))}</span><b class="num">${Math.round(l * 100)}%</b></li>`).join('')}</ol>`
+  }
+  lanes.addEventListener('pointerdown', (e) => { const r = lanes.querySelector('.lane svg').getBoundingClientRect(); const f = (e.clientX - r.left) / r.width; if (f < 0 || f > 1) return; t = START + f * (END - START); show() })
+  document.getElementById('m-live').onclick = () => { t = Date.now(); show() }
+  addEventListener('resize', headAt)
+  show()
+</script>
+</body>
+</html>

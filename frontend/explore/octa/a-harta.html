@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A · Harta e ecranul</title>
+<link rel="stylesheet" href="./frame.css">
+<style>
+  /* A: the map IS the screen (reference: radar and ground-control screens). Everything else sits on the
+     edges: layers on the left, the open thing on the right, time along the bottom. The time strip is the
+     same in both modes: Înainte = any day and hour of the festival, Live = it jumps to "acum". */
+  .stage { position: fixed; inset: 0; }
+  .stage .map { position: absolute; inset: 64px 0 96px; }
+  header { position: fixed; top: 0; left: 0; right: 0; height: 64px; display: flex; align-items: center; gap: 18px; padding: 0 20px; z-index: 5; }
+  header h1 { margin: 0; font: 900 34px/1 var(--sign); text-transform: uppercase; }
+  header .sp { flex: 1; }
+  .clock { font: 900 26px var(--sign); }
+  .layers { position: fixed; left: 16px; top: 80px; z-index: 5; display: grid; gap: 2px; width: 220px; padding: 10px; border-radius: 18px; background: rgb(12 13 12 / 0.9); box-shadow: 0 0 0 1px var(--rule-2); }
+  .layers b { padding: 2px 8px 6px; font: 800 13px var(--sign); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+  .layers label { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; font-size: 14px; cursor: pointer; }
+  .layers label:has(input:checked) { background: var(--ink); color: var(--on-ink); }
+  .layers input { accent-color: #050505; }
+  .layers .off { color: var(--ink-3); cursor: default; }
+  .sheet { position: fixed; right: 16px; top: 80px; bottom: 112px; z-index: 5; width: 380px; overflow: auto; padding: 18px; border-radius: 18px; background: rgb(12 13 12 / 0.94); box-shadow: 0 0 0 1px var(--rule-2); }
+  .sheet h2 { margin: 0 0 4px; font: 900 34px/0.95 var(--sign); text-transform: uppercase; }
+  .sheet p { color: var(--ink-2); margin: 6px 0 14px; }
+  .cand { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 0; border-top: 1px solid var(--rule); }
+  .cand small { color: var(--ink-2); }
+  .cand .btn { grid-row: span 2; align-self: center; height: 34px; }
+  .time { position: fixed; left: 0; right: 0; bottom: 0; height: 96px; z-index: 5; padding: 10px 20px 14px; border-top: 1px solid var(--rule); background: var(--wall); display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; align-items: center; }
+  .time input[type=range] { width: 100%; accent-color: var(--accent); }
+  .time .hours { grid-column: 2; display: flex; justify-content: space-between; font: 600 12px var(--text); color: var(--ink-3); }
+  .now { font: 900 22px var(--sign); }
+  .marker { position: absolute; transform: translate(-50%, -50%); z-index: 4; }
+  .feed { position: fixed; right: 16px; top: 80px; z-index: 5; width: 380px; display: grid; gap: 6px; }
+  .inc { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 14px; background: rgb(22 24 22 / 0.95); box-shadow: 0 0 0 1px var(--rule-2); border: 0; text-align: left; width: 100%; }
+  .inc.s5 { box-shadow: inset 4px 0 0 #fff, 0 0 0 1px var(--rule-2); }
+  .inc b { display: block; font-weight: 650; }
+  .inc small { color: var(--ink-2); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cortex</h1>
+  <div class="seg" role="group" aria-label="Mod"><button id="m-plan" aria-pressed="true">Înainte</button><button id="m-live" aria-pressed="false">Live</button></div>
+  <span class="sp"></span>
+  <span class="clock num" id="clock"></span>
+</header>
+<div class="stage"><div class="map" id="map"></div><div id="pins"></div></div>
+<aside class="layers" id="layers"></aside>
+<aside class="feed" id="feed" hidden></aside>
+<aside class="sheet" id="sheet" hidden></aside>
+<footer class="time">
+  <div class="seg" id="days"></div>
+  <input type="range" id="hour" min="12" max="28" step="1" value="21" aria-label="Ora">
+  <span class="now" id="when"></span>
+  <div class="hours"><span>12:00</span><span>16:00</span><span>20:00</span><span>00:00</span><span>04:00</span></div>
+</footer>
+<span class="proto-tag">Direcția A · Harta e ecranul · date reale din twin</span>
+<script type="module">
+  import { loadWorld, mapSvg, paint, loads, twin, DAYS, utcAt, incidents, roClock, ago, esc, CATEGORY } from './data.js'
+  const W = await loadWorld()
+  const host = document.getElementById('map')
+  host.innerHTML = mapSvg(W, { assets: true })
+  const svg = host.querySelector('svg')
+  let mode = 'plan', day = 3, layer = 'zone.forecast.occupancy'
+  // Layers come from the registry (1-frontend.md: never hard-coded).
+  const heat = W.layers.filter((t) => t.display.layer === 'heatmap')
+  const pts = W.layers.filter((t) => t.display.layer === 'points')
+  const NAME = { 'zone.occupancy': 'Ocupare acum', 'zone.forecast.occupancy': 'Ocupare prognozată', 'zone.risk': 'Risc', 'zone.power': 'Energie', 'zone.food_demand': 'Cerere mâncare', 'gate.forecast.queue': 'Cozi la porți', 'incident.reported': 'Incidente', 'staff.status': 'Oameni', 'sponsor.traffic': 'Trafic sponsori' }
+  const renderLayers = () => {
+    const usable = heat.filter((t) => (mode === 'live') === (t.type === 'zone.occupancy'))
+    document.getElementById('layers').innerHTML = '<b>Straturi</b>' +
+      usable.map((t) => `<label><input type="radio" name="l" value="${t.type}" ${t.type === layer ? 'checked' : ''}> ${NAME[t.type] || t.type}</label>`).join('') +
+      pts.map((t) => `<label class="off"><input type="checkbox" disabled ${t.type === 'incident.reported' && mode === 'live' ? 'checked' : ''}> ${NAME[t.type] || t.type}</label>`).join('')
+    document.querySelectorAll('[name=l]').forEach((r) => r.onchange = () => { layer = r.value; draw() })
+  }
+  document.getElementById('days').innerHTML = DAYS.map((d, i) => `<button aria-pressed="${i === day}" data-i="${i}">${d.label}</button>`).join('')
+  document.querySelectorAll('#days button').forEach((b) => b.onclick = () => { day = +b.dataset.i; document.querySelectorAll('#days button').forEach((x) => x.setAttribute('aria-pressed', x === b)); draw() })
+  const hour = document.getElementById('hour'); hour.oninput = () => draw()
+  async function draw() {
+    const pins = document.getElementById('pins'); pins.innerHTML = ''
+    if (mode === 'plan') {
+      const h = +hour.value
+      document.getElementById('when').textContent = `${DAYS[day].long}, ${String(h % 24).padStart(2, '0')}:00`
+      const b = await twin(`/state/batch?kind=zone&types=${layer}&scenario=baseline&at=${utcAt(DAYS[day].date, h)}`)
+      paint(svg, loads(b, layer))
+    } else {
+      document.getElementById('when').textContent = 'Acum'
+      const b = await twin('/state/batch?kind=zone&types=zone.occupancy')
+      paint(svg, loads(b, 'zone.occupancy'))
+      const incs = await incidents()
+      const r = host.getBoundingClientRect(), vb = W.box
+      const s = Math.min(r.width / vb.w, r.height / vb.h), ox = r.left + (r.width - vb.w * s) / 2, oy = r.top + (r.height - vb.h * s) / 2
+      for (const i of incs) {
+        const z = W.zones.find((f) => f.properties.id === i.rep.payload.zone); if (!z) continue
+        const [x, y] = W.P(z.properties.centroid)
+        pins.insertAdjacentHTML('beforeend', `<span class="marker" style="left:${ox + (x - vb.x) * s}px;top:${oy + (y - vb.y) * s + 26}px"><span class="pill ${i.rep.payload.severity >= 5 ? 'pulse' : ''}">${CATEGORY[i.rep.payload.category] || i.rep.payload.category}</span></span>`)
+      }
+      document.getElementById('feed').innerHTML = incs.map((i) => `<button class="inc s${i.rep.payload.severity}" data-id="${i.id}"><span class="pill">${i.rep.payload.severity}</span><span><b>${esc(i.rep.payload.description)}</b><small>${esc(W.zones.find((f) => f.properties.id === i.rep.payload.zone)?.properties.name || '')} · ${ago(i.rep.time)}</small></span></button>`).join('')
+      document.querySelectorAll('.inc').forEach((b) => b.onclick = () => openInc(incs.find((x) => x.id === b.dataset.id)))
+    }
+  }
+  async function openInc(i) {
+    const sh = document.getElementById('sheet'); document.getElementById('feed').hidden = true; sh.hidden = false
+    const c = await twin(`/dispatch/candidates?incident=${encodeURIComponent(i.id)}`).catch(() => ({ candidates: [] }))
+    sh.innerHTML = `<button class="btn" id="back" style="height:32px;margin-bottom:12px">← Incidente</button><h2>${esc(CATEGORY[i.rep.payload.category])}</h2><p>${esc(i.rep.payload.description)}</p><b class="sign">Cine e aproape</b>` +
+      c.candidates.map((p, k) => `<div class="cand"><span><b>${esc(p.name)}</b></span><button class="btn ${k === 0 ? 'primary' : ''}">Trimite</button><small>${esc(p.role)} · ${p.distance_m} m · ${p.eta_min} min</small></div>`).join('')
+    document.getElementById('back').onclick = () => { sh.hidden = true; document.getElementById('feed').hidden = false }
+  }
+  const setMode = (m) => { mode = m; layer = m === 'live' ? 'zone.occupancy' : 'zone.forecast.occupancy'
+    document.getElementById('m-plan').setAttribute('aria-pressed', m === 'plan'); document.getElementById('m-live').setAttribute('aria-pressed', m === 'live')
+    document.getElementById('feed').hidden = m !== 'live'; document.getElementById('sheet').hidden = true
+    document.getElementById('days').style.visibility = hour.style.visibility = m === 'live' ? 'hidden' : 'visible'
+    renderLayers(); draw() }
+  document.getElementById('m-plan').onclick = () => setMode('plan'); document.getElementById('m-live').onclick = () => setMode('live')
+  setInterval(() => document.getElementById('clock').textContent = roClock(new Date().toISOString()), 1000)
+  setMode('plan')
+</script>
+</body>
+</html>
