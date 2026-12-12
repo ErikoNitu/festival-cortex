@@ -74,11 +74,9 @@ export function Shell() {
               {!!n.count && <span className="count" aria-label={`${n.count} waiting`}>{n.count}</span>}
             </NavLink>
           ))}
-          {!staff && (
-            <a href={TICKETS_URL} target="_blank" rel="noopener noreferrer" title="Opens the ticket board in a new tab">
-              Tickets ↗
-            </a>
-          )}
+          <a href={TICKETS_URL} target="_blank" rel="noopener noreferrer" title="Opens the ticket board in a new tab">
+            Tickets ↗
+          </a>
         </nav>
         <time className="clock" aria-label={`Festival time ${clock(now)}`}>{clock(now)}</time>
         <div className="end">
@@ -158,7 +156,6 @@ function UserMenu() {
   const me = useMe()
   const d = useData()
   const can = useCan()
-  const staff = useIsStaff()
   const { signOut, ambient, setAmbient, toast } = useStore()
   const [open, setOpen] = useState(false)
   const ref = useOutside(open, () => setOpen(false))
@@ -177,9 +174,7 @@ function UserMenu() {
           <hr />
           <Link role="menuitem" className="only-sm" to="/people" onClick={() => setOpen(false)}>People</Link>
           <Link role="menuitem" to="/reports" onClick={() => setOpen(false)}>Reports</Link>
-          {!staff && (
-            <a role="menuitem" href={TICKETS_URL} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>Tickets ↗</a>
-          )}
+          <a role="menuitem" href={TICKETS_URL} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>Tickets ↗</a>
           {can('config.edit') && (
             <Link role="menuitem" to="/settings" onClick={() => setOpen(false)}>Setup</Link>
           )}

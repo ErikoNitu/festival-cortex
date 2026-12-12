@@ -1996,6 +1996,7 @@ details[open] > summary {
 .start .display { font-size: clamp(48px, min(6.4vw, 10dvh), 112px); line-height: 0.9; margin: 0; }
 .start-lead { max-width: 560px; margin: 0; }
 .start-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 640px; }
+.start-way.wide { grid-column: 1 / -1; }
 .start-way {
   display: grid;
   gap: 6px;

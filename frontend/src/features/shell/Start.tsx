@@ -21,6 +21,10 @@ export function Start() {
             <b>The festival app</b>
             <span>For everyone else: fans, parents, artists, partners and suppliers.</span>
           </Link>
+          <a className="start-way wide" href="https://hack.alexmicu.site/" target="_blank" rel="noopener noreferrer">
+            <b>Tickets ↗</b>
+            <span>The ticket board: WhatsApp reports become tickets, queues and assignments.</span>
+          </a>
         </nav>
       </section>
       <Brain className="start-brain" />
