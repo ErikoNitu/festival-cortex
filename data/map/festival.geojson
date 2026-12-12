@@ -1,0 +1,1009 @@
+{
+  "type": "FeatureCollection",
+  "name": "beach-please-2027",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "zone:main-stage",
+        "kind": "stage",
+        "name": "Main Stage",
+        "capacity": 25000,
+        "aliases": [
+          "main stage",
+          "scena mare",
+          "scena principala",
+          "scena principală",
+          "bariera din stânga la main stage",
+          "bariera din stanga",
+          "bariera main stage",
+          "fata scenei",
+          "în fața scenei"
+        ],
+        "stage_order": 1
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              28.639501,
+              43.950317
+            ],
+            [
+              28.641747,
+              43.950317
+            ],
+            [
+              28.641747,
+              43.951492
+            ],
+            [
+              28.639501,
+              43.951492
+            ],
+            [
+              28.639501,
+              43.950317
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "zone:stage-2",
+        "kind": "stage",
+        "name": "Stage 2",
+        "capacity": 8000,
+        "aliases": [
+          "stage 2",
+          "scena 2",
+          "scena doi",
+          "a doua scenă"
+        ],
+        "stage_order": 2
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              28.64,
+              43.947332
+            ],
+            [
+              28.641497,
+              43.947332
+            ],
+            [
+              28.641497,
+              43.948146
+            ],
+            [
+              28.64,
+              43.948146
+            ],
+            [
+              28.64,
+              43.947332
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "zone:stage-3",
+        "kind": "stage",
+        "name": "Stage 3",
+        "capacity": 6000,
+        "aliases": [
+          "stage 3",
+          "scena 3",
+          "scena trei",
+          "scena mică",
+          "scena mica"
+        ],
+        "stage_order": 3
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              28.64,
+              43.953211
+            ],
+            [
+              28.641497,
+              43.953211
+            ],
+            [
+              28.641497,
+              43.954024
+            ],
+            [
+              28.64,
+              43.954024
+            ],
+            [
+              28.64,
+              43.953211
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "zone:gate-north",
+        "kind": "gate",
+        "name": "Poarta Nord",
+        "capacity": 4000,
+        "aliases": [
+          "poarta nord",
+          "gate north",
+          "intrarea dinspre gară",
+          "intrarea dinspre gara",
+          "intrarea de la gară",
+          "intrarea nord",
+          "north gate"
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              28.639002,
+              43.954929
+            ],
+            [
+              28.63975,
+              43.954929
+            ],
+            [
+              28.63975,
+              43.9552
+            ],
+            [
+              28.639002,
+              43.9552
+            ],
+            [
+              28.639002,
+              43.954929
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "zone:gate-south",
+        "kind": "gate",
+        "name": "Poarta Sud",
+        "capacity": 4000,
+        "aliases": [
+          "poarta sud",
+          "gate south",
+          "intrarea sud",
+          "intrarea dinspre oraș",
+          "south gate"
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              28.639002,
+              43.9448
+            ],
+            [
+              28.63975,
+              43.9448
+            ],
+            [
+              28.63975,
+              43.945071
+            ],
+            [
+              28.639002,
+              43.945071
+            ],
+            [
+              28.639002,
+              43.9448
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "zone:gate-beach",
+        "kind": "gate",
+        "name": "Poarta Plajă",
+        "capacity": 3000,
+        "aliases": [
+          "poarta plajă",
+          "poarta plaja",
+          "gate beach",
+          "intrarea de la plajă",
+          "intrarea dinspre mare",
+          "beach gate"
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              28.642807,
+              43.945433
+            ],
+            [
+              28.643431,
+              43.945433
+            ],
+            [
+              28.643431,
+              43.945704
+            ],
+            [
+              28.642807,
+              43.945704
+            ],
+            [
+              28.642807,
+              43.945433
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "zone:food-court-1",
+        "kind": "food",
+        "name": "Food Court 1",
+        "capacity": 1500,
+        "aliases": [
+          "food court 1",
+          "food court nord",
+          "zona de mâncare 1",
+          "zona de mancare 1",
+          "foodcourt 1"
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              28.639127,
+              43.95199
+            ],
+            [
+              28.640125,
+              43.95199
+            ],
+            [
+              28.640125,
+              43.952532
+            ],
+            [
+              28.639127,
+              43.952532
+            ],
+            [
+              28.639127,
+              43.95199
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "zone:food-court-2",
+        "kind": "food",
+        "name": "Food Court 2",
+        "capacity": 1500,
+        "aliases": [
+          "food court 2",
+          "food court sud",
+          "zona de mâncare 2",
+          "zona de mancare 2",
+          "foodcourt 2"
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              28.639127,
+              43.948372
+            ],
+            [
+              28.640125,
+              43.948372
+            ],
+            [
+              28.640125,
+              43.948915
+            ],
+            [
+              28.639127,
+              43.948915
+            ],
+            [
+              28.639127,
+              43.948372
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "zone:bar-main",
+        "kind": "bar",
+        "name": "Bar Main",
+        "capacity": 1200,
+        "aliases": [
+          "bar main",
+          "barul de la main stage",
+          "barul mare",
+          "bar principal",
+          "main bar"
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              28.640125,
+              43.949729
+            ],
+            [
+              28.641123,
+              43.949729
+            ],
+            [
+              28.641123,
+              43.95009
+            ],
+            [
+              28.640125,
+              43.95009
+            ],
+            [
+              28.640125,
+              43.949729
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "zone:camping",
+        "kind": "camping",
+        "name": "Camping",
+        "capacity": 12000,
+        "aliases": [
+          "camping",
+          "cortul",
+          "corturi",
+          "zona de camping",
+          "tents",
+          "campsite"
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              28.636257,
+              43.947287
+            ],
+            [
+              28.638378,
+              43.947287
+            ],
+            [
+              28.638378,
+              43.952713
+            ],
+            [
+              28.636257,
+              43.952713
+            ],
+            [
+              28.636257,
+              43.947287
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "zone:backstage",
+        "kind": "backstage",
+        "name": "Backstage",
+        "capacity": 400,
+        "aliases": [
+          "backstage",
+          "culise",
+          "zona artiști",
+          "zona artisti",
+          "artist area"
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              28.642121,
+              43.950362
+            ],
+            [
+              28.64287,
+              43.950362
+            ],
+            [
+              28.64287,
+              43.951447
+            ],
+            [
+              28.642121,
+              43.951447
+            ],
+            [
+              28.642121,
+              43.950362
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "zone:medical-1",
+        "kind": "medical",
+        "name": "Punct Medical 1",
+        "capacity": 200,
+        "aliases": [
+          "medical 1",
+          "punctul medical 1",
+          "punct medical main stage",
+          "cortul medical",
+          "first aid 1",
+          "salvarea"
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              28.64131,
+              43.951764
+            ],
+            [
+              28.641934,
+              43.951764
+            ],
+            [
+              28.641934,
+              43.952125
+            ],
+            [
+              28.64131,
+              43.952125
+            ],
+            [
+              28.64131,
+              43.951764
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "zone:medical-2",
+        "kind": "medical",
+        "name": "Punct Medical 2",
+        "capacity": 150,
+        "aliases": [
+          "medical 2",
+          "punctul medical 2",
+          "punct medical sud",
+          "first aid 2"
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              28.642059,
+              43.947558
+            ],
+            [
+              28.642683,
+              43.947558
+            ],
+            [
+              28.642683,
+              43.94792
+            ],
+            [
+              28.642059,
+              43.94792
+            ],
+            [
+              28.642059,
+              43.947558
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "zone:path-central",
+        "kind": "path",
+        "name": "Aleea Centrală",
+        "capacity": 3000,
+        "aliases": [
+          "aleea centrală",
+          "aleea centrala",
+          "aleea principală",
+          "aleea principala",
+          "central path",
+          "main path"
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              28.638627,
+              43.945478
+            ],
+            [
+              28.639127,
+              43.945478
+            ],
+            [
+              28.639127,
+              43.954522
+            ],
+            [
+              28.638627,
+              43.954522
+            ],
+            [
+              28.638627,
+              43.945478
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "zone:path-beach",
+        "kind": "path",
+        "name": "Faleza",
+        "capacity": 2500,
+        "aliases": [
+          "faleza",
+          "aleea de la plajă",
+          "aleea plajei",
+          "promenada",
+          "beach path",
+          "boardwalk"
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              28.642932,
+              43.94593
+            ],
+            [
+              28.643307,
+              43.94593
+            ],
+            [
+              28.643307,
+              43.95407
+            ],
+            [
+              28.642932,
+              43.95407
+            ],
+            [
+              28.642932,
+              43.94593
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "sponsor:energy-drink-1",
+        "kind": "sponsor",
+        "name": "Stand Energy Drink",
+        "capacity": 400,
+        "aliases": [
+          "standul energy drink",
+          "energy drink",
+          "stand energy"
+        ],
+        "zone": "zone:main-stage"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              28.639688,
+              43.951583
+            ],
+            [
+              28.640062,
+              43.951583
+            ],
+            [
+              28.640062,
+              43.951854
+            ],
+            [
+              28.639688,
+              43.951854
+            ],
+            [
+              28.639688,
+              43.951583
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "sponsor:telecom-1",
+        "kind": "sponsor",
+        "name": "Stand Telecom",
+        "capacity": 400,
+        "aliases": [
+          "standul telecom",
+          "telecom",
+          "stand telecom"
+        ],
+        "zone": "zone:path-central"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              28.639439,
+              43.949322
+            ],
+            [
+              28.639813,
+              43.949322
+            ],
+            [
+              28.639813,
+              43.949593
+            ],
+            [
+              28.639439,
+              43.949593
+            ],
+            [
+              28.639439,
+              43.949322
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "sponsor:beer-1",
+        "kind": "sponsor",
+        "name": "Stand Bere",
+        "capacity": 500,
+        "aliases": [
+          "standul de bere",
+          "beer stand",
+          "stand bere"
+        ],
+        "zone": "zone:bar-main"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              28.641684,
+              43.949774
+            ],
+            [
+              28.642059,
+              43.949774
+            ],
+            [
+              28.642059,
+              43.950045
+            ],
+            [
+              28.641684,
+              43.950045
+            ],
+            [
+              28.641684,
+              43.949774
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "sponsor:bank-1",
+        "kind": "sponsor",
+        "name": "Stand Bancă",
+        "capacity": 300,
+        "aliases": [
+          "standul băncii",
+          "standul bancii",
+          "bank stand",
+          "stand banca"
+        ],
+        "zone": "zone:stage-3"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              28.639314,
+              43.952849
+            ],
+            [
+              28.639688,
+              43.952849
+            ],
+            [
+              28.639688,
+              43.95312
+            ],
+            [
+              28.639314,
+              43.95312
+            ],
+            [
+              28.639314,
+              43.952849
+            ]
+          ]
+        ]
+      }
+    }
+  ],
+  "adjacency": [
+    {
+      "a": "zone:gate-north",
+      "b": "zone:stage-3",
+      "m": 245
+    },
+    {
+      "a": "zone:gate-north",
+      "b": "zone:food-court-1",
+      "m": 390
+    },
+    {
+      "a": "zone:gate-north",
+      "b": "zone:path-central",
+      "m": 700
+    },
+    {
+      "a": "zone:stage-3",
+      "b": "zone:food-court-1",
+      "m": 220
+    },
+    {
+      "a": "zone:stage-3",
+      "b": "zone:path-beach",
+      "m": 555
+    },
+    {
+      "a": "zone:food-court-1",
+      "b": "zone:main-stage",
+      "m": 210
+    },
+    {
+      "a": "zone:food-court-1",
+      "b": "zone:path-central",
+      "m": 320
+    },
+    {
+      "a": "zone:main-stage",
+      "b": "zone:bar-main",
+      "m": 140
+    },
+    {
+      "a": "zone:main-stage",
+      "b": "zone:backstage",
+      "m": 190
+    },
+    {
+      "a": "zone:main-stage",
+      "b": "zone:medical-1",
+      "m": 175
+    },
+    {
+      "a": "zone:main-stage",
+      "b": "zone:path-central",
+      "m": 215
+    },
+    {
+      "a": "zone:main-stage",
+      "b": "zone:path-beach",
+      "m": 280
+    },
+    {
+      "a": "zone:bar-main",
+      "b": "zone:food-court-2",
+      "m": 200
+    },
+    {
+      "a": "zone:bar-main",
+      "b": "zone:path-central",
+      "m": 175
+    },
+    {
+      "a": "zone:food-court-2",
+      "b": "zone:stage-2",
+      "m": 170
+    },
+    {
+      "a": "zone:food-court-2",
+      "b": "zone:path-central",
+      "m": 200
+    },
+    {
+      "a": "zone:stage-2",
+      "b": "zone:gate-south",
+      "m": 410
+    },
+    {
+      "a": "zone:stage-2",
+      "b": "zone:medical-2",
+      "m": 160
+    },
+    {
+      "a": "zone:stage-2",
+      "b": "zone:path-beach",
+      "m": 395
+    },
+    {
+      "a": "zone:gate-south",
+      "b": "zone:food-court-2",
+      "m": 515
+    },
+    {
+      "a": "zone:gate-south",
+      "b": "zone:path-central",
+      "m": 700
+    },
+    {
+      "a": "zone:camping",
+      "b": "zone:path-central",
+      "m": 155
+    },
+    {
+      "a": "zone:backstage",
+      "b": "zone:path-beach",
+      "m": 140
+    },
+    {
+      "a": "zone:medical-1",
+      "b": "zone:path-beach",
+      "m": 310
+    },
+    {
+      "a": "zone:medical-2",
+      "b": "zone:path-beach",
+      "m": 320
+    },
+    {
+      "a": "zone:path-beach",
+      "b": "zone:gate-beach",
+      "m": 610
+    },
+    {
+      "a": "zone:gate-beach",
+      "b": "zone:medical-2",
+      "m": 310
+    },
+    {
+      "a": "sponsor:energy-drink-1",
+      "b": "zone:main-stage",
+      "m": 135
+    },
+    {
+      "a": "sponsor:energy-drink-1",
+      "b": "zone:food-court-1",
+      "m": 80
+    },
+    {
+      "a": "sponsor:telecom-1",
+      "b": "zone:path-central",
+      "m": 105
+    },
+    {
+      "a": "sponsor:telecom-1",
+      "b": "zone:bar-main",
+      "m": 120
+    },
+    {
+      "a": "sponsor:beer-1",
+      "b": "zone:bar-main",
+      "m": 125
+    },
+    {
+      "a": "sponsor:beer-1",
+      "b": "zone:backstage",
+      "m": 150
+    },
+    {
+      "a": "sponsor:bank-1",
+      "b": "zone:stage-3",
+      "m": 155
+    },
+    {
+      "a": "sponsor:bank-1",
+      "b": "zone:food-court-1",
+      "m": 100
+    }
+  ]
+}
