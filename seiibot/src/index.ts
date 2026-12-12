@@ -494,7 +494,8 @@ async function connect(): Promise<void> {
     getMessage: async (key) => (key.id ? sender.getSent(key.id) : undefined), // pentru retry-uri
   });
   sock = s;
-  sender.attach((jid, content, options) => s.sendMessage(jid, content, options));
+  // Fără previzualizare de link: Baileys ar cere pachetul opțional link-preview-js și ar descărca URL-ul din mesaj.
+  sender.attach((jid, content, options) => s.sendMessage(jid, 'text' in content ? { linkPreview: null, ...content } : content, options));
 
   let pairingRequested = false;
   let qrFallback = config.pairingMode === 'qr' || !config.botNumber;
