@@ -2,7 +2,8 @@
 // load, the value written in the zone, hatching over the limit. Board and map share one selection:
 // hovering or clicking a zone lights its row, and the other way round.
 import { Maximize2, Minus, Plus } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Basemap, BaseLabels } from './Basemap'
 import { CrowdCanvas } from './CrowdCanvas'
 import { setRoute, useRoute } from './route'
 import { Venue3D } from './Venue3D'
@@ -63,8 +64,9 @@ export function OctaMap(props: Props) {
 }
 
 function Plan2D({ world, readings, marks = [], selected, hovered, onHover, onSelect, caption, overlay, toggle }: Props & { toggle: React.ReactNode }) {
-  const { box } = world
+  const { box, base } = world
   const [view, setView] = useState(box)
+  const [size, setSize] = useState<[number, number]>([1200, 800])
   const svgRef = useRef<SVGSVGElement>(null)
   const drag = useRef<{
     x: number
@@ -72,7 +74,24 @@ function Plan2D({ world, readings, marks = [], selected, hovered, onHover, onSel
     v: typeof box
     moved: boolean
   } | null>(null)
-  useEffect(() => setView(box), [box])
+  // Opens on the venue (the grounds, not the parking and camping around it), fitted to the pane.
+  const fitView = () => {
+    const b = base ? world.venue : box
+    const r = svgRef.current?.getBoundingClientRect()
+    if (!r || !r.width || !r.height) return b
+    const s = Math.min(r.width / b.w, r.height / b.h) * 0.92
+    const w = r.width / s
+    const h = r.height / s
+    return { x: b.x + b.w / 2 - w / 2, y: b.y + b.h / 2 - h / 2, w, h }
+  }
+  useLayoutEffect(() => setView(fitView()), [world]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const el = svgRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setSize([el.clientWidth || 1, el.clientHeight || 1]))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
 
   // Zoom at the pointer; drag to move (a drag never selects).
   const toWorld = (cx: number, cy: number) => {
@@ -117,9 +136,16 @@ function Plan2D({ world, readings, marks = [], selected, hovered, onHover, onSel
   const zones = useMemo(() => [...world.zones].sort((a, b) => b.area - a.area), [world])
   const k = view.w / box.w // label scale follows zoom
   const flashing = useSim((s) => s.callouts)
+  const ps = 1 / Math.min(size[0] / view.w, size[1] / view.h) // plan metres per screen pixel
   const fill = (id: string) => {
     const r = readings[id]
     if (!r) return 'transparent'
+    if (base) {
+      // over the drawn map the zone is a tint: red over the limit (hatched on top), amber from 85 %
+      if (r.over) return 'rgb(255 59 48 / 0.5)'
+      if (r.warn) return 'rgb(255 176 32 / 0.45)'
+      return `rgb(255 255 255 / ${(0.03 + Math.min(1, Math.max(0, r.level)) * 0.2).toFixed(2)})`
+    }
     if (r.over) return 'url(#octa-hatch)'
     return `rgb(255 255 255 / ${(0.05 + Math.min(1, Math.max(0, r.level)) * 0.55).toFixed(2)})`
   }
@@ -131,6 +157,8 @@ function Plan2D({ world, readings, marks = [], selected, hovered, onHover, onSel
         viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
         preserveAspectRatio="xMidYMid meet"
         role="group"
+        className={`${base ? 'has-base ' : ''}${1 / ps > 1.5 ? 'lod1 ' : ''}${1 / ps > 3 ? 'lod2' : ''}`}
+        style={{ '--ps': ps } as React.CSSProperties}
         aria-label="Harta festivalului"
         onPointerDown={(e) => {
           drag.current = { x: e.clientX, y: e.clientY, v: view, moved: false }
@@ -156,22 +184,30 @@ function Plan2D({ world, readings, marks = [], selected, hovered, onHover, onSel
             <rect width="9" height="9" fill="rgb(255 255 255 / 0.55)" />
             <rect width="4" height="9" fill="#050505" />
           </pattern>
+          <pattern id="octa-hatch2" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="3" height="7" fill="rgb(255 255 255 / 0.7)" />
+          </pattern>
         </defs>
-        <g className="octx">
-          {world.context.rings.map((r, i) => (
-            <path key={i} d={pathD(r)} />
-          ))}
-          {world.context.rail && <path d={lineD(world.context.rail)} strokeDasharray="2 3" />}
-          {world.context.coast && <path className="coast" d={lineD(world.context.coast)} />}
-        </g>
-        {zones
-          .filter((z) => z.kind === 'path')
-          .map((z) => (
-            <path key={z.id} className="opath" d={pathD(z.ring)} />
-          ))}
-        {world.sponsors.map((z) => (
-          <path key={z.id} className="osponsor" d={pathD(z.ring)} />
-        ))}
+        {base && <Basemap base={base} />}
+        {!base && (
+          <>
+            <g className="octx">
+              {world.context.rings.map((r, i) => (
+                <path key={i} d={pathD(r)} />
+              ))}
+              {world.context.rail && <path d={lineD(world.context.rail)} strokeDasharray="2 3" />}
+              {world.context.coast && <path className="coast" d={lineD(world.context.coast)} />}
+            </g>
+            {zones
+              .filter((z) => z.kind === 'path')
+              .map((z) => (
+                <path key={z.id} className="opath" d={pathD(z.ring)} />
+              ))}
+            {world.sponsors.map((z) => (
+              <path key={z.id} className="osponsor" d={pathD(z.ring)} />
+            ))}
+          </>
+        )}
         {zones
           .filter((z) => z.kind !== 'path')
           .map((z) => (
@@ -186,6 +222,11 @@ function Plan2D({ world, readings, marks = [], selected, hovered, onHover, onSel
               <title>{z.name}</title>
             </path>
           ))}
+        {base &&
+          zones
+            .filter((z) => z.kind !== 'path' && readings[z.id]?.over)
+            .map((z) => <path key={`h-${z.id}`} d={pathD(z.ring)} fill="url(#octa-hatch2)" opacity={0.4} pointerEvents="none" />)}
+        {base && <BaseLabels base={base} />}
         {zones
           .filter((z) => z.kind !== 'path' && (z.area > 5000 || readings[z.id]?.over || selected === z.id || hovered === z.id))
           .map((z) => {
@@ -242,7 +283,7 @@ function Plan2D({ world, readings, marks = [], selected, hovered, onHover, onSel
         <button className="icon-btn" onClick={() => zoom(1 / 1.4)} aria-label="Micșorează">
           <Minus size={18} strokeWidth={1.75} />
         </button>
-        <button className="icon-btn" onClick={() => setView(box)} aria-label="Încadrează tot festivalul" title="Încadrează">
+        <button className="icon-btn" onClick={() => setView(fitView())} aria-label="Încadrează tot festivalul" title="Încadrează">
           <Maximize2 size={16} strokeWidth={1.75} />
         </button>
       </div>

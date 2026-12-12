@@ -6,6 +6,7 @@ import react from '@vitejs/plugin-react'
 // OCTA_REMOTE=https://mountainthankyou.alexmicu.site npm run dev uses the deployed twin and models instead.
 const strip = (prefix: string) => (path: string) => path.replace(new RegExp(`^${prefix}`), '')
 const remote = process.env.OCTA_REMOTE
+const twinUrl = process.env.TWIN_URL ?? 'http://127.0.0.1:8000'
 
 export default defineConfig({
   plugins: [react()],
@@ -17,7 +18,7 @@ export default defineConfig({
           '/models/': { target: remote, changeOrigin: true },
         }
       : {
-          '/twin/': { target: 'http://127.0.0.1:8000', rewrite: strip('/twin'), ws: true },
+          '/twin/': { target: twinUrl, rewrite: strip('/twin'), ws: true },
           '/models/': { target: 'http://127.0.0.1:8001', rewrite: strip('/models') },
         },
   },
