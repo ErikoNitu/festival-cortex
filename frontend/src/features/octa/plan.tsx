@@ -109,7 +109,7 @@ export function PlanBoard({
       {tab === 'vanzari' && <Sales route={route} />}
       {tab === 'achizitii' && <Procurement route={route} hovered={hovered} onHover={onHover} />}
       {tab === 'buget' && <Budget route={route} />}
-      {tab === 'inventar' && <Inventory route={route} hovered={hovered} onHover={onHover} world={world} />}
+      {tab === 'inventar' && <Inventory route={route} onHover={onHover} world={world} />}
       {tab === 'energie' && <Energy world={world} route={route} hovered={hovered} onHover={onHover} />}
     </>
   )

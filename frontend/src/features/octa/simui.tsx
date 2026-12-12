@@ -44,7 +44,7 @@ export function SimHud() {
   if (phase === 'idle') return null
   return (
     <MotionConfig reducedMotion="user">
-      <motion.div className="simhud" initial={{ opacity: 0, y: -14 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 26 }}>
+      <motion.div className="simhud" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: [0.2, 0, 0, 1] }}>
         {phase === 'loading' ? (
           <p className="simload">Încarc prognoza orelor…</p>
         ) : (
@@ -122,9 +122,9 @@ export function SimSummary() {
         className="simsum"
         role="dialog"
         aria-label="Rezumatul simulării"
-        initial={{ opacity: 0, scale: 0.9, y: 28 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ type: 'spring', stiffness: 240, damping: 22 }}
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.22, ease: [0.2, 0, 0, 1] }}
       >
         <button className="icon-btn simsum-x" onClick={() => stopSim()} aria-label="Închide rezumatul">
           <X size={18} strokeWidth={1.75} />
