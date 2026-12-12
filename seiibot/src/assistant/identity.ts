@@ -37,6 +37,12 @@ export class Directory {
     return members;
   }
 
+  /** Echipa: staff:id, numele din comentariu, JID-ul. */
+  team(): { id: string; name: string; jid: string }[] {
+    const phones = this.phones();
+    return [...phones.byStaff].map(([id, jid]) => ({ id, name: phones.names.get(id) ?? id, jid }));
+  }
+
   organizerJids(): Set<string> {
     return new Set(this.phones().byJid.keys());
   }
