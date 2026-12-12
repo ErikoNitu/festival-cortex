@@ -22,6 +22,8 @@ The script installs the dependencies on the first run (and again whenever they c
 | `--prod` | Builds the production version and serves that |
 | `--no-open` | Does not open a browser |
 
+**Building the backend?** Start with [HANDOFF.md](HANDOFF.md): the endpoints, realtime events, permissions and rules the frontend relies on.
+
 Code, setup and the API contract the frontend expects are in [`frontend/`](frontend/README.md). It runs against an in-browser mock until the backend is ready; switch with `VITE_API_MODE=http`.
 
 Publish a new version with `npm run deploy:pages` from `frontend/` (builds and pushes to the `gh-pages` branch).
