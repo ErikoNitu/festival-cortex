@@ -539,3 +539,15 @@ textarea.input { resize: vertical; line-height: 1.45; }
   .minimap { height: 200px; }
   .minimap.beside-panel, .minimap-pill.beside-panel { display: none; }
 }
+/* ---------- report (#raport) ---------- */
+.report h3 { margin: 32px 0 10px; font: 800 22px/1.1 var(--sign); text-transform: uppercase; }
+.report p, .report li { max-width: 68ch; line-height: 1.55; }
+.report ul { padding-left: 20px; }
+.report li { margin: 6px 0; }
+.report-note { color: var(--ink-2); font-size: 13px; }
+.report-note a { color: inherit; }
+.report-table { overflow-x: auto; margin: 12px 0; }
+.report table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.report th, .report td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+.report th { color: var(--ink-2); font-weight: 700; }
+.report td:not(:first-child) { font-variant-numeric: tabular-nums; }

@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronDown, FolderKanban, LogOut, MessageSquare, Plus, ShieldCheck, Tag, Users } from 'lucide-react'
+import { ArrowLeft, ChevronDown, FileText, FolderKanban, LogOut, MessageSquare, Plus, ShieldCheck, Tag, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useBoard } from './board'
 import { advance, autoAssign, Board, initialShowDone, Popover } from './components/Board'
@@ -10,6 +10,7 @@ import { MiniMap } from './components/MiniMap'
 import { NewTicket } from './components/NewTicket'
 import { Projects } from './components/Projects'
 import { Queues } from './components/Queues'
+import { Report } from './components/Report'
 import { Team } from './components/Team'
 import { TicketSheet } from './components/TicketSheet'
 import { openPanel, swapPanel, useRoute } from './route'
@@ -83,6 +84,7 @@ export function App() {
       {panel.kind === 'projects' && <Projects />}
       {panel.kind === 'labels' && <LabelsPanel />}
       {panel.kind === 'messages' && <MessagesPanel withEntity={panel.with} />}
+      {panel.kind === 'report' && <Report />}
       {help && <Help onClose={() => setHelp(false)} />}
       <Toasts />
     </div>
@@ -100,6 +102,9 @@ function Header({ onHelp }: { onHelp: () => void }) {
       </div>
       <Sync />
       <div className="top-act">
+        <a className="btn ghost" href="#raport" onClick={(e) => (e.preventDefault(), openPanel('raport'))} title="Raport: dispecerat, model, simulări, cifre">
+          <FileText size={16} strokeWidth={1.75} aria-hidden="true" /> <span className="hide-md">Raport</span>
+        </a>
         <a className="btn ghost" href="#mesaje" onClick={(e) => (e.preventDefault(), openPanel('mesaje'))} title="Mesaje">
           <MessageSquare size={16} strokeWidth={1.75} aria-hidden="true" /> <span className="hide-md">Mesaje</span>
         </a>
