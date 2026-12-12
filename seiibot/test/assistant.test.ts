@@ -55,21 +55,35 @@ function world() {
   return { tickets, sent, delivered, backend, hooks, tools };
 }
 
-test('voluntar: nu asignează, nu vede alți voluntari, tichetul lui merge în coada coordonatorilor', async () => {
+test('voluntar: nu asignează, nu vede alți voluntari; tichetul lui pleacă singur la un voluntar potrivit', async () => {
   const w = world();
   const f = w.tools(ANA);
   await assert.rejects(f.assign_ticket({ ticket_id: 'WA-1', assignee_id: 'vol-2' }), /Doar coordonatorii/);
   await assert.rejects(f.find_available_volunteers({}), /Nu pot oferi informații despre alți voluntari/);
   await assert.rejects(f.create_ticket({ title: 'x', description: '', location: 'Bar', priority: 'low', assignee_id: 'vol-2' }), /nu pot asigna/);
-  const created = (await f.create_ticket({ title: 'Gard căzut', description: 'la intrare', location: 'Poarta 2', priority: 'high' })) as { ref: string };
+  const created = (await f.create_ticket({ title: 'Gard căzut', description: 'la intrare', location: 'Poarta 2', priority: 'high' })) as Record<string, unknown>;
   const row = w.tickets.find((x) => `#${x.key}` === created.ref)!;
   assert.equal((row as unknown as { queue_id: number }).queue_id, 7);
-  assert.equal(row.assignee_id, null);
+  assert.equal(row.assignee_id, 2); // celălalt voluntar, nu cel care a raportat
   assert.equal(row.reporter_jid, ANA.jid);
-  // Coordonatorii află (cu numele voluntarului: ei au voie să-l vadă); niciun alt voluntar nu primește nimic.
-  assert.deepEqual(w.sent.map((m) => m.jid), ['organizers']);
-  assert.deepEqual(w.delivered, []); // n-a fost dat nimănui: alerta „tichet nou” rămâne
-  assert.match(w.sent[0].text, /^🆕 #WA-\d+ Gard căzut\nDe la voluntar: Ana Pop · Poarta 2 · prioritate mare/);
+  assert.equal('sent_to' in created, false); // reporterul nu află cine l-a primit
+  assert.deepEqual(w.delivered, [row.id]);
+  // Voluntarul primește doar sarcina; coordonatorii află și cui a plecat.
+  assert.equal(w.sent.length, 2);
+  assert.match(w.sent[1].text, /^🆕 #WA-\d+ Gard căzut\nDe la voluntar: Ana Pop · Poarta 2 · prioritate mare\nDat automat lui /);
+});
+
+test('coordonator în privat, fără să numească pe cineva: tichetul pleacă singur la cine poate', async () => {
+  const w = world();
+  const f = w.tools(ORG);
+  const r = (await f.create_ticket({ title: 'Prelungitoare', description: 'adu una', location: 'Camping', priority: 'urgent' })) as Record<string, unknown>;
+  const row = w.tickets.find((x) => `#${x.key}` === r.ref)!;
+  assert.notEqual(row.assignee_id, null);
+  assert.equal(typeof r.sent_to, 'string');
+  assert.deepEqual(w.delivered, [row.id]);
+  // nimeni nu poate căra 200 kg: rămâne neasignat, coordonatorul vede sent_to null
+  const heavy = (await f.create_ticket({ title: 'Scenă', description: 'mută', location: 'Camping', priority: 'low', carry_kg: 200 })) as Record<string, unknown>;
+  assert.equal(heavy.sent_to, null);
 });
 
 test('voluntar: vede doar tichetele lui; al altcuiva „nu există”', async () => {

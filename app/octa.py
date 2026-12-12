@@ -263,6 +263,21 @@ def on_changed(before: dict, after: dict, staff_of: Callable[[Optional[int]], Op
     return events
 
 
+# ---------- volunteers on the map ----------
+
+# Older than any real status, so where someone says they are (the bot's staff.status) always wins.
+HOME_AT = "2026-01-01T00:00:00Z"
+
+
+def home_status(member: dict) -> Optional[dict]:
+    """staff.status putting a volunteer in their profile's home zone, so the map shows them before they report."""
+    zone = (member.get("profile") or {}).get("home_zone")
+    if not member.get("staff_id") or not zone:
+        return None
+    return envelope("staff.status", member["staff_id"],
+                    {"available": bool(member.get("active")), "zone": zone, "note": member.get("name") or ""}, at=HOME_AT)
+
+
 # ---------- listening: task.acknowledged ----------
 
 def ws_url() -> str:
