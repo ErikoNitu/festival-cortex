@@ -153,6 +153,9 @@ function allowed(key: string): boolean {
   return true;
 }
 
+/** Tichete pe care botul le-a trimis deja cuiva; TicketFeed le sare. */
+const delivered = new Set<number>();
+
 /** Echipa din harta de telefoane (organizatorii), cu numele din comentarii. */
 function team(): { name: string; jid: string }[] {
   return [...phones.byStaff].flatMap(([staff, jid]) => (phones.names.has(staff) ? [{ name: phones.names.get(staff)!, jid }] : []));
@@ -198,7 +201,7 @@ async function assist(msg: WAMessage, chat: string, text: string, who: Who | nul
       tools: {
         who,
         backend: directory.backend(),
-        hooks: { notify: async (jid, t) => void (await sender.send(jid, { text: t })), notifyOrganizers },
+        hooks: { notify: async (jid, t) => void (await sender.send(jid, { text: t })), notifyOrganizers, delivered: (id) => delivered.add(id) },
         organizerJids: directory.organizerJids(),
         team: directory.team(),
       },
@@ -269,6 +272,11 @@ if (config.alertJid && config.ticketsBotEmail && config.ticketsBotPassword) {
     busy = true;
     (async () => {
       for (const t of await feed.fresh()) {
+        // Dat deja cuiva de bot (asistent sau grup): nu-l mai anunțăm și la ALERT_NUMBER.
+        if (delivered.delete(t.id)) {
+          feed.markSeen(t.id);
+          continue;
+        }
         // Încadrare pe arie -> responsabilul ei; la eroare sau „altele”, destinatarul implicit.
         let area: Area = 'altele';
         try {
@@ -410,7 +418,7 @@ async function autoTicket(msg: WAMessage, chat: string, text: string, ids: strin
     if (!takeTurn(ids[0] || 'owner')) return; // aceeași persoană a mai cerut ceva acum câteva secunde
     if (!dispatching) return void (await fileTicket(msg, chat, clean, ids, history, true));
     const { ticket, sentTo } = await dispatch(
-      { backend: directory.backend(), notify: async (jid, body) => void (await sender.send(jid, { text: body })), coordinators, organizers },
+      { backend: directory.backend(), notify: async (jid, body) => void (await sender.send(jid, { text: body })), coordinators, organizers, delivered: (id) => delivered.add(id) },
       t,
       { name: msg.pushName || 'cineva', jid: ids.find(isPn) ?? ids[0] ?? '', ids },
     );
