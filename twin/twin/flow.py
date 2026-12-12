@@ -12,15 +12,15 @@ PRESENCE = dict(zip(HOURS, [0.25, 0.38, 0.5, 0.62, 0.75, 0.88, 0.95, 1.0, 1.0, 0
 # share of present people per zone kind, split among the zones of the kind by capacity.
 # Stages are handled by softmax; STAGE_SHARE is calibrated so that, with data/scenarios/attendance-baseline.json,
 # main-stage + golden-circle sit at ~100% of capacity at the Saturday headliner (140k people).
-STAGE_SHARE = 0.62
+STAGE_SHARE = 0.78
 KIND_SHARE = {
-    "food": 0.06, "bar": 0.02, "path": 0.06, "camping": 0.03, "vip": 0.01, "leisure": 0.04, "plaza": 0.03,
-    "beach": 0.04,
+    "food": 0.07, "bar": 0.006, "path": 0.03, "camping": 0.02, "vip": 0.01, "leisure": 0.02, "plaza": 0.02,
+    "beach": 0.03,
 }  # fmt: skip
 # parking and bus terminal: people only around arrival (<=15Z) and departure (>=23Z), by share of the day's total
 ARRIVAL_ONLY = {"parking": 0.03, "transport": 0.025}
 FIXED = {"medical": 0.35, "backstage": 0.3}  # fraction of capacity
-TEMP = 0.13  # softmax temperature on artist popularity
+TEMP = 0.28  # softmax temperature on artist popularity
 IDLE_POP = 0.05  # score of a stage with nothing playing
 SPONSOR_SHARE = 0.015  # of the host zone's people
 

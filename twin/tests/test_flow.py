@@ -35,6 +35,9 @@ def test_attendance_to_occupancy():
         p["capacity"] == cap["zone:main-stage"] and p["p10"] <= p["people"] <= p["p90"] and p["density"] > 0
     )
     assert 0.95 <= p["people"] / p["capacity"] <= 1.05  # Saturday headliner, baseline 140k
+    for sid in ("arena", "essence-stage", "hype-stage", "beach-stage"):
+        q = zones[f"zone:{sid}"]["zone.forecast.occupancy"]["payload"]
+        assert 0.15 <= q["people"] / q["capacity"] <= 0.45, sid
     assert zones["zone:golden-circle"]["zone.forecast.occupancy"]["payload"]["people"] > 0
     assert zones["zone:parking"]["zone.forecast.occupancy"]["payload"]["people"] == 0  # arrival hours only
     over, _, _ = _run("scn-test2", 1.2)  # +20% attendance goes clearly over capacity
