@@ -206,3 +206,26 @@ def test_v1_database_is_upgraded(tmp_path, make_app):
         assert c.execute("PRAGMA user_version").fetchone()[0] == 2
     assert rows == {"vechi web": "General", "vechi wa": "WhatsApp"}
     db.init()  # running again is a no-op
+
+
+# ---------- the built pages (web/ → app/static) ----------
+
+def _bundle(html):
+    import re
+    m = re.search(r'src="(/assets/[^"]+\.js)"', html)
+    assert m, "the page should load its built bundle from /assets/"
+    return m.group(1)
+
+
+def test_login_and_invite_pages_and_their_assets_need_no_login(client):
+    for path in ("/login", "/invite?token=x"):
+        page = client.get(path)
+        assert page.status_code == 200 and "text/html" in page.headers["content-type"]
+        assert page.headers["cache-control"] == "no-cache"
+        assert client.get(_bundle(page.text)).status_code == 200
+
+
+def test_board_page_is_served_to_a_manager(manager):
+    page = manager.get("/")
+    assert page.status_code == 200 and "text/html" in page.headers["content-type"]
+    assert manager.get(_bundle(page.text)).status_code == 200

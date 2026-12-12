@@ -25,7 +25,6 @@ const LIMIT = 40
 
 export function PersonPicker({ label, onPick, onCancel, allowNobody, current, includeInactive = true, autoFocus = true }: Props) {
   const members = useStore((s) => s.members)
-  const me = useStore((s) => s.me)
   const [q, setQ] = useState('')
   const [hi, setHi] = useState(0)
   const id = useId()
@@ -33,14 +32,12 @@ export function PersonPicker({ label, onPick, onCancel, allowNobody, current, in
   const list = useRef<HTMLUListElement>(null)
 
   const options = useMemo(() => {
-    const people = members.filter((m) => (includeInactive || isActive(m)) && matchesPerson(m, q)).sort(byLoad)
-    const mine = me ? people.find((m) => m.id === me) : undefined
-    const ordered = mine && !q ? [mine, ...people.filter((m) => m !== mine)] : people
+    const ordered = members.filter((m) => (includeInactive || isActive(m)) && matchesPerson(m, q)).sort(byLoad)
     const opts: ({ kind: 'nobody' } | { kind: 'member'; m: Member })[] = []
     if (allowNobody && (!q || 'nimeni'.includes(q.toLowerCase()))) opts.push({ kind: 'nobody' })
     for (const m of ordered.slice(0, LIMIT)) opts.push({ kind: 'member', m })
-    return { opts, total: people.length }
-  }, [members, q, me, allowNobody, includeInactive])
+    return { opts, total: ordered.length }
+  }, [members, q, allowNobody, includeInactive])
 
   useEffect(() => setHi(0), [q])
   useEffect(() => {
@@ -64,7 +61,7 @@ export function PersonPicker({ label, onPick, onCancel, allowNobody, current, in
         aria-controls={`${id}-list`}
         aria-activedescendant={`${id}-${hi}`}
         aria-label={label}
-        placeholder={`Caută printre ${plural(members.length, 'om', 'oameni')}`}
+        placeholder={`Caută printre ${plural(members.length, 'voluntar', 'voluntari')}`}
         value={q}
         onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => {
@@ -96,7 +93,6 @@ export function PersonPicker({ label, onPick, onCancel, allowNobody, current, in
                 <Avatar name={o.m.name} />
                 <span className="pn">
                   {o.m.name}
-                  {o.m.id === me && <small> · tu</small>}
                   {o.m.id === current && <small> · acum</small>}
                   {!isActive(o.m) && <small> · inactiv</small>}
                 </span>
@@ -107,7 +103,7 @@ export function PersonPicker({ label, onPick, onCancel, allowNobody, current, in
             )}
           </li>
         ))}
-        {!options.opts.length && <li className="empty">Nimeni cu numele ăsta. Îl poți adăuga din Echipa.</li>}
+        {!options.opts.length && <li className="empty">Niciun voluntar cu numele ăsta. Îl poți adăuga din Voluntari.</li>}
       </ul>
       {options.total > LIMIT && <p className="picker-more">Arăt {LIMIT} din {options.total}. Scrie mai mult din nume.</p>}
     </div>

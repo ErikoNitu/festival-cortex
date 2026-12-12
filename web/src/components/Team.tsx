@@ -1,4 +1,5 @@
-// The team, for hundreds of people: find by name, see load, add, rename, switch on and off.
+// The volunteers, for hundreds of people: find by name, see load, add, rename, switch on and off.
+// They have no account: tickets go to them, and the bot knows them by their WhatsApp number.
 import { Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { byLoad, isActive, matchesPerson, nextAssignee, plural } from '../lib'
@@ -10,7 +11,6 @@ import { Panel } from './Panel'
 export function Team() {
   const members = useStore((s) => s.members)
   const tickets = useStore((s) => s.tickets)
-  const me = useStore((s) => s.me)
   const [q, setQ] = useState('')
   const [name, setName] = useState('')
   const [jid, setJid] = useState('')
@@ -22,15 +22,15 @@ export function Team() {
   const maxLoad = Math.max(3, ...members.map((m) => m.open_tickets))
 
   return (
-    <Panel label="Echipa" wide>
+    <Panel label="Voluntari" wide>
       <div className="sheet team">
-        <h2 className="panel-title">Echipa</h2>
+        <h2 className="panel-title">Voluntari</h2>
         <p className="lead">
-          {plural(members.filter(isActive).length, 'om activ', 'oameni activi')}
+          {plural(members.filter(isActive).length, 'voluntar activ', 'voluntari activi')}
           {next && (
             <>
               {' '}
-              · următorul tichet merge la <b className="accent-word">{next.name}</b>
+              · „Automat” dă următorul tichet lui <b className="accent-word">{next.name}</b>
             </>
           )}
         </p>
@@ -44,7 +44,7 @@ export function Team() {
           }}
         >
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nume și prenume" aria-label="Nume" maxLength={100} />
-          <input className="input" value={jid} onChange={(e) => setJid(e.target.value)} placeholder="WhatsApp (opțional)" aria-label="ID WhatsApp, opțional" />
+          <input className="input" value={jid} onChange={(e) => setJid(e.target.value)} placeholder="Număr WhatsApp (opțional)" aria-label="Număr WhatsApp, opțional" />
           <button className="btn primary" disabled={!name.trim()}>
             Adaugă
           </button>
@@ -52,14 +52,14 @@ export function Team() {
 
         <label className="search team-search">
           <Search size={16} strokeWidth={1.75} aria-hidden="true" />
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Caută printre ${plural(members.length, 'om', 'oameni')}`} aria-label="Caută în echipă" />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Caută printre ${plural(members.length, 'voluntar', 'voluntari')}`} aria-label="Caută voluntari" />
         </label>
 
         <ul className="people">
           {active.map((m) => (
-            <Person key={m.id} id={m.id} name={m.name} load={m.open_tickets} max={maxLoad} active isMe={m.id === me} isNext={m.id === next?.id} />
+            <Person key={m.id} id={m.id} name={m.name} load={m.open_tickets} max={maxLoad} active isNext={m.id === next?.id} />
           ))}
-          {!found.length && <li className="empty">Nimeni cu numele ăsta.</li>}
+          {!found.length && <li className="empty">Niciun voluntar cu numele ăsta.</li>}
         </ul>
         {off.length > 0 && (
           <>
@@ -69,7 +69,7 @@ export function Team() {
             {showOff && (
               <ul className="people off">
                 {off.map((m) => (
-                  <Person key={m.id} id={m.id} name={m.name} load={m.open_tickets} max={maxLoad} active={false} isMe={m.id === me} isNext={false} />
+                  <Person key={m.id} id={m.id} name={m.name} load={m.open_tickets} max={maxLoad} active={false} isNext={false} />
                 ))}
               </ul>
             )}
@@ -80,7 +80,7 @@ export function Team() {
   )
 }
 
-function Person({ id, name, load, max, active, isMe, isNext }: { id: number; name: string; load: number; max: number; active: boolean; isMe: boolean; isNext: boolean }) {
+function Person({ id, name, load, max, active, isNext }: { id: number; name: string; load: number; max: number; active: boolean; isNext: boolean }) {
   const [editing, setEditing] = useState(false)
   const [v, setV] = useState(name)
   const save = () => {
@@ -97,8 +97,7 @@ function Person({ id, name, load, max, active, isMe, isNext }: { id: number; nam
         ) : (
           <button className="name-btn" onClick={() => setEditing(true)} title="Redenumește">
             {name}
-            {isMe && <small> · tu</small>}
-            {isNext && <small className="accent-word"> · primește următorul</small>}
+            {isNext && <small className="accent-word"> · următorul la Automat</small>}
           </button>
         )}
       </div>

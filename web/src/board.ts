@@ -13,10 +13,11 @@ export interface Section {
 
 export function useBoard(filters: Filters, showDone: boolean) {
   const tickets = useStore((s) => s.tickets)
-  const me = useStore((s) => s.me)
+  const intake = useStore((s) => s.queues.find((q) => q.kind === 'intake')?.id)
   return useMemo(() => {
     const keep = tickets.filter((t) => {
-      if (filters.f === 'mine' && t.assignee_id !== me) return false
+      if (filters.coada && String(t.queue_id) !== filters.coada) return false
+      if (filters.f === 'triage' && t.queue_id !== intake) return false
       if (filters.f === 'nobody' && t.assignee_id != null) return false
       if (filters.f === 'urgent' && t.priority !== 'urgent') return false
       if (filters.cine === 'nimeni' ? t.assignee_id != null : filters.cine && String(t.assignee_id) !== filters.cine) return false
@@ -31,22 +32,23 @@ export function useBoard(filters: Filters, showDone: boolean) {
     ]
     const order = sections.flatMap((s) => (s.status === 'done' && !showDone ? [] : s.tickets.map((t) => t.id)))
     return { sections, order, total: keep.length }
-  }, [tickets, me, filters, showDone])
+  }, [tickets, intake, filters, showDone])
 }
 
 /** The lit numbers at the top: always counted over every open ticket, whatever the filters. */
 export function useTally() {
   const tickets = useStore((s) => s.tickets)
-  const me = useStore((s) => s.me)
+  const intake = useStore((s) => s.queues.find((q) => q.kind === 'intake')?.id)
   return useMemo(() => {
     const open = tickets.filter((t) => t.status !== 'done')
     return {
       open: open.length,
-      mine: me ? open.filter((t) => t.assignee_id === me).length : null,
+      triage: open.filter((t) => t.queue_id === intake).length,
       nobody: open.filter((t) => t.assignee_id == null).length,
       urgent: open.filter((t) => t.priority === 'urgent').length,
     }
-  }, [tickets, me])
+  }, [tickets, intake])
 }
 
+/** Filters beyond the queue (the queue is where you are, not a filter to clear). */
 export const hasFilters = (f: Filters) => Boolean(f.q || f.cine || f.cat || f.pri || f.f)
