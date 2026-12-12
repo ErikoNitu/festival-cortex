@@ -455,6 +455,7 @@ export function createVenue(host: HTMLElement, world: World, cb: Callbacks): Ven
   let hoverId: string | null = null
   const onDown = (e: PointerEvent) => void (down = { x: e.clientX, y: e.clientY })
   const onUp = (e: PointerEvent) => {
+    if (flying) return void (down = null) // no selecting while flying
     if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5) {
       const id = pick(e)
       if (id) cb.onSelect(id)
@@ -462,6 +463,7 @@ export function createVenue(host: HTMLElement, world: World, cb: Callbacks): Ven
     down = null
   }
   const onMove = (e: PointerEvent) => {
+    if (flying) return // the board on the left stays as it is while flying
     if (e.buttons) return
     const id = pick(e) ?? null
     if (id !== hoverId) ((hoverId = id), cb.onHover(id))
@@ -498,6 +500,7 @@ export function createVenue(host: HTMLElement, world: World, cb: Callbacks): Ven
     if (on === flying) return
     flying = on
     keys.clear()
+    if (on && hoverId) ((hoverId = null), cb.onHover(null))
     controls.enabled = !on
     ship.group.visible = on
     if (on) {

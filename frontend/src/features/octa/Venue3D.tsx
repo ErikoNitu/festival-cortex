@@ -42,6 +42,7 @@ export function Venue3D({ world, readings, marks, people, selected, hovered, onH
             onHover: (id) => cbs.current.onHover(id),
             onShipEnd: () => setFlying(false),
           })
+          setFlying(false) // a new scene starts on the ground: keep the button in step with it
           setState('ready')
         } catch {
           setState('failed')
