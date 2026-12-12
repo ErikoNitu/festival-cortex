@@ -1,0 +1,15 @@
+type: zone.staffing
+version: 1
+owner: models
+entity_kind: zone
+description: Personal necesar prognozat pe zonă și oră, pe roluri (pază, medical, info, curățenie, echipe de intervenție). Termenul de intervenție vine din tichetele închise (cât durează rezolvarea), deci se actualizează din teren.
+payload:
+  staff_needed: { type: integer, min: 0, required: true }       # p50
+  p90_staff_needed: { type: integer, min: 0, required: true }
+  by_role: { type: object, required: false }                     # {security, medical, info, cleaning, responders}
+  reasons: { type: array, items: string, required: false }
+display:
+  layer: heatmap
+  value: staff_needed
+  scale: white-blue
+  unit: oameni
