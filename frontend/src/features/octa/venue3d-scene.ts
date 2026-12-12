@@ -3,11 +3,15 @@
 // limit, green only for the selection), the stages at their real size facing their crowd, gates, fences,
 // the furniture (bars, food stalls, toilets…), and people walking: the same Crowd engine as the 2D
 // particles, drawn as figures. Night palette, no hues (DESIGN §0.3). Loaded lazily (three.js).
+// When the twin serves the official map (world.base) the ground, town, sponsors, stages, gates and furniture
+// give way to its drawing (venue3d-base.ts); the zones' tint, picking, fences, screens, people, pins and
+// camera stay as they are, lifted onto the new ground.
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { Crowd } from './crowd'
 import type { Reading } from './layers'
+import { addOfficialBase, type Beam } from './venue3d-base'
 import { pointInRing, type World, type XY, type Zone } from './world'
 
 export interface VenueState {
@@ -151,7 +155,9 @@ export function createVenue(host: HTMLElement, world: World, cb: Callbacks): Ven
   const cx = box.x + box.w / 2
   const cz = box.y + box.h / 2
   const R = Math.max(box.w, box.h)
-  const camera = new THREE.PerspectiveCamera(42, 1, 1, R * 12)
+  const base = world.base
+  const beams: Beam[] = []
+  const camera = new THREE.PerspectiveCamera(42, 1, base ? 8 : 1, R * 12) // near plane out: the map's flat layers sit 0.08 m apart
   const controls = new OrbitControls(camera, renderer.domElement)
   controls.enableDamping = true
   controls.dampingFactor = 0.08
@@ -159,85 +165,108 @@ export function createVenue(host: HTMLElement, world: World, cb: Callbacks): Ven
   controls.minDistance = 18
   controls.maxDistance = R * 3
   controls.screenSpacePanning = false
+  const vn = world.venue
+  const vx = vn.x + vn.w / 2
+  const vz = vn.y + vn.h / 2 - 25
   const home = () => {
-    controls.target.set(cx, 0, cz)
-    camera.position.set(cx - R * 0.3, R * 0.45, cz + R * 0.85)
+    if (base) {
+      // the grounds, not the parking and camping around them: far enough back to fit the width, the depth foreshortened
+      const pol = 0.85
+      const vf = (camera.fov * Math.PI) / 180
+      const hf = 2 * Math.atan(Math.tan(vf / 2) * (host.clientWidth / (host.clientHeight || 1) || 1))
+      const d = Math.max((vn.w * 1.05) / 2 / Math.tan(hf / 2), (vn.h * Math.cos(pol) * 1.4 + 160) / 2 / Math.tan(vf / 2))
+      controls.target.set(vx, 0, vz)
+      camera.position.set(vx, Math.cos(pol) * d * 0.8, vz + Math.sin(pol) * d * 0.8)
+    } else {
+      controls.target.set(cx, 0, cz)
+      camera.position.set(cx - R * 0.3, R * 0.45, cz + R * 0.85)
+    }
   }
   home()
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x0a0a0a, 0.55))
-  const moon = new THREE.DirectionalLight(0xffffff, 0.55)
-  moon.position.set(cx + R, R * 1.2, cz - R * 0.6)
-  scene.add(moon)
+  if (!base) {
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x0a0a0a, 0.55))
+    const moon = new THREE.DirectionalLight(0xffffff, 0.55)
+    moon.position.set(cx + R, R * 1.2, cz - R * 0.6)
+    scene.add(moon)
+  }
 
   const disposables: { dispose(): void }[] = []
   const keep = <T extends { dispose(): void }>(x: T) => (disposables.push(x), x)
   const std = (color: string, extra: THREE.MeshStandardMaterialParameters = {}) => keep(new THREE.MeshStandardMaterial({ color, roughness: 0.92, ...extra }))
 
   // --- the ground, the sea, the town ---
-  const ground = new THREE.Mesh(keep(new THREE.PlaneGeometry(R * 14, R * 14)), std(GROUND))
+  const ground = new THREE.Mesh(keep(new THREE.PlaneGeometry(R * 14, R * 14)), std(base ? '#1c3526' : GROUND))
+  ground.receiveShadow = true
   ground.rotation.x = -Math.PI / 2
   ground.position.set(cx, -0.05, cz)
   scene.add(ground)
-  const coast = world.context.coast
-  if (coast && coast.length >= 2) {
-    // The sea lies on the coast's side away from the venue: push the coastline far out on that side.
-    const [a, b] = [coast[0], coast[coast.length - 1]]
-    const dx = b[0] - a[0]
-    const dz = b[1] - a[1]
-    const len = Math.hypot(dx, dz) || 1
-    let nx = -dz / len
-    let nz = dx / len
-    if ((cx - a[0]) * nx + (cz - a[1]) * nz > 0) ((nx = -nx), (nz = -nz))
-    const far = R * 8
-    const ext = (p: XY, s: number): XY => [p[0] + (dx / len) * s, p[1] + (dz / len) * s]
-    const ring: XY[] = [ext(a, -far), ...coast, ext(b, far), [ext(b, far)[0] + nx * far, ext(b, far)[1] + nz * far], [ext(a, -far)[0] + nx * far, ext(a, -far)[1] + nz * far]]
-    const sea = new THREE.Mesh(keep(flat(ring, -0.02)), std('#0d0f10', { roughness: 0.25, metalness: 0.55 }))
-    scene.add(sea)
-  }
-  const roads = merge(world.context.roads.map((r) => ribbon(r.line, ROAD_WIDTH[r.kind] ?? 4, 0, 0.01)))
-  if (roads) scene.add(new THREE.Mesh(keep(roads), std('#141614')))
-  // The festival is built over part of the town plan (the official map's zones overlap a few OSM houses):
-  // a building whose middle falls inside a zone is not drawn, the zone is.
-  const inside = (p: XY) => world.zones.some((z) => pointInRing(p, z.ring))
-  const mid = (r: XY[]): XY => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length]
-  const town = merge(
-    world.context.buildings.filter((b) => !inside(mid(b.ring))).map((b) => extruded(b.ring, buildingHeight(b.ring, b.levels, b.id))),
-  )
-  if (town) {
-    scene.add(new THREE.Mesh(keep(town), std(BUILDING)))
-    const edges = new THREE.LineSegments(keep(new THREE.EdgesGeometry(town, 25)), keep(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.1 })))
-    scene.add(edges)
-  }
-  if (world.context.rail) {
-    const rail = ribbon(world.context.rail, 3, 0, 0.03)
-    if (rail) scene.add(new THREE.Mesh(keep(rail), std('#1f211f')))
+  const official = base ? addOfficialBase(scene, renderer, world, base, keep, beams) : null
+  if (!official) {
+    const coast = world.context.coast
+    if (coast && coast.length >= 2) {
+      // The sea lies on the coast's side away from the venue: push the coastline far out on that side.
+      const [a, b] = [coast[0], coast[coast.length - 1]]
+      const dx = b[0] - a[0]
+      const dz = b[1] - a[1]
+      const len = Math.hypot(dx, dz) || 1
+      let nx = -dz / len
+      let nz = dx / len
+      if ((cx - a[0]) * nx + (cz - a[1]) * nz > 0) ((nx = -nx), (nz = -nz))
+      const far = R * 8
+      const ext = (p: XY, s: number): XY => [p[0] + (dx / len) * s, p[1] + (dz / len) * s]
+      const ring: XY[] = [ext(a, -far), ...coast, ext(b, far), [ext(b, far)[0] + nx * far, ext(b, far)[1] + nz * far], [ext(a, -far)[0] + nx * far, ext(a, -far)[1] + nz * far]]
+      const sea = new THREE.Mesh(keep(flat(ring, -0.02)), std('#0d0f10', { roughness: 0.25, metalness: 0.55 }))
+      scene.add(sea)
+    }
+    const roads = merge(world.context.roads.map((r) => ribbon(r.line, ROAD_WIDTH[r.kind] ?? 4, 0, 0.01)))
+    if (roads) scene.add(new THREE.Mesh(keep(roads), std('#141614')))
+    // The festival is built over part of the town plan (the official map's zones overlap a few OSM houses):
+    // a building whose middle falls inside a zone is not drawn, the zone is.
+    const inside = (p: XY) => world.zones.some((z) => pointInRing(p, z.ring))
+    const mid = (r: XY[]): XY => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length]
+    const town = merge(
+      world.context.buildings.filter((b) => !inside(mid(b.ring))).map((b) => extruded(b.ring, buildingHeight(b.ring, b.levels, b.id))),
+    )
+    if (town) {
+      scene.add(new THREE.Mesh(keep(town), std(BUILDING)))
+      const edges = new THREE.LineSegments(keep(new THREE.EdgesGeometry(town, 25)), keep(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.1 })))
+      scene.add(edges)
+    }
+    if (world.context.rail) {
+      const rail = ribbon(world.context.rail, 3, 0, 0.03)
+      if (rail) scene.add(new THREE.Mesh(keep(rail), std('#1f211f')))
+    }
+
   }
 
   // --- zones: floors painted by load, outlines, picking ---
+  const gy = official?.tint ?? 0 // the zones' tint rides above the official ground's flat layers
+  const walkY = official?.walk ?? 0
   const hatch = keep(hatchTexture())
   const floors = new Map<string, { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; line: THREE.LineLoop; lmat: THREE.LineBasicMaterial; zone: Zone }>()
   for (const z of [...world.zones].sort((a, b) => b.area - a.area)) {
     const path = z.kind === 'path'
     const mat = keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: path ? 0.035 : 0.05, depthWrite: false }))
-    const mesh = new THREE.Mesh(keep(flat(z.ring, path ? 0.04 : 0.08)), mat)
+    const mesh = new THREE.Mesh(keep(flat(z.ring, gy + (path ? 0.04 : 0.08))), mat)
     mesh.renderOrder = path ? 1 : 2
     mesh.userData.id = z.id
-    const lg = keep(new THREE.BufferGeometry().setFromPoints(z.ring.map(([x, y]) => new THREE.Vector3(x, 0.12, y))))
+    const lg = keep(new THREE.BufferGeometry().setFromPoints(z.ring.map(([x, y]) => new THREE.Vector3(x, gy + 0.12, y))))
     const lmat = keep(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: path ? 0.12 : 0.3 }))
     const line = new THREE.LineLoop(lg, lmat)
     scene.add(mesh, line)
     floors.set(z.id, { mesh, mat, line, lmat, zone: z })
   }
-  for (const s of world.sponsors) {
-    const m = new THREE.Mesh(keep(extruded(s.ring, 3)), std('#202220'))
-    scene.add(m)
-  }
+  if (!official)
+    for (const s of world.sponsors) {
+      const m = new THREE.Mesh(keep(extruded(s.ring, 3)), std('#202220'))
+      scene.add(m)
+    }
 
   // --- fences ---
   const byFence = new Map<string, THREE.BufferGeometry[]>()
   for (const f of world.fences) {
-    const g = ribbon(f.line, 0, FENCE_HEIGHT[f.kind] ?? 2)
+    const g = ribbon(f.line, 0, FENCE_HEIGHT[f.kind] ?? 2, official ? 1.6 : 0)
     if (g) byFence.set(f.kind, [...(byFence.get(f.kind) ?? []), g])
   }
   const fenceMat = keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }))
@@ -247,12 +276,11 @@ export function createVenue(host: HTMLElement, world: World, cb: Callbacks): Ven
   }
 
   // --- stages: deck, towers, roof, LED wall, PA, white spotlights over the crowd ---
-  const beams: { cone: THREE.Object3D; base: number; phase: number }[] = []
   const coneMat = keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.045, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }))
   const dark = std('#232523')
   const metal = std('#3a3c3a', { metalness: 0.6, roughness: 0.5 })
   const led = keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32 }))
-  for (const a of world.assets.filter((x) => x.assetKind === 'stage_structure')) {
+  for (const a of official ? [] : world.assets.filter((x) => x.assetKind === 'stage_structure')) {
     const z = a.zone ? world.zoneById[a.zone] : undefined
     const w = Number(a.props.width_m ?? 40)
     const d = Number(a.props.depth_m ?? 18)
@@ -299,7 +327,7 @@ export function createVenue(host: HTMLElement, world: World, cb: Callbacks): Ven
   }
 
   // --- gates, screens, furniture ---
-  for (const a of world.assets.filter((x) => x.assetKind === 'gate')) {
+  for (const a of official ? [] : world.assets.filter((x) => x.assetKind === 'gate')) {
     const z = a.zone ? world.zoneById[a.zone] : undefined
     const span = Math.max(6, Number(a.props.lanes ?? 6) * 1.1)
     const g = new THREE.Group()
@@ -317,9 +345,9 @@ export function createVenue(host: HTMLElement, world: World, cb: Callbacks): Ven
   }
   for (const a of world.assets.filter((x) => x.assetKind === 'screen')) {
     const pole = new THREE.Mesh(keep(new THREE.BoxGeometry(0.5, 7, 0.5)), metal)
-    pole.position.set(a.at[0], 3.5, a.at[1])
+    pole.position.set(a.at[0], gy ? 1.6 + 3.5 : 3.5, a.at[1])
     const panel = new THREE.Mesh(keep(new THREE.BoxGeometry(8, 4.5, 0.3)), led)
-    panel.position.set(a.at[0], 8.5, a.at[1])
+    panel.position.set(a.at[0], gy ? 1.6 + 8.5 : 8.5, a.at[1])
     panel.rotation.y = (a.at[0] * 0.37 + a.at[1]) % Math.PI
     scene.add(pole, panel)
   }
@@ -327,7 +355,9 @@ export function createVenue(host: HTMLElement, world: World, cb: Callbacks): Ven
   unit.translate(0, 0.5, 0)
   const furn = std(FURNITURE, { emissive: '#ffffff', emissiveIntensity: 0.015 })
   const kinds = new Map<string, typeof world.assets>()
-  for (const a of world.assets) if (FURNITURE_SIZE[a.assetKind]) kinds.set(a.assetKind, [...(kinds.get(a.assetKind) ?? []), a])
+  // the official map draws these as buildings: only the loose kit (generators, cameras…) is added on top
+  const DRAWN = ['food_stall', 'bar', 'toilet_block', 'medical_point', 'info_point', 'topup_point', 'atm', 'helipad', 'bus_bay', 'level_crossing']
+  for (const a of world.assets) if (FURNITURE_SIZE[a.assetKind] && !(official && DRAWN.includes(a.assetKind))) kinds.set(a.assetKind, [...(kinds.get(a.assetKind) ?? []), a])
   const m4 = new THREE.Matrix4()
   const q = new THREE.Quaternion()
   const up = new THREE.Vector3(0, 1, 0)
@@ -336,7 +366,7 @@ export function createVenue(host: HTMLElement, world: World, cb: Callbacks): Ven
     const inst = new THREE.InstancedMesh(unit, furn, list.length)
     list.forEach((a, i) => {
       q.setFromAxisAngle(up, ((a.at[0] * 12.9898 + a.at[1] * 78.233) % 1) * Math.PI)
-      inst.setMatrixAt(i, m4.compose(new THREE.Vector3(a.at[0], 0, a.at[1]), q, new THREE.Vector3(w, h, d)))
+      inst.setMatrixAt(i, m4.compose(new THREE.Vector3(a.at[0], official ? 1.6 : 0, a.at[1]), q, new THREE.Vector3(w, h, d)))
     })
     scene.add(inst)
   }
@@ -360,6 +390,16 @@ export function createVenue(host: HTMLElement, world: World, cb: Callbacks): Ven
     labelLayer.appendChild(el)
     labels.set(z.id, el)
   }
+
+  // the letters on the stages and big lawns (the same ones as the 2D map)
+  const badgeEls = (base?.badges ?? []).map((b) => {
+    const el = document.createElement('div')
+    el.className = 'o3d-badge'
+    el.textContent = b.letter
+    el.title = b.name
+    labelLayer.appendChild(el)
+    return { el, at: b.xy }
+  })
 
   // --- state, picking, frame ---
   let state: VenueState = { readings: {}, people: null, sim: null, reduced: false }
@@ -487,13 +527,14 @@ export function createVenue(host: HTMLElement, world: World, cb: Callbacks): Ven
         const dz = (-ox * sn + oz * c) * s
         euler.set(0, walking ? yaw : p, walking ? 0 : Math.sin(t * 1.3 + p) * 0.04)
         rot.setFromEuler(euler)
-        pos.set(x + dx, lift * s, y + dz)
+        pos.set(x + dx, walkY + lift * s, y + dz)
         people.setMatrixAt(n++, m4.compose(pos, rot, scl))
       }
     })
     people.count = n
     people.instanceMatrix.needsUpdate = true
 
+    official?.animate(t)
     if (!state.reduced)
       for (const b of beams) {
         b.cone.rotation.x = -b.base + Math.sin(t * 0.6 + b.phase) * (show ? 0.22 : 0.08)
@@ -507,15 +548,21 @@ export function createVenue(host: HTMLElement, world: World, cb: Callbacks): Ven
     const H = renderer.domElement.clientHeight
     for (const [id, el] of labels) {
       const z = floors.get(id)!.zone
-      v.set(z.center[0], 4, z.center[1]).project(camera)
+      v.set(z.center[0], walkY + 4, z.center[1]).project(camera)
       const on = el.dataset.show === 'true' && v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05
       el.style.display = on ? '' : 'none'
       if (on) el.style.transform = `translate(${((v.x + 1) / 2) * W}px, ${((1 - v.y) / 2) * H}px) translate(-50%, -50%)`
     }
+    for (const b of badgeEls) {
+      v.set(b.at[0], walkY + 28, b.at[1]).project(camera)
+      const on = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05
+      b.el.style.display = on ? '' : 'none'
+      if (on) b.el.style.transform = `translate(${((v.x + 1) / 2) * W}px, ${((1 - v.y) / 2) * H}px) translate(-50%, -50%)`
+    }
     // ticket pins (drawn by React, see Venue3D) stand on the ground
     for (const el of host.querySelectorAll<SVGSVGElement>('svg[data-at]')) {
       const [x, y] = el.dataset.at!.split(',').map(Number)
-      v.set(x, 0, y).project(camera)
+      v.set(x, walkY, y).project(camera)
       const on = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05
       el.style.display = on ? '' : 'none'
       if (on) el.style.transform = `translate(${((v.x + 1) / 2) * W - 60}px, ${((1 - v.y) / 2) * H - 80}px)`
