@@ -1,0 +1,23 @@
+import json
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from twin.main import create_app
+
+EX = Path(__file__).resolve().parents[2] / "contracts" / "examples"
+
+
+def test_inventory_search_filter_sort():
+    with TestClient(create_app()) as c:
+        c.post("/events", json=json.loads((EX / "procurement.recommendation.json").read_text()))
+        r = c.get("/inventory", params={"q": "GARDURI"}).json()
+        assert [x["id"] for x in r["rows"]] == ["item:fences"] and r["rows"][0]["quantity"] == 300.0
+
+        r = c.get("/inventory", params={"q": "gate", "kind": "gate", "sort": "name", "order": "desc"}).json()
+        names = [x["name"] for x in r["rows"]]
+        assert r["total"] > 0 and names == sorted(names, key=str.lower, reverse=True)
+        assert all(x["group"] == "asset" and x["department"] == "d-sec" for x in r["rows"])
+        assert r["facets"]["kind"] == {"gate": r["total"]}
+
+        assert c.get("/inventory", params={"limit": 5, "sort": "cost_now_eur"}).json()["rows"][0]["id"] == "item:fences"
