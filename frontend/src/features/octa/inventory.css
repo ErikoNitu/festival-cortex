@@ -3,6 +3,7 @@
 .octa .inv-head { display: flex; justify-content: space-between; align-items: center; padding: 0 16px 8px; font-size: 14px; }
 .octa .inv-link { background: none; border: 0; padding: 4px 0; color: var(--ink); text-decoration: underline; font-size: 14px; cursor: pointer; }
 .octa .inv-cols { display: flex; gap: 14px; padding: 6px 16px; border-bottom: 1px solid var(--rule); }
+.octa .inv-sortlabel { align-self: center; color: var(--ink-3); font-size: 13px; }
 .octa .inv-cols button { background: none; border: 0; padding: 4px 0; font-size: 14px; font-weight: 600; color: var(--ink-2); cursor: pointer; }
 .octa .inv-cols button[aria-pressed='true'] { color: var(--ink); }
 .octa .inv-code { font-size: 14px; font-weight: 700; letter-spacing: 0.02em; min-width: 40px; display: inline-block; }

@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronDown, FolderKanban, LogOut, MessageSquare, Plus, ShieldCheck, Tag, Users } from 'lucide-react'
+import { ChevronDown, FolderKanban, LogOut, MessageSquare, Plus, ShieldCheck, Tag, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useBoard } from './board'
 import { advance, autoAssign, Board, initialShowDone, Popover } from './components/Board'
@@ -90,12 +90,11 @@ export function App() {
 function Header({ onHelp }: { onHelp: () => void }) {
   return (
     <header className="top">
-      <div className="brand-wrap">
-        <a className="home-link" href={HOME_URL} title="Pagina principală (Cortex)">
-          <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" /> Pagina principală
+      <h1 className="brand">
+        <a href={HOME_URL} title="Înapoi la pagina principală (Cortex)">
+          Tichete
         </a>
-        <h1 className="brand">Tichete</h1>
-      </div>
+      </h1>
       <Sync />
       <div className="top-act">
         <a className="btn ghost" href="#mesaje" onClick={(e) => (e.preventDefault(), openPanel('mesaje'))} title="Mesaje">
@@ -125,28 +124,16 @@ function Header({ onHelp }: { onHelp: () => void }) {
   )
 }
 
-/** Live, or why not. */
+/** Silent while the board is live; says so only when the server stops answering. */
 function Sync() {
   const offline = useStore((s) => s.offline)
-  const lastSync = useStore((s) => s.lastSync)
-  const [, tick] = useState(0)
-  useEffect(() => {
-    const t = window.setInterval(() => tick((n) => n + 1), 5000)
-    return () => clearInterval(t)
-  }, [])
   if (offline)
     return (
       <span className="sync off" role="status">
         Serverul nu răspunde · reîncerc
       </span>
     )
-  if (!lastSync) return null
-  const s = Math.round((Date.now() - lastSync) / 1000)
-  return (
-    <span className="sync" role="status" aria-live="off">
-      <i aria-hidden="true" /> live · {s < 10 ? 'la zi' : `acum ${s} s`}
-    </span>
-  )
+  return null
 }
 
 /** The manager who is logged in, and the way out. */

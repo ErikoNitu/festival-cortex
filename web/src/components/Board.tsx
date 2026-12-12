@@ -1,4 +1,4 @@
-import { ChevronDown, Plus, Search, X } from 'lucide-react'
+import { ChevronDown, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Section } from '../board'
 import { FOLDED, hasFilters, NO_FILTERS, useTally } from '../board'
@@ -31,9 +31,11 @@ export function Board({ filters, sections, total, selected, onSelect, showDone, 
 
   return (
     <main className="board" id="board">
-      <Tally filters={filters} />
-      <QueueBar filters={filters} />
-      <ViewTabs filters={filters} />
+      <div className="board-bar">
+        <Tally filters={filters} />
+        <QueueBar filters={filters} />
+        <ViewTabs filters={filters} />
+      </div>
       <Toolbar filters={filters} />
       <div className="cols" aria-hidden="true">
         <span>Nr</span>
@@ -112,48 +114,51 @@ function Tally({ filters }: { filters: Filters }) {
   )
 }
 
-// ---------- queues: where you are on the board (Toate · WhatsApp · General · …) ----------
+// ---------- queues: where you are on the board (Toate · General · …), drawn like the lit numbers ----------
 function QueueBar({ filters }: { filters: Filters }) {
   const queues = useStore((s) => s.queues)
   const open = useStore((s) => s.tickets.filter(isOpen).length)
-  // The WhatsApp intake is "de triat" in the lit numbers above; here are the queues work lives in.
+  // The WhatsApp intake is "de triat" in the lit numbers; here are the queues work lives in.
   const sorted = queues.filter((q) => q.kind !== 'intake').sort((a, b) => a.name.localeCompare(b.name, 'ro'))
   return (
-    <nav className="queues" aria-label="Cozi">
-      <button className={`queue${!filters.coada ? ' on' : ''}`} aria-pressed={!filters.coada} onClick={() => setFilters({ coada: '' })}>
-        Toate <span className="num">{open}</span>
+    <nav className="tally" aria-label="Cozi">
+      <button className={`tally-item${!filters.coada ? ' on' : ''}`} aria-pressed={!filters.coada} onClick={() => setFilters({ coada: '' })}>
+        <b className="num">{open}</b>
+        <span>toate cozile</span>
       </button>
       {sorted.map((q) => {
         const on = filters.coada === String(q.id)
         return (
-          <button key={q.id} className={`queue${on ? ' on' : ''}`} aria-pressed={on} onClick={() => setFilters({ coada: on ? '' : String(q.id) })}>
-            {q.name} <span className="num">{q.open_tickets}</span>
+          <button key={q.id} className={`tally-item${on ? ' on' : ''}`} aria-pressed={on} onClick={() => setFilters({ coada: on ? '' : String(q.id) })}>
+            <b className="num">{q.open_tickets}</b>
+            <span>{q.name.toLowerCase()}</span>
           </button>
         )
       })}
-      <a className="queue add" href="#cozi" onClick={(e) => (e.preventDefault(), openPanel('cozi'))} title="Cozi noi și redenumire">
-        <Plus size={14} strokeWidth={1.75} aria-hidden="true" /> Coadă
+      <a className="tally-item tally-add" href="#cozi" onClick={(e) => (e.preventDefault(), openPanel('cozi'))} title="Cozi noi și redenumire">
+        <b aria-hidden="true">+</b>
+        <span>coadă</span>
       </a>
     </nav>
   )
 }
 
-// ---------- which statuses: Active · Backlog · Toate (Linear's tabs) ----------
+// ---------- which statuses: Active · Backlog · Toate (Linear's tabs), drawn like the lit numbers ----------
 function ViewTabs({ filters }: { filters: Filters }) {
   const t = useTally()
-  const tabs: { v: Filters['v']; label: string; n?: number; hint: string }[] = [
-    { v: '', label: 'Active', n: t.open, hint: 'De făcut și În lucru' },
-    { v: 'backlog', label: 'Backlog', n: t.backlog, hint: 'Ce nu e planificat încă' },
-    { v: 'toate', label: 'Toate', hint: 'Toate stările, și cele anulate' },
+  const tabs: { v: Filters['v']; label: string; n: number; hint: string }[] = [
+    { v: '', label: 'active', n: t.open, hint: 'De făcut și În lucru' },
+    { v: 'backlog', label: 'backlog', n: t.backlog, hint: 'Ce nu e planificat încă' },
+    { v: 'toate', label: 'toate stările', n: t.all, hint: 'Toate stările, și cele anulate' },
   ]
   return (
-    <nav className="views" aria-label="Ce stări arăt">
+    <nav className="tally" aria-label="Ce stări arăt">
       {tabs.map((tab) => {
         const on = (filters.v || '') === tab.v
         return (
-          <button key={tab.label} className={`view${on ? ' on' : ''}`} aria-pressed={on} title={tab.hint} onClick={() => setFilters({ v: tab.v })}>
-            {tab.label}
-            {tab.n != null && <span className="num">{tab.n}</span>}
+          <button key={tab.label} className={`tally-item${on ? ' on' : ''}`} aria-pressed={on} title={tab.hint} onClick={() => setFilters({ v: tab.v })}>
+            <b className="num">{tab.n}</b>
+            <span>{tab.label}</span>
           </button>
         )
       })}

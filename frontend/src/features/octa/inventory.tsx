@@ -126,7 +126,8 @@ export function Inventory({ route, hovered, onHover, world }: { route: OctaRoute
         <span className="num">{data ? `${data.total.toLocaleString('ro-RO')} rezultate` : 'Se încarcă…'}</span>
         {active && <button className="inv-link" onClick={reset}>Resetează filtrele</button>}
       </div>
-      <div className="inv-cols">
+      <div className="inv-cols" role="group" aria-label="Ordonează după">
+        <span className="inv-sortlabel">Ordonează după</span>
         {COLS.map(([c, label]) => (
           <button key={c} aria-pressed={sort === c} onClick={() => sortBy(c)}>
             {label}{sort === c ? (asc ? ' ▲' : ' ▼') : ''}
@@ -153,7 +154,7 @@ export function Inventory({ route, hovered, onHover, world }: { route: OctaRoute
               lead={<span className="inv-code">{code}</span>}
               title={r.name}
               meta={<><span>{label}</span><span>{r.zone_name ?? (r.zone ? zoneName(r.zone) : '—')}</span></>}
-              side={<span className="num">{metric(r) || '—'}</span>}
+              side={<span className="num">{metric(r)}</span>}
               end={r.group === 'item' ? <span className="num">{eur(r.cost_now_eur)}</span> : null}
             >
               <dl className="inv-grid">
