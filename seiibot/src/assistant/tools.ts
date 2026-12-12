@@ -54,6 +54,10 @@ export type ToolContext = {
   organizerJids: Set<string>;
   /** Echipa (coordonatorii din harta de telefoane): și lor li se pot da task-uri. */
   team: { id: string; name: string; jid: string }[];
+  /** URL-ul serviciului `models` (ex. http://10.10.0.13:8001) pentru simulări de flux. */
+  modelsUrl?: string;
+  /** Doar pentru teste (înlocuiește `fetch`). */
+  fetchFn?: typeof fetch;
 };
 
 const PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const;
@@ -74,6 +78,8 @@ type Ticket = {
   assigned_to_you: boolean;
 };
 type Volunteer = { id: string; name: string; kind: "volunteer" | "organizer"; open_tickets?: number };
+type CrowdPeak = { zone: string; peak_people: number; peak_density: number; peak_pct_capacity: number; peak_time: string; peak_delta?: number };
+type CrowdSim = { day: string; total: number; top_crowded: CrowdPeak[]; mass_err_max: number; elapsed_ms: number };
 
 declare const festival: {
   /** Volunteers: never pass assignee_id (the ticket goes to the organizers' queue). */
@@ -88,6 +94,15 @@ declare const festival: {
   /** Organizers only, to choose an assignee: volunteers and the other organizers (kind "organizer").
    *  location/role are accepted but not filtered on yet. */
   find_available_volunteers(args?: { location?: string; role?: string }): Promise<Volunteer[]>;
+  /** Organizers only. Runs the calibrated crowd world model for a festival day ("2027-07-07".."2027-07-11", default Saturday "2027-07-10", total default 140000).
+   *  Optional what-if interventions: closed_gates ([{zone:"zone:gate-north", start_min:120, end_min:240}]), closed_edges ([{a, b, start_min, end_min}]), or shift ({"zone:main-stage": 60}). Minutes are from 12:00Z (15:00 local). */
+  simulate_crowd(args?: {
+    day?: string;
+    total?: number;
+    closed_gates?: { zone: string; start_min: number; end_min: number }[];
+    closed_edges?: { a: string; b: string; start_min: number; end_min: number }[];
+    shift?: Record<string, number>;
+  }): Promise<CrowdSim>;
 };`;
 
 /** Mesajul pentru voluntar: doar ce îi trebuie ca să facă sarcina; cine a cerut-o e „coordonatorul”. */
@@ -301,6 +316,37 @@ export function makeTools(ctx: ToolContext): Fns {
         .map((m) => ({ id: `vol-${m.id}`, name: m.name, kind: 'volunteer', open_tickets: m.open_tickets ?? 0 }));
       const team = ctx.team.filter((o) => o.jid !== who.jid).map((o) => ({ id: o.id, name: o.name, kind: 'organizer' }));
       return [...volunteers, ...team];
+    },
+
+    async simulate_crowd(a) {
+      if (!isOrg) throw new Refused('Doar coordonatorii pot rula simulări de flux.');
+      const base = (ctx.modelsUrl ?? '').replace(/\/+$/, '');
+      if (!base) throw new Refused('Simulatorul de flux nu este configurat pe server.');
+      const body = {
+        day: typeof a.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(a.day) ? a.day : '2027-07-10',
+        total: typeof a.total === 'number' && Number.isFinite(a.total) ? Math.min(400_000, Math.max(1000, Math.round(a.total))) : 140_000,
+        closed_gates: Array.isArray(a.closed_gates) ? a.closed_gates : [],
+        closed_edges: Array.isArray(a.closed_edges) ? a.closed_edges : [],
+        shift: a.shift && typeof a.shift === 'object' && !Array.isArray(a.shift) ? a.shift : {},
+        stride_min: 60,
+        compare_baseline: true,
+      };
+      const f = ctx.fetchFn ?? fetch;
+      const res = await f(`${base}/world/simulate`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!res.ok) throw new Refused('Simulatorul de flux a respins scenariul. Verifică ziua sau numele zonelor.');
+      const d = (await res.json()) as { day: string; total: number; top_crowded?: unknown[]; mass_err_max?: number; elapsed_ms?: number };
+      return {
+        day: d.day,
+        total: d.total,
+        top_crowded: (d.top_crowded ?? []).slice(0, 6),
+        mass_err_max: d.mass_err_max ?? 0,
+        elapsed_ms: d.elapsed_ms ?? 0,
+      };
     },
   };
 
