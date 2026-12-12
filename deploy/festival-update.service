@@ -1,5 +1,5 @@
 [Unit]
-Description=Festival Cortex: deploy automat din main (SeiiBot + tichete)
+Description=Festival Cortex: deploy automat din main
 After=network-online.target
 Wants=network-online.target
 
