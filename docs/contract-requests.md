@@ -52,3 +52,8 @@ Fiecare intrare: cine cere, către cine, ce și de ce. Owner-ul răspunde aici s
 ### Root Makefile
 `make seed` at the root should call `make -C models seed` (history + training + baseline) after the
 twin has loaded the map.
+
+## merge pe main → models (Matei)
+
+- Exemplele din `contracts/examples/` (attendance/sales/zone.*/procurement/scenario.completed) aveau id-ul `01JF8Z7Q4N2W8R3T5Y6U7I8O9P`, care nu e ULID valid (conține `I` și `O`), așa că twin-ul le respingea. La merge le-am dat id-uri ULID valide și unice.
+- Odată cu harta reală a twin-ului (`data/map/festival.geojson`, 28 de zone, main stage 64 202), 4 teste din `models/tests` pică (`test_twin_occupancy_through_derived_chain`, `test_generator_deterministic`, `test_pipeline_fast_and_complete`, `test_fences_grow_with_saturday_crowd`). Calibrarea a fost făcută pe harta de rezervă (main stage 25 000), deci main stage nu mai iese peste capacitate și gardurile ies 0. Trebuie recalibrat pe harta nouă, apoi adăugat un job `models` în CI.
