@@ -25,7 +25,14 @@ export interface Asset {
   at: XY
   props: Record<string, unknown>
 }
+/** The paths people walk (twin walk_graph), in the same local metres; anchors name a node per asset. */
+export interface Walk {
+  nodes: XY[]
+  adj: [number, number][][]
+  anchors: Record<string, number>
+}
 export interface World {
+  walk: Walk
   zones: Zone[]
   zoneById: Record<string, Zone>
   sponsors: Zone[]
@@ -75,11 +82,18 @@ export function buildWorld(map: TwinMap, registry: RegistryType[]): World {
       at: P((f.geometry as { coordinates: [number, number] }).coordinates),
       props: f.properties,
     }))
+  const wg = (map as TwinMap & { walk_graph?: { nodes: [number, number][]; edges: [number, number, number][]; anchors: Record<string, number> } }).walk_graph
+  const walk: Walk = { nodes: (wg?.nodes ?? []).map(P), adj: (wg?.nodes ?? []).map(() => []), anchors: wg?.anchors ?? {} }
+  for (const [a, b, m] of wg?.edges ?? []) {
+    walk.adj[a]?.push([b, m])
+    walk.adj[b]?.push([a, m])
+  }
   const all = zones.flatMap((z) => z.ring)
   const pad = 70
   const x = Math.min(...all.map((p) => p[0])) - pad
   const y = Math.min(...all.map((p) => p[1])) - pad
   return {
+    walk,
     zones,
     zoneById: Object.fromEntries([...zones, ...sponsors].map((z) => [z.id, z])),
     sponsors,
@@ -144,6 +158,30 @@ export function unmangle(s: string): string {
   } catch {
     return s
   }
+}
+
+export function pointInRing(p: XY, ring: XY[]): boolean {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i]
+    const [xj, yj] = ring[j]
+    if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) inside = !inside
+  }
+  return inside
+}
+/** Deterministic point inside a zone for a string seed (same id, same place); the centre if none found. */
+export function scatter(z: Zone, seed: string, n = 0): XY {
+  let h = 2166136261
+  for (const c of seed + n) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
+  const rnd = () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) + 0x9e3779b9), (h >>> 0) / 4294967296)
+  const xs = z.ring.map((q) => q[0])
+  const ys = z.ring.map((q) => q[1])
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+  for (let i = 0; i < 24; i++) {
+    const p: XY = [x0 + rnd() * (x1 - x0), y0 + rnd() * (y1 - y0)]
+    if (pointInRing(p, z.ring)) return p
+  }
+  return z.center
 }
 
 /** Zones a person reads as places (walkways are drawn but not listed). */
