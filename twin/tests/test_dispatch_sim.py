@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from octa_contracts import new_event
 
+from twin.dispatch import distances
 from twin.main import create_app
 
 EX = Path(__file__).resolve().parents[2] / "contracts" / "examples"
@@ -30,12 +31,15 @@ def test_dispatch_medics_first_by_distance(client):
     client.post("/events", json=[e.model_dump(mode="json") for e in evs]).raise_for_status()
     inc = json.loads((EX / "incident.reported.json").read_text())
     client.post("/events", json=inc).raise_for_status()
+    inc_zone = inc["payload"]["zone"]
 
     r = client.get("/dispatch/candidates", params={"incident": inc["entity"]}).json()
     ids = [c["id"] for c in r["candidates"]]
     assert ids[:2] == [medics[1], medics[0]]
     assert paza not in ids  # paza lacks medical authority or ranks after medics
-    assert r["candidates"][0]["distance_m"] == 175
+    want = distances(client.app.state.world.walk_graph, inc_zone)["zone:medical-1"]
+    assert r["candidates"][0]["distance_m"] == round(want) and r["candidates"][0]["eta_min"] > 0
+    assert "ETA" in r["candidates"][0]["reason"]
     assert client.get("/dispatch/candidates", params={"incident": "incident:nope"}).status_code == 404
 
 
