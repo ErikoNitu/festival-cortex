@@ -1,10 +1,11 @@
-import { ChevronDown, FolderKanban, LogOut, Plus, ShieldCheck, Tag, Users } from 'lucide-react'
+import { ArrowUpLeft, ChevronDown, FolderKanban, LogOut, MessageSquare, Plus, ShieldCheck, Tag, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useBoard } from './board'
 import { advance, autoAssign, Board, initialShowDone, Popover } from './components/Board'
 import { Avatar, Kbd } from './components/bits'
 import { LabelsPanel } from './components/LabelsPanel'
 import { Managers } from './components/Managers'
+import { MessagesPanel } from './components/MessagesPanel'
 import { NewTicket } from './components/NewTicket'
 import { Projects } from './components/Projects'
 import { Queues } from './components/Queues'
@@ -14,6 +15,8 @@ import { openPanel, swapPanel, useRoute } from './route'
 import { dismiss, logout, refresh, useStore } from './store'
 
 const POLL = 8000
+/** The main site; the ticket board is also its own site (hack.alexmicu.site). */
+const HOME_URL = 'https://mountainthankyou.alexmicu.site/'
 
 export function App() {
   const { filters, panel } = useRoute()
@@ -76,6 +79,7 @@ export function App() {
       {panel.kind === 'queues' && <Queues />}
       {panel.kind === 'projects' && <Projects />}
       {panel.kind === 'labels' && <LabelsPanel />}
+      {panel.kind === 'messages' && <MessagesPanel withEntity={panel.with} />}
       {help && <Help onClose={() => setHelp(false)} />}
       <Toasts />
     </div>
@@ -85,9 +89,17 @@ export function App() {
 function Header({ onHelp }: { onHelp: () => void }) {
   return (
     <header className="top">
-      <h1 className="brand">Tichete</h1>
+      <div className="brand-wrap">
+        <a className="home-link" href={HOME_URL} title="Pagina principală (Cortex)">
+          <ArrowUpLeft size={14} strokeWidth={2} aria-hidden="true" /> Cortex
+        </a>
+        <h1 className="brand">Tichete</h1>
+      </div>
       <Sync />
       <div className="top-act">
+        <a className="btn ghost" href="#mesaje" onClick={(e) => (e.preventDefault(), openPanel('mesaje'))} title="Mesaje">
+          <MessageSquare size={16} strokeWidth={1.75} aria-hidden="true" /> <span className="hide-md">Mesaje</span>
+        </a>
         <a className="btn ghost" href="#proiecte" onClick={(e) => (e.preventDefault(), openPanel('proiecte'))} title="Proiecte">
           <FolderKanban size={16} strokeWidth={1.75} aria-hidden="true" /> <span className="hide-md">Proiecte</span>
         </a>

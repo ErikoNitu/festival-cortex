@@ -120,6 +120,33 @@ export interface NewTicket {
   due_date: string | null
 }
 
+/** A WhatsApp line the twin saw (app/octa.py): private chats only; groups become tickets. */
+export interface ChatMessage {
+  id: string
+  entity: string
+  direction: 'in' | 'out'
+  /** ISO, UTC */
+  time: string
+  text: string
+  kind: 'text' | 'voice'
+  sender_name?: string
+  /** the manager who wrote it, for messages sent from here */
+  author?: string
+}
+export interface Conversation {
+  /** staff:<slug> or contact:<hash> */
+  entity: string
+  name: string
+  messages: ChatMessage[]
+  last_at: string
+}
+export interface Inbox {
+  conversations: Conversation[]
+  /** the team on WhatsApp who haven't written yet: a conversation can start with them */
+  people: { entity: string; name: string }[]
+  days: number
+}
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -189,6 +216,9 @@ export const api = {
   deleteLabel: (id: number) => call<{ ok: true }>('DELETE', `/api/labels/${id}`),
   addMember: (name: string, whatsapp_jid?: string) => call<Member>('POST', '/api/volunteers', { name, whatsapp_jid: whatsapp_jid || null }),
   patchMember: (id: number, changes: { name?: string; active?: boolean }) => call<Member>('PATCH', `/api/volunteers/${id}`, changes),
+  // WhatsApp, through the twin
+  inbox: () => call<Inbox>('GET', '/api/messages'),
+  sendMessage: (to: string, text: string) => call<ChatMessage>('POST', '/api/messages', { to, text }),
   // managers
   managers: () => call<{ managers: ManagerRow[]; invites: InviteRow[] }>('GET', '/api/managers'),
   invite: (email: string) => call<{ sent: boolean; link: string | null }>('POST', '/api/invites', { email }),
