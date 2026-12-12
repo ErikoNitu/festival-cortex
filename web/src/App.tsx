@@ -15,8 +15,9 @@ import { openPanel, swapPanel, useRoute } from './route'
 import { dismiss, logout, refresh, useStore } from './store'
 
 const POLL = 8000
-/** The main site; the ticket board is also its own site (hack.alexmicu.site). */
-const HOME_URL = 'https://mountainthankyou.alexmicu.site/'
+/** The main site (the start page with the brain); the ticket board is also its own site (hack.alexmicu.site).
+ *  Run locally, it points at the main site's dev server. */
+const HOME_URL = location.hostname === 'localhost' || location.hostname === '127.0.0.1' ? 'http://localhost:5173/' : 'https://mountainthankyou.alexmicu.site/'
 
 export function App() {
   const { filters, panel } = useRoute()
