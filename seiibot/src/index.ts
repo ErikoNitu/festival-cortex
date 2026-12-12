@@ -78,13 +78,24 @@ const remember = (chat: string, line: Line): void => {
 
 // În privat răspundem doar membrilor grupului (altfel oricine cu numărul botului ar consuma bugetul AI).
 let members = { at: 0, ids: new Set<string>() };
+/** Poate scrie botului în privat: e pe lista de numere permise (echipa, responsabilii) sau e membru al grupului. */
 async function isMember(ids: string[]): Promise<boolean> {
+  const allowed = new Set([...config.allowedJids, ...Object.values(config.routes), config.alertJid].filter(Boolean));
+  if (ids.some((id) => allowed.has(id))) return true;
   if (Date.now() - members.at > 5 * 60_000 && sock) {
-    const meta = await sock.groupMetadata(config.groupJid);
-    members = { at: Date.now(), ids: new Set(meta.participants.flatMap((p) => [p.id, p.lid, p.phoneNumber]).map(normJid).filter(Boolean)) };
-    log.info({ participants: meta.participants.length, ids: members.ids.size }, 'membri grup actualizați');
+    try {
+      const meta = await sock.groupMetadata(config.groupJid);
+      members = { at: Date.now(), ids: new Set(meta.participants.flatMap((p) => [p.id, p.lid, p.phoneNumber]).map(normJid).filter(Boolean)) };
+      log.info({ participants: meta.participants.length, ids: members.ids.size }, 'membri grup actualizați');
+    } catch (err) {
+      // Botul nu (mai) e în grup: rămâne doar lista de numere permise.
+      members = { at: Date.now(), ids: new Set() };
+      log.warn({ err: (err as Error).message }, 'nu pot citi membrii grupului');
+    }
   }
-  return ids.some((id) => members.ids.has(id));
+  if (ids.some((id) => members.ids.has(id))) return true;
+  log.info({ from: ids.find(isPn) ?? ids[0] }, 'mesaj privat ignorat: număr nepermis (ALLOWED_NUMBERS)');
+  return false;
 }
 
 const COOLDOWN_MS = 10_000;
@@ -260,7 +271,7 @@ async function onMessage(msg: WAMessage): Promise<void> {
   const command = text.split(/\s+/)[0]?.toLowerCase();
   const ticket = parseTicketCommand(text, quotedText(msg.message));
   if (ticket) {
-    // Merge și în privat (acolo ajung doar membrii grupului); contextul e conversația din chatul respectiv.
+    // Merge și în privat (doar numere permise sau membri ai grupului); contextul e conversația din chatul respectiv.
     if ('usage' in ticket) await sender.send(chat, { text: TICKET_USAGE }, { quoted: msg });
     else if (!config.ticketsUrl || !config.ticketsToken) await sender.send(chat, { text: 'Tichetele nu sunt configurate.' }, { quoted: msg });
     else if (takeTurn(ids[0] || 'owner')) void safe('tichet', fileTicket)(msg, chat, ticket.text, ids, historyOf(chat).slice(0, -1));
