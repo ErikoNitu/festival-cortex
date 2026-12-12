@@ -1,11 +1,24 @@
-.octa .inv-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 16px 10px; }
-.octa .inv-filters select { height: 36px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--rule-2); background: var(--surface); color: var(--ink); font-size: 14px; max-width: 220px; }
-.octa .inv-head { display: flex; justify-content: space-between; align-items: center; padding: 0 16px 8px; font-size: 14px; }
-.octa .inv-link { background: none; border: 0; padding: 4px 0; color: var(--ink); text-decoration: underline; font-size: 14px; cursor: pointer; }
-.octa .inv-cols { display: flex; gap: 14px; padding: 6px 16px; border-bottom: 1px solid var(--rule); }
+.octa .d-sec { --dept: var(--d-sec); }
+.octa .d-med { --dept: var(--d-med); }
+.octa .d-fnb { --dept: var(--d-fnb); }
+.octa .d-fac { --dept: var(--d-fac); }
+.octa .d-tech { --dept: var(--d-tech); }
+.octa .d-ops { --dept: var(--d-ops); }
+.octa .osearch-row { padding-block: 10px 8px; }
+.octa .osearch-row .search { height: 38px; }
+.octa .inv-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 16px 8px; }
+.octa .inv-filters .chip { height: 28px; padding: 0 10px; gap: 6px; }
+.octa .inv-filters .seg { padding: 3px; gap: 2px; }
+.octa .inv-filters .seg button { min-width: 0; height: 28px; padding: 0 12px; }
+.octa .inv-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dept); }
+.octa .inv-selects select { flex: 1 1 0; min-width: 0; height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--rule-2); background: var(--surface); color: var(--ink); font-size: 14px; }
+.octa .inv-head { display: flex; justify-content: space-between; align-items: center; padding: 0 16px 2px; font-size: 14px; }
+.octa .inv-link { background: none; border: 0; padding: 2px 0; color: var(--ink); text-decoration: underline; font-size: 14px; cursor: pointer; }
+.octa .inv-cols { display: flex; gap: 14px; padding: 2px 16px; border-bottom: 1px solid var(--rule); }
 .octa .inv-cols button { background: none; border: 0; padding: 4px 0; font-size: 14px; font-weight: 600; color: var(--ink-2); cursor: pointer; }
 .octa .inv-cols button[aria-pressed='true'] { color: var(--ink); }
-.octa .inv-code { font-size: 14px; font-weight: 700; letter-spacing: 0.02em; min-width: 40px; display: inline-block; }
+.octa .inv-code { min-width: 44px; padding: 3px 6px; border-radius: 6px; box-sizing: border-box; text-align: center; font-size: 14px; font-weight: 700; letter-spacing: 0.02em; color: var(--dept, var(--ink-2)); background: color-mix(in srgb, var(--dept, #fff) 12%, transparent); }
+.octa .inv-tag { padding: 0 6px; border: 1px solid var(--rule-2); border-radius: 6px; color: var(--ink); font-size: 13px; font-weight: 650; }
 .octa .inv-grid { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; padding: 8px 16px 12px 56px; margin: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
 .octa .inv-grid dt { color: var(--ink-2); }
 .octa .inv-grid dd { margin: 0; overflow-wrap: anywhere; }

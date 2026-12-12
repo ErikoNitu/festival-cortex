@@ -195,7 +195,7 @@ zones:
       centrul medical, punctul medical principal]
   - id: zone:medical-2
     kind: medical
-    name: Medical 2 (mobile hospital south-east)
+    name: Medical 2 (mobile hospital SE)
     surface: paving
     source: estimate
     px: [[1140, 990], [1190, 975], [1210, 1030], [1160, 1050]]

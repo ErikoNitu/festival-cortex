@@ -986,7 +986,7 @@
       "properties": {
         "id": "zone:medical-2",
         "kind": "medical",
-        "name": "Medical 2 (mobile hospital south-east)",
+        "name": "Medical 2 (mobile hospital SE)",
         "capacity": 955,
         "aliases": [
           "medical 2",
