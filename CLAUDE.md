@@ -161,6 +161,7 @@ Plus un exemplu valid în `contracts/examples/<type>.json`. Twin-ul expune regis
 | `scenario.completed` | models | `festival:bp2027` | `scenario, summary` |
 | `knowledge.updated` | brain | `doc:*` | `path, summary` |
 | `gate.forecast.queue` | twin | `asset:gate-*` | `arrivals_per_hour, capacity_per_hour, queue_people, wait_min` |
+| `zone.staffing` | models | `zone:*` | `staff_needed, p90_staff_needed, by_role{security, medical, info, cleaning, responders}, reasons[]` |
 
 Lanțul unui scenariu what-if: frontend `POST models/scenarios/sales` → models publică `attendance.forecast` și `sales.forecast` cu `scenario=scn-...` → twin rulează simularea de flux și publică `zone.forecast.occupancy` → models calculează straturile derivate (`zone.power`, `zone.risk`, `procurement.recommendation`...) → models publică `scenario.completed` → frontend citește straturile din twin.
 

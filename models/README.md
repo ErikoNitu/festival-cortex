@@ -74,8 +74,8 @@ Dacă twin-ul trimite ocupare nouă, straturile se recalculează.
 
 ### Backtest (`backtest.py`, `reports/backtest_2026.png`)
 Antrenat pe 2023-2025, cu vânzările din 2026 până la 31 martie (70% vândut):
-**eroare finală −1.4%** (99.7k prognozat, 101.1k real), MAPE pe curba cumulată după cut-off 0.8%,
-87% din zile în banda p10-p90, eroare la încasări −1.6%, MAPE la prezență 1.3%.
+**eroare finală 0.3%**, MAPE pe curba cumulată după cut-off 0.1%, eroare la încasări 0.5%,
+MAPE la prezență 0.3% (cifrele exacte în `reports/backtest_2026.json`).
 
 ### Straturi derivate (`derived/`, funcții pure, câte un modul)
 Coeficienții sunt învățați din istoric de `calibrate.py` și salvați în `artifacts/derived_calib.json`.
@@ -87,15 +87,68 @@ Coeficienții sunt învățați din istoric de `calibrate.py` și salvați în `
 | `sponsor.py` | `sponsor.traffic` | trecători = Σ zonele vecine × rata de rulaj pe tip de zonă |
 | `risk.py` | `zone.risk` | regresie Poisson pe incidentele istorice (ocupare peste 80%, căldură, headliner, noapte, schimbare de headliner); scor = P(≥1 incident în ora respectivă); motivele sunt contribuțiile cele mai mari |
 | `weather.py` | (intrare) | climatologie orară pentru 2027 |
-| `procurement.py` | `procurement.recommendation` | dimensionare din vârful p90 (1 m de gard la 65 de oameni peste 80% din capacitate, 1 toaletă la 100 de oameni, generatoare din kW de vârf, pază, ambulanțe); newsvendor cu informație care se îmbunătățește (σ scade spre festival, prețul urcă, timp minim de livrare, preț de urgență în ultima săptămână) |
+| `procurement.py` | `procurement.recommendation` | dimensionare din vârful p90 (1 m de gard la 55 de oameni peste 80% din capacitate, minus barierele deja în plan, 1 toaletă la 100 de oameni, generatoare din kW de vârf, pază, ambulanțe); newsvendor cu informație care se îmbunătățește (σ scade spre festival, prețul urcă, timp minim de livrare, preț de urgență în ultima săptămână) |
 | `occupancy_fallback.py` | (intrare) | ocupare pe zone din profilurile istorice, folosită doar până răspunde twin-ul |
 
 ### Cifre baseline (date până la 12 decembrie 2026)
-- 104.8k bilete (p10-p90: 98.7k-110.7k), încasări 9.30M EUR. Sâmbătă vin 61.7k oameni.
-- Main stage sâmbătă la 23:00: 132% din capacitate, risc 0.94 ("ocupare 132% din capacitate",
-  "headliner pe scenă", "noapte târziu").
-- Garduri: **320 m până pe 30 aprilie**, cu 8.5k EUR mai ieftin decât la ultimul moment.
+- 262k bilete, încasări 22.6M EUR. Prezență 104k-155k oameni pe zi; sâmbătă vin 155k (harta reală Nibiru a twin-ului, 28 de zone).
+- Main stage sâmbătă la 22:00: 116% din capacitate (golden circle 134%), risc 0.85 ("ocupare 116% din
+  capacitate", "headliner pe scenă", "noapte târziu"). Vârf de putere: 6.7 MW.
+- Garduri: **290 m până pe 30 aprilie**, peste cei 1010 m de bariere deja în planul hărții, cu 9.4k EUR
+  mai ieftin decât la ultimul moment.
 - What-if 1+1 pe biletele de joi, 10-12 martie: +669 bilete, +27k EUR, +508 oameni joi. Rulează în ~0.4 s.
+
+## Tichetele închise alimentează modelul (`feedback.py`)
+
+Fiecare task închis spune unde s-a întâmplat, când, ce problemă a fost și cât a durat
+rezolvarea. Îl colectăm din trei surse:
+
+1. **Aplicația de tichete** (`app/`). Dacă `TICKETS_URL`, `TICKETS_EMAIL` și `TICKETS_PASSWORD`
+   sunt setate, API-ul citește la fiecare `OCTA_TICKETS_POLL` secunde (implicit 60) tichetele cu
+   status `done`. Le poți trage și imediat, cu `POST /feedback/pull`.
+2. **Twin-ul**: perechea `incident.reported` → `incident.updated{status: resolved}`, ascultată pe WS.
+3. **`POST /feedback/tasks`**: o listă de `{title, description, category?, zone?, priority,
+   created_at, resolved_at? | duration_min?}`.
+
+Zona se ghicește din text cu numele și aliasurile din harta twin-ului (de exemplu „bariera din
+stânga la main stage” → `zone:main-stage`). Categoria se ghicește după cuvinte cheie: medical,
+crowd, security, tech, sanitation, logistics. În `data/field/field_log.jsonl` (neversionat)
+păstrăm doar zona, categoria, prioritatea și timpii, fără nume, telefoane sau text.
+
+Ce schimbă:
+- **`zone.risk`**: o actualizare Poisson-Gamma pe fiecare zonă. Zonele cu mai multe tichete
+  închise decât prezice istoricul primesc un risc mai mare, cu motivul „N tichete închise aici
+  (risc ×1.8 față de istoric)”.
+- **`zone.staffing`**: timpul real de rezolvare pe categorie (mediana, trasă spre un prior) intră
+  în calculul echipelor de intervenție.
+- **La fiecare tichet nou închis**, straturile tuturor scenariilor se recalculează și se republică.
+- **Pentru ediția următoare**, `FieldStore.export_history()` scrie jurnalul în formatul din
+  `data/history/`.
+
+`GET /feedback` arată ce am învățat: tichete pe zonă și pe categorie și minutele per task.
+
+## Prognoza de personal (`derived/staffing.py`, tipul `zone.staffing`)
+
+Pentru fiecare zonă și oră calculăm câți oameni trebuie, pe roluri: pază, medical, info,
+curățenie și echipe de intervenție. p90 folosește ocuparea p90.
+- **Prezență după raport:** pază = oameni / raport pe tipul zonei, crescută peste 80% din
+  capacitate și cu riscul. Medical = prim-ajutor la 1000 de oameni × (1 + risc). Info la porți,
+  curățenie la food.
+- **Intervenție:** tichete/oră (din `zone.risk`, ajustat din teren) × minute per tichet / 60 ×
+  2 oameni.
+- **Economia** (în `scenario.completed.summary.staffing`): ore-om prognozate față de un
+  personal fix, cu fiecare zonă la vârful ei toată ziua, plus costul (tarife orare pe rol,
+  presupuse).
+
+## Rulare în Docker
+
+```bash
+docker build -f models/Dockerfile -t octa-models .
+docker run -p 8001:8001 -e TWIN_URL=http://twin:8000 -e PORT=8001 octa-models
+```
+
+Variabile noi: `PORT` (implicit 8001), `OCTA_CORS_ORIGINS` (implicit `*`; pe server:
+`https://mountainthankyou.alexmicu.site,http://localhost:5173`), plus `TICKETS_*` de mai sus.
 
 ## Ipoteze și limite
 - Toate datele sunt sintetice. Tiparele sunt descrise în `data/history/README.md`.

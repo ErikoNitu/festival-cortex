@@ -12,7 +12,8 @@ import yaml
 from octa_models.config import ARTIFACTS_DIR, CONTRACTS_DIR
 
 OUR_TYPES = ["attendance.forecast", "sales.forecast", "zone.power", "zone.food_demand",
-             "sponsor.traffic", "zone.risk", "procurement.recommendation", "scenario.completed"]
+             "sponsor.traffic", "zone.risk", "procurement.recommendation", "scenario.completed",
+             "zone.staffing"]
 ENVELOPE_KEYS = {"id", "type", "version", "source", "entity", "time", "emitted_at", "scenario",
                  "payload"}
 

@@ -1,0 +1,11 @@
+# BuildKit reads <Dockerfile>.dockerignore for `docker build -f models/Dockerfile .`
+*
+!contracts
+!data/map
+!data/scenarios
+!data/history
+!models
+models/.venv
+models/artifacts
+**/__pycache__
+**/node_modules

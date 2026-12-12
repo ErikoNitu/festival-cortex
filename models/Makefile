@@ -20,7 +20,7 @@ backtest:
 	$(RUN) python -m octa_models.backtest
 
 serve:                ## scenario API on :8001
-	$(RUN) uvicorn octa_models.api:app --host 0.0.0.0 --port 8001
+	$(RUN) uvicorn octa_models.api:app --host 0.0.0.0 --port $${PORT:-8001}
 
 test:
 	$(RUN) pytest -q

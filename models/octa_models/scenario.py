@@ -28,6 +28,9 @@ from .config import (
     iso_utc,
 )
 from .derived import food, occupancy_fallback, power, procurement, risk, sponsor, weather
+from .derived.field_risk import adjust_risk
+from .derived.staffing import staffing_summary, zone_staffing
+from .feedback import FieldStore
 from .mapdata import load_lineup_2027, load_map
 
 log = logging.getLogger("octa.models.scenario")
@@ -115,11 +118,14 @@ def occupancy_events_to_df(events: list[dict]) -> pd.DataFrame:
                 "capacity": float(p.get("capacity") or 0),
                 "p10": float(p.get("p10", people)),
                 "p90": float(p.get("p90", people)),
+                **({"density": float(p["density"])} if p.get("density") is not None else {}),
             })
         except Exception:
             continue
-    df = pd.DataFrame(rows, columns=["zone", "time", "date", "day_index", "hour", "people",
-                                     "capacity", "p10", "p90"])
+    cols = ["zone", "time", "date", "day_index", "hour", "people", "capacity", "p10", "p90"]
+    if any("density" in r for r in rows):
+        cols.append("density")
+    df = pd.DataFrame(rows, columns=cols)
     # last value wins per (zone, time)
     return df.drop_duplicates(["zone", "time"], keep="last").reset_index(drop=True)
 
@@ -190,6 +196,7 @@ class Engine:
         self.as_of = as_of
         self.scenarios: dict[str, ScenarioState] = {}
         self.lock = threading.Lock()
+        self.field = FieldStore()
 
     # -- step 1: sales + attendance
     def run_sales(self, scenario_id: str | None, campaigns: list[dict] | None = None,
@@ -243,6 +250,9 @@ class Engine:
         sp = sponsor.sponsor_traffic(occ_df, self.calib, self.zones, self.sponsors)
         rk = risk.zone_risk(occ_df, self.calib, self.zones, self.lineup, self.weather,
                             changes or None)
+        fstats = self.field.stats()
+        rk = adjust_risk(rk, fstats)  # closed tasks from the field update the risk per zone
+        stf = zone_staffing(occ_df, self.zones, rk, fstats)
         recs = procurement.recommend(occ_df, pw, st.sales["attendance_days"], self.as_of,
                                      ED.fest_start, self.calib, self.zones)
         evs = (
@@ -252,16 +262,22 @@ class Engine:
             + _rows_to_events(sp, "sponsor.traffic", sid,
                               ["passersby_per_hour", "p90_passersby_per_hour"])
             + _rows_to_events(rk, "zone.risk", sid, ["score", "reasons"])
+            + _rows_to_events(stf, "zone.staffing", sid,
+                              ["staff_needed", "p90_staff_needed", "by_role", "reasons"])
         )
         now = iso_utc(dt.datetime.now(dt.timezone.utc))
         for r in recs:
             payload = {k: v for k, v in r.items() if k != "entity"}
             evs.append(new_event("procurement.recommendation", r["entity"], _jsonable(payload),
                                  scenario=sid, time=now))
-        st.layers = {"power": pw, "food": fd, "sponsor": sp, "risk": rk,
-                     "occupancy": occ_df}
+        st.layers = {"power": pw, "food": fd, "sponsor": sp, "risk": rk.drop(columns="lam"),
+                     "staffing": stf, "occupancy": occ_df}
         st.occupancy_source = source
         summary = self.summarize(st, pw, rk, recs)
+        summary["staffing"] = staffing_summary(stf)
+        summary["field_feedback"] = {"closed_tasks": fstats.n,
+                                     "tasks_by_zone": fstats.by_zone,
+                                     "minutes_per_task": round(fstats.mean_minutes(), 1)}
         evs.append(new_event("scenario.completed", FESTIVAL_ENTITY,
                              {"scenario": sid, "summary": _jsonable(summary)}, scenario=sid,
                              time=now))
@@ -302,6 +318,16 @@ class Engine:
             "occupancy_source": st.occupancy_source,
         }
         return out
+
+    def refresh_from_field(self) -> list[str]:
+        """Recompute derived layers of every completed scenario with the latest field data."""
+        done = []
+        for st in list(self.scenarios.values()):
+            occ = st.layers.get("occupancy")
+            if st.status == "completed" and occ is not None and len(occ):
+                self.run_derived(st.id, occ, st.occupancy_source or "fallback")
+                done.append(st.id)
+        return done
 
     def run_full_sync(self, scenario_id: str | None = None, **kw) -> ScenarioState:
         """Sales + fallback occupancy + derived, synchronously (CLI / tests / no twin)."""

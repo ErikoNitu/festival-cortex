@@ -20,7 +20,7 @@ ED = EDITIONS[2027]
 SHAPE = [0.70, 0.76, 0.90, 1.0, 0.82]
 
 
-def _days(sat: float = 61700, rel: float = 0.10) -> list[dict]:
+def _days(sat: float = 155000, rel: float = 0.10) -> list[dict]:
     return [dict(date=d.isoformat(), people=int(sat * s), p10=int(sat * s * (1 - rel)),
                  p90=int(sat * s * (1 + rel))) for d, s in zip(ED.fest_days, SHAPE)]
 
