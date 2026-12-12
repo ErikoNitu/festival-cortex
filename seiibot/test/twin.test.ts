@@ -39,6 +39,9 @@ test('Phones: citește harta și dă entitatea celui care scrie', () => {
   assert.ok(!unknown.entity.includes('40711111111')); // numărul nu iese din bot
   assert.equal(p.contacts.get(unknown.entity), '40711111111@s.whatsapp.net'); // dar i se poate răspunde
   assert.equal(Phones.load('/nu/exista').byStaff.size, 0);
+  const dir = Phones.load(path.dirname(f)); // un director nu se poate citi: hartă goală, fără excepție
+  assert.equal(dir.byStaff.size, 0);
+  assert.ok(dir.error);
 });
 
 test('parseAck: OK, ETA, refuz, altceva', () => {
