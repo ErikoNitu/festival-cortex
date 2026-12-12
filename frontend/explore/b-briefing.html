@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>B · Briefing</title>
+<link rel="stylesheet" href="/node_modules/@fontsource/instrument-serif/400.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/instrument-serif/400-italic.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource-variable/inter-tight/wght.css" />
+<style>
+  :root {
+    --night: #0f0f0d;
+    --bone: #f1ece2;
+    --bone-2: #9c978c;
+    --line: #2a2924;
+    --red: #ff4632;
+    --serif: 'Instrument Serif', serif;
+    --text: 'Inter Tight Variable', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--night); color: var(--bone); font: 400 15px/1.45 var(--text); }
+  body::before {
+    content: ''; position: fixed; inset: 0; pointer-events: none; opacity: .5;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 0 56px; position: relative; }
+  header { display: flex; align-items: center; gap: 32px; height: 72px; border-bottom: 1px solid var(--line); }
+  .mark { font: italic 400 28px/1 var(--serif); }
+  nav { display: flex; gap: 24px; }
+  nav a { color: var(--bone-2); text-decoration: none; }
+  nav a.on { color: var(--bone); }
+  .meta { margin-left: auto; color: var(--bone-2); font-variant-numeric: tabular-nums; }
+  .ask { background: var(--bone); color: var(--night); border: 0; border-radius: 999px; height: 38px; padding: 0 18px; font: 600 14px var(--text); }
+
+  .lede { display: grid; grid-template-columns: 1fr 300px; gap: 64px; padding: 64px 0 48px; border-bottom: 1px solid var(--line); align-items: end; }
+  .dateline { color: var(--bone-2); font-variant-numeric: tabular-nums; margin-bottom: 18px; }
+  h1 { font: 400 92px/.98 var(--serif); letter-spacing: -.015em; margin: 0; text-wrap: balance; }
+  h1 em { font-style: italic; color: var(--red); }
+  .deck { font: 400 22px/1.35 var(--text); color: #cfc9bd; margin: 22px 0 0; max-width: 760px; }
+  .mini svg { width: 100%; height: auto; display: block; }
+  .mini figcaption { color: var(--bone-2); font-size: 13px; margin-top: 8px; }
+
+  .decisions { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .d { padding: 32px 32px 32px 0; border-right: 1px solid var(--line); }
+  .d + .d { padding-left: 32px; }
+  .d:last-child { border-right: 0; }
+  .n { font: 400 64px/1 var(--serif); color: var(--bone-2); font-variant-numeric: tabular-nums; }
+  .d:first-child .n { color: var(--red); }
+  .d h2 { font: 500 21px/1.25 var(--text); margin: 14px 0 6px; }
+  .d p { color: var(--bone-2); margin: 0 0 16px; }
+  .d a { color: var(--bone); font-weight: 600; text-decoration: none; border-bottom: 1px solid var(--bone-2); padding-bottom: 2px; }
+  .d .hyp { font-style: italic; font-family: var(--serif); font-size: 18px; color: var(--bone); }
+  .rest { padding: 22px 0; border-top: 1px solid var(--line); color: var(--bone-2); display: flex; gap: 10px; align-items: center; }
+  .rest b { color: var(--bone); font-weight: 500; }
+  .live { width: 8px; height: 8px; border-radius: 50%; background: #6fcf97; animation: b 2s infinite; }
+  @keyframes b { 50% { opacity: .3 } }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="mark">Cortex</div>
+      <nav><a class="on" href="#">Briefing</a><a href="#">Incidents</a><a href="#">Map</a><a href="#">People</a><a href="#">Plan</a></nav>
+      <div class="meta">Northline · Day 2 · 21:42</div>
+      <button class="ask">Ask Cortex</button>
+    </header>
+
+    <section class="lede">
+      <div>
+        <div class="dateline">Updated 40 seconds ago</div>
+        <h1>Card payments are down in <em>three</em> food areas.</h1>
+        <p class="deck">Mihai is on his way to the network hub. Everything else is moving: 4 incidents assigned, 0 unanswered.</p>
+      </div>
+      <figure class="mini" style="margin:0">
+        <svg viewBox="0 0 300 220" aria-label="Where it is happening">
+          <g fill="none" stroke="#3d3c35" stroke-width="1.2">
+            <polygon points="20,20 120,16 128,90 28,98" /><polygon points="200,28 285,36 282,98 206,104" />
+            <polygon points="140,28 190,28 190,70 140,70" /><polygon points="20,160 70,148 78,205 24,210" />
+            <polygon points="200,150 290,135 292,212 206,214" />
+          </g>
+          <g stroke="#ff4632" stroke-width="1.4" fill="rgba(255,70,50,.12)">
+            <polygon points="104,110 140,106 143,138 106,142" /><polygon points="152,96 196,92 199,126 156,130" /><polygon points="120,156 180,160 176,190 122,192" />
+          </g>
+          <g stroke="#f1ece2" stroke-dasharray="3 3" stroke-width="1"><line x1="124" y1="124" x2="206" y2="128" /><line x1="176" y1="112" x2="206" y2="128" /><line x1="150" y1="175" x2="206" y2="128" /></g>
+          <circle cx="206" cy="128" r="6" fill="none" stroke="#f1ece2" stroke-dasharray="2 2" />
+        </svg>
+        <figcaption>Dashed: Cortex's guess at the common cause.</figcaption>
+      </figure>
+    </section>
+
+    <section class="decisions" aria-label="Decisions waiting for you">
+      <article class="d">
+        <div class="n">01</div>
+        <h2>Merge the three payment reports</h2>
+        <p><span class="hyp">Likely one fault</span> at Network Hub East. One owner, one thread.</p>
+        <a href="#">Review and merge</a>
+      </article>
+      <article class="d">
+        <div class="n">02</div>
+        <h2>Forest Stage wedge has no owner</h2>
+        <p>Changeover at 21:30 was 12 minutes ago.</p>
+        <a href="#">Assign someone</a>
+      </article>
+      <article class="d">
+        <div class="n">03</div>
+        <h2>Rigging sign-off is 10 min late</h2>
+        <p>It blocks the headliner line check.</p>
+        <a href="#">See what it blocks</a>
+      </article>
+    </section>
+    <div class="rest"><span class="live"></span><b>7 more</b> handled by Cortex and the teams. Nothing else needs you.</div>
+  </div>
+</body>
+</html>

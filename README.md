@@ -1,4 +1,34 @@
-# festival-cortex: tichete
+# festival-cortex
+
+AI-powered operational coordination for festivals: a WhatsApp bot for staff, an AI orchestration backend, and a web command center for managers.
+
+## Web frontend
+
+Live demo (simulated backend, no login needed): **https://erikonitu.github.io/festival-cortex/**
+
+### Run it locally
+
+You need [Node.js](https://nodejs.org) 22 LTS (or 20.19+). Then, from this folder:
+
+- **Windows:** double-click `start-frontend.cmd`, or run `start-frontend.cmd` in a terminal.
+- **Linux / macOS:** `./start-frontend.sh`
+
+The script installs the dependencies on the first run (and again whenever they change), starts the frontend and opens http://localhost:5173: the start page, the console and the festival app, all on a built-in demo backend. Stop it with Ctrl+C.
+
+| Option | What it does |
+| --- | --- |
+| `--lan` | Also reachable from a phone on the same network; prints the address to open |
+| `--port 5180` | Another port (default 5173) |
+| `--prod` | Builds the production version and serves that |
+| `--no-open` | Does not open a browser |
+
+**Building the backend?** Start with [HANDOFF.md](HANDOFF.md): the endpoints, realtime events, permissions and rules the frontend relies on.
+
+Code, setup and the API contract the frontend expects are in [`frontend/`](frontend/README.md). It runs against an in-browser mock until the backend is ready; switch with `VITE_API_MODE=http`.
+
+Publish a new version with `npm run deploy:pages` from `frontend/` (builds and pushes to the `gh-pages` branch).
+
+## Aplicația de tichete
 
 Aplicație minimală de ticketing pentru echipa festivalului.
 
@@ -15,7 +45,7 @@ Aplicație minimală de ticketing pentru echipa festivalului.
 Datele stau în SQLite (`data/tickets.db`). O bază de date din versiunea anterioară se actualizează
 singură la pornire: tichetele de pe WhatsApp ajung în coada WhatsApp, iar restul în General.
 
-## Pornire
+### Pornire
 
 ```bash
 ./start.sh          # http://localhost:8000
@@ -42,7 +72,7 @@ Primul cont se creează pe server, din linia de comandă. Comanda cere parola:
 De aici încolo, managerii își trimit invitații unii altora din aplicație, din meniul **Manageri**.
 Linkul de invitație e valabil 7 zile și se poate folosi o singură dată.
 
-## Board-ul (`web/`)
+### Board-ul (`web/`)
 
 Pagina servită la `/` e construită din `web/` (React + Vite + TypeScript). Build-ul e deja în `app/static/`,
 deci `./start.sh` merge fără Node. Designul și regulile de UX sunt în [`web/DESIGN.md`](web/DESIGN.md).
@@ -63,7 +93,7 @@ căutare (`/`) și filtre păstrate în link; `/#t12` deschide direct tichetul 1
 8 secunde. Paginile Voluntari, Manageri (invitații, cu link de copiat dacă nu e server de email) și Cozi
 se deschid peste board. Login și invitație sunt tot în `web/` (`login.html`, `invite.html`). Scurtături: `?`.
 
-## API
+### API
 
 | Metodă | Cale | Ce face |
 |---|---|---|
@@ -106,7 +136,7 @@ Toate rutele de mai jos cer un manager autentificat:
 
 Răspunsul conține `ticket` și `reply`, un mesaj gata de trimis în grup.
 
-## Legarea de SeiiBot
+### Legarea de SeiiBot
 
 Codul botului nu e în repo-ul ăsta. Botul are nevoie de două variabile în `.env`: `TICKETS_URL`
 (adresa aplicației, accesibilă din CT 102) și `TICKETS_TOKEN` (aceeași valoare ca `INTAKE_TOKEN`).
@@ -156,7 +186,7 @@ await reply(answer);
 
 Adaptează `reply`, `text` și `lastMessages` la numele din codul botului; pune comanda sub cooldown-ul existent.
 
-## Teste
+### Teste
 
 ```bash
 .venv/bin/pip install -r requirements-dev.txt

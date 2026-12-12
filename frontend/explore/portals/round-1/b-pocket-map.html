@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>B · Pocket map</title>
+<link rel="stylesheet" href="../frame.css" />
+<style>
+  /* Direction B, the pocket map: the site plan you would fold into your pocket, with you on it.
+     Cortex lives in the sheet at the bottom; its answers are drawn onto the map. Same ground
+     as the console ("the ground is the page"), seen from the public side. */
+  .map { position: absolute; inset: 0; }
+  .map svg { width: 100%; height: 100%; display: block; }
+  .zone { fill: rgb(29 36 51 / 0.035); stroke: var(--ink); stroke-width: 1.4; }
+  .zone.lead { fill: rgb(29 36 51 / 0.09); }
+  .path { fill: none; stroke: var(--ink-3); stroke-width: 1.2; stroke-dasharray: 2 4; }
+  .lbl { font: 700 13px var(--sign); letter-spacing: 0.06em; text-transform: uppercase; fill: var(--ink); }
+  .lbl.small { font-size: 11px; fill: var(--ink-2); }
+  .me { fill: var(--ink); }
+  .me-ring { fill: rgb(29 36 51 / 0.12); }
+  .route { fill: none; stroke: var(--ink); stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 6 7; opacity: 0; }
+  .dest { opacity: 0; }
+  .tag rect { fill: var(--ink); }
+  .tag text { font: 800 15px var(--sign); fill: var(--on-ink); letter-spacing: 0.03em; }
+
+  /* Header and alert sit on paper: the map never runs under text. */
+  .status { background: var(--paper); }
+  .top { position: absolute; inset: 44px 0 auto; padding: 4px 18px 12px; z-index: 5; background: var(--paper); box-shadow: 0 1px 0 rgb(29 36 51 / 0.14); }
+  .bar { display: flex; justify-content: space-between; align-items: center; }
+  .mark { font: 800 20px/1 var(--sign); text-transform: uppercase; letter-spacing: 0.02em; }
+  .round { width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid var(--ink); background: var(--paper); display: grid; place-items: center; }
+  .alert {
+    margin-top: 10px; background: var(--paper-2); border-radius: 16px; padding: 10px 14px; display: flex; gap: 10px; align-items: flex-start;
+    font: 450 14px/1.35 var(--text); box-shadow: 0 8px 24px -14px rgb(29 36 51 / 0.5);
+  }
+  .alert i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--signal); margin-top: 4px; }
+  .alert small { color: var(--ink-2); }
+
+  .sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--paper-2); border-radius: 24px 24px 0 0;
+    padding: 10px 20px 26px; box-shadow: 0 -20px 50px -24px rgb(29 36 51 / 0.5);
+    transition: transform 360ms cubic-bezier(.2,.8,.2,1);
+  }
+  .grab { width: 40px; height: 4px; border-radius: 2px; background: var(--ink-3); margin: 0 auto 12px; }
+  .next { display: grid; grid-template-columns: auto 1fr; gap: 0 14px; align-items: baseline; }
+  .next .t { font: 800 44px/0.9 var(--sign); font-variant-numeric: tabular-nums; grid-row: 1 / 3; }
+  .next b { font: 800 22px/1 var(--sign); text-transform: uppercase; }
+  .next span { font: 450 14px var(--text); color: var(--ink-2); }
+  .mine { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgb(29 36 51 / 0.12); font: 450 14px var(--text); display: flex; justify-content: space-between; gap: 12px; }
+  .mine em { font-style: normal; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--done); margin-right: 6px; }
+  .field { display: flex; gap: 8px; margin-top: 16px; }
+  .field input { flex: 1; height: 52px; border-radius: 999px; border: 1.5px solid var(--ink-3); background: var(--paper); padding: 0 20px; font: 450 16px var(--text); color: var(--ink); }
+  .field input:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px rgb(255 79 26 / 0.3); }
+  .mic { width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--ink); color: var(--on-ink); display: grid; place-items: center; }
+  .voice { font: 450 12.5px var(--text); color: var(--ink-2); margin: 8px 0 0 10px; }
+
+  .ans { display: none; }
+  .ans .q { font: 450 14px var(--text); color: var(--ink-2); }
+  .ans .lead { font: 800 30px/0.95 var(--sign); text-transform: uppercase; margin-top: 6px; }
+  .ans p { margin: 8px 0 0; font: 450 15px/1.45 var(--text); }
+  .ans .src { margin-top: 10px; font: 450 12.5px var(--text); color: var(--ink-2); }
+  .ans .row { display: flex; gap: 10px; margin-top: 14px; }
+  .pill { height: 44px; padding: 0 20px; border-radius: 999px; border: 1.5px solid var(--ink); background: var(--ink); color: var(--on-ink); font: 600 15px var(--text); }
+  .ghost { height: 44px; padding: 0 18px; border-radius: 999px; border: 1.5px solid var(--ink); background: transparent; font: 600 15px var(--text); }
+
+  [data-state='answer'] .home-only { display: none; }
+  [data-state='answer'] .ans { display: block; animation: rise 320ms cubic-bezier(.2,.8,.2,1) both; }
+  [data-state='answer'] .route { opacity: 1; animation: draw 900ms 120ms ease-out both; }
+  [data-state='answer'] .dest { opacity: 1; transition: opacity 300ms 600ms; }
+  [data-state='answer'] .next-tag { opacity: 0.35; }
+  /* The map slides up so the route stays clear of the sheet. */
+  .map svg { transition: transform 420ms cubic-bezier(.2,.8,.2,1); }
+  [data-state='answer'] .map svg { transform: translateY(-150px); }
+  @keyframes draw { from { stroke-dashoffset: 260; opacity: 0; } to { stroke-dashoffset: 0; opacity: 1; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="status"><span class="tab">22:14</span><span>5G ▮▮▮</span></div>
+  <div class="app" id="app" data-state="home">
+    <div class="map" aria-label="Festival map">
+      <svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMid meet">
+        <path class="path" d="M40 300 C120 330 170 340 240 330 S340 360 370 430" />
+        <path class="path" d="M120 520 L180 600 L200 700" />
+        <polygon class="zone lead" points="60,150 250,128 290,250 210,312 72,290" />
+        <polygon class="zone" points="262,148 372,160 368,300 302,262" />
+        <polygon class="zone" points="78,312 196,324 186,418 70,402" />
+        <polygon class="zone" points="206,330 344,344 352,446 214,424" />
+        <polygon class="zone" points="64,424 236,446 230,520 58,508" />
+        <polygon class="zone" points="250,460 370,470 366,600 260,582" />
+        <polygon class="zone" points="40,530 220,546 210,640 30,626" />
+        <text class="lbl" x="104" y="218">Main Stage</text>
+        <text class="lbl" x="280" y="216">Essence</text>
+        <text class="lbl" x="92" y="368">Food Court</text>
+        <text class="lbl" x="232" y="392">Promenade</text>
+        <text class="lbl" x="96" y="480">Merch &amp; Fun Park</text>
+        <text class="lbl" x="276" y="530">Beach</text>
+        <text class="lbl" x="70" y="592">Camping</text>
+        <text class="lbl small" x="286" y="590">Beach Bar</text>
+        <g class="next-tag tag"><rect x="132" y="236" width="104" height="26" rx="13" /><text x="144" y="254">23:30 CARTI</text></g>
+        <path class="route" d="M306 552 C300 500 286 470 282 440 S276 410 272 404" pathLength="260" />
+        <g class="dest">
+          <circle cx="272" cy="404" r="9" fill="var(--ink)" />
+          <g class="tag"><rect x="176" y="392" width="76" height="26" rx="13" /><text x="186" y="410">4 MIN</text></g>
+          <text class="lbl small" x="132" y="438">Hydration Station</text>
+        </g>
+        <circle class="me-ring" cx="306" cy="552" r="18" />
+        <circle class="me" cx="306" cy="552" r="6.5" />
+      </svg>
+    </div>
+
+    <div class="top">
+      <div class="bar"><span class="mark">Beach, Please!</span>
+        <button class="round" aria-label="Centre on me"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+      </div>
+      <div class="alert" role="status"><i></i><div><b>Official:</b> the beach is closed for swimming after 22:00. <small>Coast Guard · 21:58</small></div></div>
+    </div>
+
+    <div class="sheet">
+      <div class="grab"></div>
+      <div class="home-only">
+        <div class="next"><span class="t">23:30</span><b>Playboi Carti</b><span>Main Stage · leave by 23:05, 9 min</span></div>
+        <div class="mine"><span><span class="dot"></span>Team on it: no paper in Toilets Camping</span><em>6m</em></div>
+      </div>
+      <div class="ans">
+        <div class="q">„Unde găsesc apă gratuită?”</div>
+        <div class="lead">Hydration Station, Promenade</div>
+        <p>Apă gratuită, la 4 minute de tine. Coada e scurtă acum, cam 2 minute.</p>
+        <div class="src">Organisers' information, 2026 · live status 22:12</div>
+        <div class="row"><button class="pill">Start walking</button><button class="ghost">Something's wrong</button></div>
+      </div>
+      <form class="field" onsubmit="event.preventDefault(); show('answer')">
+        <input aria-label="Ask the festival" placeholder="Ask the festival anything" />
+        <button class="mic" type="button" aria-label="Ask by voice"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      </form>
+      <div class="voice">Answering as Cortex · change voice</div>
+    </div>
+  </div>
+</div>
+<div class="review"><span>State:</span><button aria-pressed="true" onclick="show('home')">Home</button><button aria-pressed="false" onclick="show('answer')">Answer</button><a href="../README.md">About</a></div>
+<script>
+  function show(s) {
+    document.getElementById('app').dataset.state = s
+    document.querySelectorAll('.review button').forEach((b) => b.setAttribute('aria-pressed', String(b.textContent.toLowerCase() === s)))
+  }
+</script>
+</body>
+</html>
