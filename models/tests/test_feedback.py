@@ -110,3 +110,40 @@ def test_staffing_contract_and_savings():
     assert set(row.by_role) == set(ex["payload"]["by_role"])
     s = staffing_summary(st)
     assert s["flat_staff_hours"] >= s["staff_hours"] > 0 and s["savings_eur"] >= 0
+
+
+def test_consumables_sized_from_layout_and_late_cost_breakdown():
+    import datetime as dt
+
+    from octa_models.derived import consumables, procurement
+    from octa_models.derived.budget import budget_proposal
+    from octa_models.mapdata import load_assets, load_map
+
+    zones, _ = load_map()
+    need = consumables.needs(load_assets(), zones)
+    assert set(need) == set(consumables.CONSUMABLE_ITEMS)
+    assert all(v > 0 for v in need.values())
+    # cable ties scale with the cable laid
+    inst = consumables.installed(load_assets(), zones)
+    cable = inst["item:power-cables"] + inst["item:fiber-optic"] + inst["item:signal-cables"]
+    assert abs(inst["item:cable-ties-plastic"] - 1.5 * cable) < 1
+
+    zs = {"zone:main-stage": Zone("zone:main-stage", "stage", "Main", 60000, 0, 0)}
+    occ = pd.DataFrame([dict(zone="zone:main-stage", time="2027-07-10T20:00:00Z",
+                             date="2027-07-10", day_index=3, hour=23, people=70000,
+                             capacity=60000, p10=65000, p90=76000)])
+    days = [dict(date="2027-07-10", people=150000, p10=140000, p90=160000)]
+    recs = procurement.recommend(occ, None, days, dt.date(2026, 12, 12), dt.date(2027, 7, 7),
+                                 None, zs)
+    by = {r["entity"]: r for r in recs}
+    for item in consumables.CONSUMABLE_ITEMS + ["item:fences"]:
+        r = by[item]
+        assert r["category"] in ("consumabile", "închiriere")
+        assert abs(sum(r["loss_breakdown"].values()) - r["cost_late_eur"]) <= 2
+        assert r["cost_late_eur"] > r["cost_at_order_by_eur"]
+    b = budget_proposal(recs, {"staff_hours": 100, "cost_eur": 2000, "flat_cost_eur": 3000,
+                               "savings_eur": 1000}, procurement.ITEM_RULES,
+                        dt.date(2026, 12, 12))
+    assert b["total_eur"] == sum(x["cost_eur"] for x in b["lines"])
+    assert b["total_if_late_eur"] > b["total_eur"]
+    assert {"tehnic", "resurse umane"} <= set(b["by_department"])

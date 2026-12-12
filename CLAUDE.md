@@ -157,11 +157,12 @@ Plus un exemplu valid în `contracts/examples/<type>.json`. Twin-ul expune regis
 | `zone.food_demand` | models | `zone:*` | `portions_per_hour` |
 | `sponsor.traffic` | models | `sponsor:*` | `passersby_per_hour` |
 | `zone.risk` | models | `zone:*` | `score 0-1, reasons[]` |
-| `procurement.recommendation` | models | `item:*` | `quantity, order_by, cost_now_eur, cost_late_eur, rationale` |
+| `procurement.recommendation` | models | `item:*` | `quantity, order_by, cost_now_eur, cost_late_eur, rationale, department?, loss_breakdown?` |
 | `scenario.completed` | models | `festival:bp2027` | `scenario, summary` |
 | `knowledge.updated` | brain | `doc:*` | `path, summary` |
 | `gate.forecast.queue` | twin | `asset:gate-*` | `arrivals_per_hour, capacity_per_hour, queue_people, wait_min` |
 | `zone.staffing` | models | `zone:*` | `staff_needed, p90_staff_needed, by_role{security, medical, info, cleaning, responders}, reasons[]` |
+| `budget.proposal` | models | `festival:bp2027` | `lines[{item, department, cost_eur, contingency_eur, approve_by, cost_if_late_eur, loss_breakdown}], total_eur, savings_eur` |
 
 Lanțul unui scenariu what-if: frontend `POST models/scenarios/sales` → models publică `attendance.forecast` și `sales.forecast` cu `scenario=scn-...` → twin rulează simularea de flux și publică `zone.forecast.occupancy` → models calculează straturile derivate (`zone.power`, `zone.risk`, `procurement.recommendation`...) → models publică `scenario.completed` → frontend citește straturile din twin.
 

@@ -28,6 +28,7 @@ from .config import (
     iso_utc,
 )
 from .derived import food, occupancy_fallback, power, procurement, risk, sponsor, weather
+from .derived.budget import budget_proposal
 from .derived.field_risk import adjust_risk
 from .derived.staffing import staffing_summary, zone_staffing
 from .feedback import FieldStore
@@ -179,6 +180,7 @@ class ScenarioState:
     occupancy_source: str | None = None
     error: str | None = None
     layers: dict[str, pd.DataFrame] = field(default_factory=dict)
+    budget: dict | None = None
 
 
 class Engine:
@@ -278,6 +280,13 @@ class Engine:
         summary["field_feedback"] = {"closed_tasks": fstats.n,
                                      "tasks_by_zone": fstats.by_zone,
                                      "minutes_per_task": round(fstats.mean_minutes(), 1)}
+        budget = budget_proposal(recs, summary["staffing"], procurement.ITEM_RULES, self.as_of)
+        st.budget = budget
+        evs.append(new_event("budget.proposal", FESTIVAL_ENTITY, _jsonable(budget),
+                             scenario=sid, time=now))
+        summary["budget"] = {k: budget[k] for k in ("total_eur", "contingency_eur",
+                                                     "total_if_late_eur", "savings_eur",
+                                                     "next_approval_by")}
         evs.append(new_event("scenario.completed", FESTIVAL_ENTITY,
                              {"scenario": sid, "summary": _jsonable(summary)}, scenario=sid,
                              time=now))

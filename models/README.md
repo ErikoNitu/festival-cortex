@@ -37,6 +37,8 @@ următoarea publicare.
   (acceptă și `thu`, `joi`, `abonament`, `day`). Rezultatele vin ca evenimente în twin, cu `scenario=scn-…`.
 - `GET /scenarios/{id}` → status, încasări (p10/p50/p90), bilete, `by_type`, prezență pe zile,
   `delta_vs_baseline`, rezumat. Cu `?layers=all` întoarce și straturile calculate.
+- `GET /budget/{id}` → propunerea de buget pre-event pentru directorul general (și evenimentul `budget.proposal`).
+- `POST /feedback/tasks`, `POST /feedback/pull`, `GET /feedback` → bucla tichete închise → model (mai jos).
 - `GET /scenarios` · `GET /backtest` (cifre) · `GET /backtest.png` (grafic) · `GET /health`.
 
 ## Lanțul unui scenariu
@@ -46,8 +48,10 @@ POST /scenarios/sales
   └─ SalesForecaster.forecast   (~0.1 s)  → sales.forecast, attendance.forecast
        twin: zone.forecast.occupancy   (sau ocuparea de rezervă după OCTA_OCC_TIMEOUT)
   └─ straturi derivate          (~0.3 s)  → zone.power, zone.food_demand, sponsor.traffic,
-                                             zone.risk, procurement.recommendation
-  └─ scenario.completed (rezumat: încasări, delta, vârf de putere, risc maxim, achiziții, sursa ocupării)
+                                             zone.risk, zone.staffing, procurement.recommendation,
+                                             budget.proposal
+  └─ scenario.completed (rezumat: încasări, delta, vârf de putere, risc maxim, achiziții, personal,
+                         buget, tichete din teren, sursa ocupării)
 ```
 
 Ocuparea de la twin este debounced: calculăm la 1.5 s după ultimul eveniment al scenariului.
@@ -88,14 +92,24 @@ Coeficienții sunt învățați din istoric de `calibrate.py` și salvați în `
 | `risk.py` | `zone.risk` | regresie Poisson pe incidentele istorice (ocupare peste 80%, căldură, headliner, noapte, schimbare de headliner); scor = P(≥1 incident în ora respectivă); motivele sunt contribuțiile cele mai mari |
 | `weather.py` | (intrare) | climatologie orară pentru 2027 |
 | `procurement.py` | `procurement.recommendation` | dimensionare din vârful p90 (1 m de gard la 55 de oameni peste 80% din capacitate, minus barierele deja în plan, 1 toaletă la 100 de oameni, generatoare din kW de vârf, pază, ambulanțe); newsvendor cu informație care se îmbunătățește (σ scade spre festival, prețul urcă, timp minim de livrare, preț de urgență în ultima săptămână) |
+| `consumables.py` | (în procurement) | cabluri de alimentare, prelungitoare, fibră optică, cabluri de semnal, bride de plastic și metalice, dimensionate din planul hărții (generatoare și tablouri cu zonele pe care le alimentează, standuri, baruri, camere, ecrane, porți, POS) + pierderi zilnice în cele 5 zile |
+| `budget.py` | `budget.proposal` | liniile de buget pe departament pentru aprobarea directorului general: cost la timp, rezervă până la p90, „aprobă până pe”, cost dacă se aprobă târziu (defalcat) |
+| `staffing.py`, `field_risk.py` | `zone.staffing`, `zone.risk` | personal pe zone și ore; risc ajustat din tichetele închise (vezi mai jos) |
 | `occupancy_fallback.py` | (intrare) | ocupare pe zone din profilurile istorice, folosită doar până răspunde twin-ul |
 
 ### Cifre baseline (date până la 12 decembrie 2026)
 - 262k bilete, încasări 22.6M EUR. Prezență 104k-155k oameni pe zi; sâmbătă vin 155k (harta reală Nibiru a twin-ului, 28 de zone).
 - Main stage sâmbătă la 22:00: 116% din capacitate (golden circle 134%), risc 0.85 ("ocupare 116% din
   capacitate", "headliner pe scenă", "noapte târziu"). Vârf de putere: 6.7 MW.
-- Garduri: **290 m până pe 30 aprilie**, peste cei 1010 m de bariere deja în planul hărții, cu 9.4k EUR
-  mai ieftin decât la ultimul moment.
+- Garduri: **300 m până pe 30 aprilie**, peste cei 1010 m de bariere deja în planul hărții:
+  25.6k EUR la ultimul moment (preț de urgență, transport urgent, risc de stoc epuizat) față de
+  ~14k EUR la timp.
+- Consumabile tehnice: 19.4 km cabluri de alimentare, 745 prelungitoare, 12 km fibră, 13.5 km cabluri
+  de semnal, 123.500 bride de plastic, 10.800 metalice. Comandate la timp economisesc ~208k EUR față de
+  ultimele zile.
+- Buget pre-event: 1.46M EUR aprobat la timp (+93k rezervă p90) față de 2.73M EUR dacă totul se
+  decide în ultimul moment; personal pe ture: 36k ore-om, ~526k EUR mai puțin decât un personal fix
+  la vârf.
 - What-if 1+1 pe biletele de joi, 10-12 martie: +669 bilete, +27k EUR, +508 oameni joi. Rulează în ~0.4 s.
 
 ## Tichetele închise alimentează modelul (`feedback.py`)
@@ -149,6 +163,27 @@ docker run -p 8001:8001 -e TWIN_URL=http://twin:8000 -e PORT=8001 octa-models
 
 Variabile noi: `PORT` (implicit 8001), `OCTA_CORS_ORIGINS` (implicit `*`; pe server:
 `https://mountainthankyou.alexmicu.site,http://localhost:5173`), plus `TICKETS_*` de mai sus.
+
+## Costul cumpărării târzii (`loss_breakdown`)
+
+`cost_late_eur` nu e doar prețul de urgență. E suma a patru componente, publicate în
+`loss_breakdown`:
+- `base_price_eur`: prețul normal al cantității;
+- `rush_price_eur`: suplimentul de urgență (×1.7-2.6 după item, învățat din istoric);
+- `rush_logistics_eur`: transport urgent, montaj de noapte, drumuri la Constanța;
+- `stockout_risk_eur`: șansa ca furnizorul să nu mai aibă stoc în iulie × 25% din necesar ×
+  costul unei unități lipsă (zonă închisă, scenă sau bar oprit, condiție de licență încălcată).
+
+Același cost efectiv intră în newsvendor, deci cantitatea și data recomandată țin cont de el.
+Parametrii sunt în `derived/procurement.py` (`LATE_COSTS`); sunt presupuneri documentate și se
+înlocuiesc cu oferte reale de la furnizori.
+
+## Deploy (CT 103)
+
+`deploy/update.sh` construiește imaginea (testele rulează în stage-ul `test`) și pornește containerul
+`models` pe :8001 în rețeaua Docker `octa`, cu `TWIN_URL=http://twin:8000`. Site-ul îl expune sub
+`/models/`, iar nginx limitează doar POST-urile. Opțional, `/etc/octa/models.env` conține
+`TICKETS_URL`, `TICKETS_EMAIL` și `TICKETS_PASSWORD`, pentru bucla tichete → model.
 
 ## Ipoteze și limite
 - Toate datele sunt sintetice. Tiparele sunt descrise în `data/history/README.md`.

@@ -1,0 +1,117 @@
+{
+  "id": "01M9NE3BTBDAN266FNQQCKMF1Z",
+  "type": "budget.proposal",
+  "version": 1,
+  "source": "models",
+  "entity": "festival:bp2027",
+  "time": "2026-12-12T00:00:00Z",
+  "emitted_at": "2026-12-12T15:00:00Z",
+  "scenario": "baseline",
+  "payload": {
+    "lines": [
+      {
+        "item": "staff:shifts",
+        "label": "personal pe ture (după prognoza pe zone și ore)",
+        "department": "resurse umane",
+        "category": "personal",
+        "quantity": 36349.0,
+        "unit": "ore-om",
+        "cost_eur": 758168,
+        "contingency_eur": 0,
+        "approve_by": "2026-12-12",
+        "order_by": "2026-12-12",
+        "cost_if_late_eur": 1284374,
+        "savings_eur": 526206,
+        "loss_breakdown": {
+          "flat_staffing_eur": 1284374
+        },
+        "status": "propus"
+      },
+      {
+        "item": "item:security-crews",
+        "label": "echipaje de pază",
+        "department": "securitate",
+        "category": "servicii",
+        "quantity": 138.0,
+        "unit": "echipaje (4 agenți)",
+        "cost_eur": 227268,
+        "contingency_eur": 32937,
+        "approve_by": "2027-04-01",
+        "order_by": "2027-04-08",
+        "cost_if_late_eur": 443748,
+        "savings_eur": 216480,
+        "loss_breakdown": {
+          "base_price_eur": 213686.0,
+          "rush_price_eur": 203374.0,
+          "rush_logistics_eur": 1000.0,
+          "stockout_risk_eur": 25688.0
+        },
+        "status": "propus"
+      },
+      {
+        "item": "item:generators",
+        "label": "generatoare",
+        "department": "tehnic",
+        "category": "închiriere",
+        "quantity": 21.0,
+        "unit": "buc (500 kVA)",
+        "cost_eur": 73144,
+        "contingency_eur": 6966,
+        "approve_by": "2027-04-01",
+        "order_by": "2027-04-08",
+        "cost_if_late_eur": 189666,
+        "savings_eur": 116522,
+        "loss_breakdown": {
+          "base_price_eur": 72607.0,
+          "rush_price_eur": 107209.0,
+          "rush_logistics_eur": 2500.0,
+          "stockout_risk_eur": 7350.0
+        },
+        "status": "propus"
+      }
+    ],
+    "by_department": {
+      "resurse umane": {
+        "cost_eur": 758168,
+        "contingency_eur": 0,
+        "savings_eur": 526206,
+        "lines": 1
+      },
+      "securitate": {
+        "cost_eur": 227268,
+        "contingency_eur": 32937,
+        "savings_eur": 216480,
+        "lines": 1
+      },
+      "tehnic": {
+        "cost_eur": 276529,
+        "contingency_eur": 38585,
+        "savings_eur": 324398,
+        "lines": 7
+      },
+      "producție": {
+        "cost_eur": 14067,
+        "contingency_eur": 10316,
+        "savings_eur": 11496,
+        "lines": 1
+      },
+      "logistică": {
+        "cost_eur": 143749,
+        "contingency_eur": 8782,
+        "savings_eur": 146262,
+        "lines": 1
+      },
+      "medical": {
+        "cost_eur": 39090,
+        "contingency_eur": 2299,
+        "savings_eur": 42237,
+        "lines": 1
+      }
+    },
+    "total_eur": 1458871,
+    "contingency_eur": 92919,
+    "total_if_late_eur": 2725950,
+    "savings_eur": 1267079,
+    "next_approval_by": "2026-12-12"
+  }
+}

@@ -1,8 +1,13 @@
-# Contextul de build al twin-ului e rădăcina repo-ului: trimitem doar ce copiază Dockerfile-ul.
+# Contextul de build al twin-ului și al models e rădăcina repo-ului: trimitem doar ce copiază Dockerfile-urile.
 *
 !contracts/
 !data/
 !twin/
+!models/
+models/.venv
+models/artifacts
+models/.pytest_cache
+models/.ruff_cache
 **/__pycache__
 **/*.egg-info
 data/twin.db*
