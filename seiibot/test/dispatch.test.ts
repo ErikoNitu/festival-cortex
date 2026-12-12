@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Triage } from '../src/ai.js';
 import type { Backend, Member, Ticket } from '../src/assistant/tools.js';
-import { decide, dispatch } from '../src/dispatch.js';
+import { Followups, decide, dispatch, rank, type Near } from '../src/dispatch.js';
 
 const ORGS = [
   { name: 'Matei Mihut', jid: '40700000010@s.whatsapp.net' },
@@ -89,4 +89,90 @@ test('dispatch: datele altui voluntar în descriere -> nu ajunge la voluntar, ci
   assert.equal(f.created[0].assignee_id, null);
   assert.deepEqual(f.sent.map((s) => s.jid), ORGS.map((o) => o.jid));
   assert.match(f.sent[0].text, /date personale/);
+});
+
+/** Ana e la 2 minute de loc, Bogdan la 20; Ana are 3 tichete deschise (15 min de „încărcare”). */
+const near = (eta: Record<number, number>, away: number[] = []): Near => ({ eta: (m) => eta[m.id], away: (m) => away.includes(m.id) });
+
+test('rank: cel mai aproape și mai liber câștigă; cei în pauză nu primesc nimic; fără locație, după încărcare', () => {
+  const free = MEMBERS.filter((m) => m.active && m.whatsapp_jid);
+  assert.deepEqual(rank(free).map((m) => m.id), [2, 1]); // fără locații: Bogdan are 0 tichete
+  assert.deepEqual(rank(free, near({ 1: 2, 2: 20 })).map((m) => m.id), [1, 2]); // 2+15 < 20+0
+  assert.deepEqual(rank(free, near({ 1: 2, 2: 30 })).map((m) => m.id), [1, 2]);
+  assert.deepEqual(rank(free, near({ 1: 2, 2: 10 })).map((m) => m.id), [2, 1]); // 10 < 17
+  assert.deepEqual(rank(free, near({ 1: 2 }, [1])).map((m) => m.id), [2]); // Ana în pauză
+  assert.deepEqual(kinds(decide(task({}), ORGS, MEMBERS, SENDER, near({ 1: 1, 2: 40 }))), ['vol:1']);
+  assert.deepEqual(kinds(decide(task({}), ORGS, MEMBERS, SENDER, near({}, [1, 2]))), ['coord:no-volunteer']);
+});
+
+function followWorld() {
+  const members: Member[] = [
+    { id: 1, name: 'Ana Pop', whatsapp_jid: '0700000001', active: 1, open_tickets: 0 },
+    { id: 2, name: 'Bogdan Ionescu', whatsapp_jid: '0700000002', active: 1, open_tickets: 0 },
+    { id: 5, name: 'Elena Marin', whatsapp_jid: '0700000005', active: 1, open_tickets: 2 },
+  ];
+  const ticket: Ticket = {
+    id: 12, key: 'WA-12', title: 'Apă la Poarta 2', description: 'adu 2 baxuri', priority: 'urgent', status: 'todo',
+    assignee_id: 1, reporter_jid: SENDER[0], reporter_name: 'Alex', due_date: null,
+  };
+  const sent: { jid: string; text: string }[] = [];
+  const backend: Backend = {
+    tickets: async () => [{ ...ticket }],
+    members: async () => members,
+    queues: async () => [],
+    create: async () => { throw new Error('nu'); },
+    update: async (_id, patch) => (Object.assign(ticket, patch), { ...ticket }),
+  };
+  const f = new Followups({
+    backend,
+    notify: async (jid, text) => void sent.push({ jid, text }),
+    coordinators: () => ORGS.map((o) => o.jid),
+    organizers: ORGS,
+    delivered: () => undefined,
+    ackMs: () => 20,
+  });
+  return { ticket, sent, f, members };
+}
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+test('followups: fără „preiau” la timp -> următorul voluntar; după 2 încercări -> coordonatorii', async () => {
+  const w = followWorld();
+  w.f.watch(w.ticket, w.members[0], { location: '', area: 'altele' }, SENDER);
+  await wait(40);
+  assert.equal(w.ticket.assignee_id, 2); // Bogdan (0 tichete) înaintea Elenei (2)
+  assert.match(w.sent[0].text, /n-am primit confirmare/);
+  assert.equal(w.sent[0].jid, '40700000001@s.whatsapp.net');
+  assert.equal(w.sent[1].jid, '40700000002@s.whatsapp.net');
+  assert.match(w.sent[1].text, /Sarcină nouă.*#WA-12/);
+  await wait(40);
+  assert.equal(w.ticket.assignee_id, null);
+  const coord = w.sent.filter((s) => ORGS.some((o) => o.jid === s.jid));
+  assert.equal(coord.length, 2);
+  assert.match(coord[0].text, /niciun voluntar n-a preluat taskul \(încercat: Ana Pop, Bogdan Ionescu\)/);
+  assert.deepEqual(w.f.pending(), []);
+});
+
+test('followups: „preiau” oprește urmărirea; „nu pot” trece imediat la altcineva', async () => {
+  const w = followWorld();
+  w.f.watch(w.ticket, w.members[0], { location: '', area: 'altele' }, SENDER);
+  w.f.done(12);
+  await wait(40);
+  assert.equal(w.ticket.assignee_id, 1);
+  assert.deepEqual(w.sent, []);
+
+  w.f.watch(w.ticket, w.members[0], { location: '', area: 'altele' }, SENDER);
+  assert.equal(await w.f.declined(12), true);
+  assert.equal(w.ticket.assignee_id, 2);
+  assert.match(w.sent[0].text, /merge la altcineva/);
+  w.f.done(12);
+  assert.equal(await w.f.declined(99), false);
+});
+
+test('followups: dacă un coordonator l-a dat între timp altcuiva sau e preluat, nu se amestecă', async () => {
+  const w = followWorld();
+  w.f.watch(w.ticket, w.members[0], { location: '', area: 'altele' }, SENDER);
+  w.ticket.status = 'in_progress';
+  await wait(40);
+  assert.equal(w.ticket.assignee_id, 1);
+  assert.deepEqual(w.sent, []);
 });
