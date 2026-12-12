@@ -27,6 +27,8 @@ STATIC = Path(__file__).parent / "static"
 async def lifespan(_app: FastAPI):
     # Follow task.acknowledged from the Octa twin when TWIN_URL is set (app/octa.py).
     octa.start_listener(handle_acknowledged)
+    with db.connect() as conn:
+        octa.publish(octa.home_status(m) for m in db.list_members(conn))
     yield
 
 
@@ -587,7 +589,9 @@ def add_volunteer(body: VolunteerIn, user: dict = Manager):
             )
         except sqlite3.IntegrityError:
             raise HTTPException(409, "Există deja un voluntar cu acest număr de WhatsApp.")
-        return db.member_dict(conn.execute("SELECT * FROM members WHERE id = ?", (cur.lastrowid,)).fetchone())
+        member = db.member_dict(conn.execute("SELECT * FROM members WHERE id = ?", (cur.lastrowid,)).fetchone())
+    octa.publish([octa.home_status(member)])
+    return member
 
 
 @app.patch("/api/volunteers/{volunteer_id}")
@@ -601,6 +605,7 @@ def patch_volunteer(volunteer_id: int, body: VolunteerPatch, user: dict = Manage
         row = conn.execute("SELECT * FROM members WHERE id = ?", (volunteer_id,)).fetchone()
     if not row:
         raise HTTPException(404, "Nu există voluntarul.")
+    octa.publish([octa.home_status(db.member_dict(row))])
     return db.member_dict(row)
 
 

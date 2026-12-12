@@ -256,3 +256,16 @@ def test_ticket_zone_is_guessed_kept_and_corrected(app, monkeypatch):
     assert r.json()["zone"] is None
 
     assert [z["id"] for z in client.get("/api/zones").json()] == ["zone:arena", "zone:main-stage"]
+
+
+def test_a_volunteer_with_a_home_zone_shows_on_the_map(app):
+    client, sent, main = app
+    r = client.post("/api/volunteers", json={"name": "Ioana Rusu", "profile": {"home_zone": "zone:gate-north"}})
+    assert r.status_code == 201
+    (env,) = sent
+    assert env["type"] == "staff.status" and env["entity"] == r.json()["staff_id"]
+    assert env["payload"] == {"available": True, "zone": "zone:gate-north", "note": "Ioana Rusu"}
+    assert env["time"] == main.octa.HOME_AT  # older than any real report, which then wins
+    sent.clear()
+    client.post("/api/volunteers", json={"name": "Fără zonă"})
+    assert sent == []  # nowhere to put them
