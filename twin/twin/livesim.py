@@ -81,7 +81,6 @@ def setup(app: FastAPI) -> None:
                         scenario="live",
                     )
                     for z, p in _interp(sc["occupancy"], t).items()
-                    if z.startswith("zone:")
                 ]
                 while changes and _dt(changes[0]["time"]) <= t:
                     c = changes.pop(0)

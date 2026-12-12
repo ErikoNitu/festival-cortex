@@ -7,7 +7,6 @@ Plugin hooks: for each of `flow`, `dispatch`, `livesim` (if the module exists) w
 """
 
 import asyncio
-import importlib
 import logging
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -19,6 +18,7 @@ from fastapi.responses import JSONResponse
 from octa_contracts import Envelope
 from pydantic import ValidationError
 
+from . import dispatch, flow, livesim
 from .bus import Bus
 from .store import Store
 from .world import World
@@ -182,13 +182,7 @@ def create_app(world: World | None = None) -> FastAPI:
             if (s := store.series(*k))
         ]
 
-    for name in ("flow", "dispatch", "livesim"):
-        try:
-            mod = importlib.import_module(f"{__package__}.{name}")
-        except ModuleNotFoundError as ex:
-            if ex.name != f"{__package__}.{name}":
-                raise
-            continue
+    for mod in (flow, dispatch, livesim):
         mod.setup(app)
     return app
 

@@ -2,7 +2,7 @@ type: zone.forecast.occupancy
 version: 1
 owner: twin
 entity_kind: zone
-description: Ocupare prognozata pe zona si ora, produsa de simularea de flux.
+description: Ocupare prognozata pe zona si ora, produsa de simularea de flux. Include și amplasamentele de sponsor (sponsor:*).
 payload:
   people:
     type: number

@@ -2,7 +2,7 @@ type: zone.occupancy
 version: 1
 owner: twin
 entity_kind: zone
-description: Ocuparea live a unei zone (scenariu live).
+description: Ocuparea live a unei zone (scenariu live). Include și amplasamentele de sponsor (sponsor:*).
 payload:
   people:
     type: number
