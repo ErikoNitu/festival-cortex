@@ -46,7 +46,7 @@ ITEM_RULES: dict[str, dict] = {
 
 # sizing constants
 FENCE_THRESHOLD = 0.8          # fence the part of a crowd above 80% of zone capacity
-FENCE_PEOPLE_PER_M = 50        # 1 m of crowd-control barrier per 50 people above threshold
+FENCE_PEOPLE_PER_M = 65        # 1 m of crowd-control barrier per 65 people above threshold
 FENCE_KINDS = ("stage", "gate")
 TOILET_PEOPLE_PER_UNIT = 100
 GENERATOR_KW_PER_UNIT = 400.0  # 500 kVA at pf 0.8

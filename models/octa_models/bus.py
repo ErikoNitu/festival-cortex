@@ -26,6 +26,7 @@ _contracts_py = CONTRACTS_DIR / "py"
 if _contracts_py.exists() and str(_contracts_py) not in sys.path:
     sys.path.insert(0, str(_contracts_py))
 
+OUTBOX_MAX = 50_000
 _CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
 
@@ -92,6 +93,8 @@ class TwinPublisher:
                 except Exception as e:  # twin down or rejecting: keep for later
                     log.warning("publish to twin failed (%s); %d events queued", e, len(chunk))
                     self.outbox.extend(pending[i:])
+                    if len(self.outbox) > OUTBOX_MAX:  # keep the newest events only
+                        self.outbox = self.outbox[-OUTBOX_MAX:]
                     break
         self.sent += ok
         return ok
