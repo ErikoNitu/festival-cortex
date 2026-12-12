@@ -1,0 +1,14 @@
+{
+  "id": "01JF8Z7Q4N2W8R3T5Y6M7K8N7A",
+  "type": "zone.power",
+  "version": 1,
+  "source": "models",
+  "entity": "zone:main-stage",
+  "time": "2027-07-10T19:00:00Z",
+  "emitted_at": "2026-12-12T10:42:11Z",
+  "scenario": "baseline",
+  "payload": {
+    "kw": 1840.5,
+    "p90_kw": 2105.0
+  }
+}

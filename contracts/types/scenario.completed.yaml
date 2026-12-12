@@ -1,0 +1,14 @@
+type: scenario.completed
+version: 1
+owner: models
+entity_kind: festival
+description: Un scenariu a terminat de publicat toate straturile. Frontend-ul îl așteaptă după POST /scenarios/sales.
+payload:
+  scenario: { type: string, required: true }
+  summary:
+    type: object
+    required: true
+    # revenue_eur, delta_revenue_eur, tickets, delta_tickets, peak_attendance, peak_power_kw,
+    # max_risk {zone, time, score}, procurement [{item, quantity, order_by}], occupancy_source
+display:
+  layer: none
