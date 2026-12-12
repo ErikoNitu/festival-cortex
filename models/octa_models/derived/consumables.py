@@ -45,18 +45,29 @@ def _dist_m(a, b) -> float:
     return 2 * 6371000 * math.asin(math.sqrt(h))
 
 
-def installed(assets: list[dict], zones: dict) -> dict[str, float]:
-    """Quantity installed at setup, per consumable item, from the layout."""
+HEAVY_KINDS = ("stage", "backstage", "vip")  # 63A feeds; other zones get 32A, final runs 16A
+
+
+def installed_detail(assets: list[dict], zones: dict) -> dict[str, dict]:
+    """Installed quantity per consumable item, with a per-zone kit (`by_zone`) and, for power
+    cables, the split by type (`by_type`: 63A / 32A / 16A)."""
     pos = {z: (zones[z].lon, zones[z].lat) for z in zones}
+    kind = {z: zones[z].kind for z in zones}
 
     def run(a: str | None, b: str | None) -> float:
         if a in pos and b in pos:
             return _dist_m(pos[a], pos[b]) * ROUTING + SLACK_M
         return SLACK_M + 30.0  # unknown geometry: a short default run
 
-    power = leads = fiber = signal = 0.0
-    fence_m = 0.0
-    screens = 0
+    items = ("item:power-cables", "item:extension-leads", "item:fiber-optic",
+             "item:signal-cables", "item:cable-ties-plastic", "item:cable-ties-metal")
+    by_zone: dict[str, dict[str, float]] = {i: {} for i in items}
+    by_type = {"63A": 0.0, "32A": 0.0, "16A": 0.0}
+
+    def add(item: str, zone: str | None, q: float) -> None:
+        z = zone or "zone:unknown"
+        by_zone[item][z] = by_zone[item].get(z, 0.0) + q
+
     hub = next((a.get("zone") for a in assets if a.get("asset_kind") == "video_dispatch"),
                "zone:backstage-main")
     net_zones = set()
@@ -64,44 +75,63 @@ def installed(assets: list[dict], zones: dict) -> dict[str, float]:
         k, z = a.get("asset_kind"), a.get("zone")
         if k in ("generator", "power_board"):
             for fz in a.get("feeds") or []:
-                power += run(z, fz)
+                m = run(z, fz)
+                add("item:power-cables", fz, m)
+                by_type["63A" if kind.get(fz) in HEAVY_KINDS else "32A"] += m
+                add("item:cable-ties-metal", fz, 0.25 * m)
         if k in CONSUMERS:
             runs, lead = CONSUMERS[k]
-            n = 1
-            if k == "gate":
-                n = max(1, int(a.get("lanes") or 1) // 5)
+            n = max(1, int(a.get("lanes") or 1) // 5) if k == "gate" else 1
             if k == "charging":
                 lead = (a.get("sockets") or 0) / 10
-            power += runs * n * FINAL_RUN_M
-            leads += lead * n
+            m = runs * n * FINAL_RUN_M
+            add("item:power-cables", z, m)
+            by_type["16A"] += m
+            add("item:cable-ties-metal", z, 0.25 * m)
+            add("item:extension-leads", z, lead * n * 1.10)
         if k == "stage_structure":
             pa = float(a.get("pa_kw") or 0)
-            power += pa / 25 * FINAL_RUN_M  # one 25 m feed per ~25 kW of PA
-            signal += pa * 1.0              # XLR/DMX snakes ~1 m per kW of PA
+            m = pa / 25 * FINAL_RUN_M  # one 25 m feed per ~25 kW of PA
+            add("item:power-cables", z, m)
+            by_type["63A"] += m
+            add("item:cable-ties-metal", z, 0.25 * m)
+            add("item:signal-cables", z, pa * 1.0)  # XLR/DMX snakes ~1 m per kW of PA
         if k == "cctv":
-            signal += 40.0
+            add("item:signal-cables", z, 40.0)
         if k in ("bar", "food_stall", "topup_point"):
-            signal += 8.0 * float(a.get("pos") or 1)
+            add("item:signal-cables", z, 8.0 * float(a.get("pos") or 1))
         if k == "gate":
-            signal += 10.0 * float(a.get("scanners") or 0)
+            add("item:signal-cables", z, 10.0 * float(a.get("scanners") or 0))
         if k == "screen":
-            screens += 1
+            add("item:cable-ties-metal", z, 40.0)
         if k == "fence":
-            fence_m += float(a.get("length_m") or 0)
+            add("item:cable-ties-metal", z, 0.6 * float(a.get("length_m") or 0))
         if k in NETWORK_KINDS and z:
             net_zones.add(z)
     for z in net_zones:
-        fiber += run(hub, z) + 15.0
-    leads *= 1.10
-    cable_m = power + fiber + signal
-    return {
-        "item:power-cables": power,
-        "item:extension-leads": leads,
-        "item:fiber-optic": fiber,
-        "item:signal-cables": signal,
-        "item:cable-ties-plastic": 1.5 * cable_m,
-        "item:cable-ties-metal": 0.25 * power + 0.6 * fence_m + 40 * screens,
-    }
+        add("item:fiber-optic", z, run(hub, z) + 15.0)
+    for item in ("item:power-cables", "item:fiber-optic", "item:signal-cables"):
+        for z, q in by_zone[item].items():
+            add("item:cable-ties-plastic", z, 1.5 * q)
+    return {i: {"total": sum(by_zone[i].values()), "by_zone": by_zone[i],
+                **({"by_type": by_type} if i == "item:power-cables" else {})} for i in items}
+
+
+def installed(assets: list[dict], zones: dict) -> dict[str, float]:
+    """Quantity installed at setup, per consumable item, from the layout."""
+    return {i: d["total"] for i, d in installed_detail(assets, zones).items()}
+
+
+def kits(assets: list[dict], zones: dict, days: int = FEST_DAYS) -> dict[str, dict]:
+    """Per-zone kits and cable types, including the daily loss, for the procurement payload."""
+    out = {}
+    for i, d in installed_detail(assets, zones).items():
+        f = 1 + DAILY_LOSS[i] * days
+        out[i] = {"by_zone": {z: round(q * f) for z, q in sorted(d["by_zone"].items(),
+                                                                  key=lambda x: -x[1])}}
+        if "by_type" in d:
+            out[i]["by_type"] = {t: round(q * f) for t, q in d["by_type"].items()}
+    return out
 
 
 def needs(assets: list[dict], zones: dict, days: int = FEST_DAYS) -> dict[str, float]:

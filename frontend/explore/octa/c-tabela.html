@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C · Tabela</title>
+<link rel="stylesheet" href="./frame.css">
+<style>
+  /* C: the ticket board's departure board, for the whole festival (reference: stock-exchange tapes,
+     departure boards). Every zone is a row read left to right: zone · load · density · people of
+     capacity; sorted by load, so the problem is always the top row. The map is a locator beside it:
+     hover a row and its zone lights up. Live adds incidents as the first rows. */
+  .app { height: 100dvh; display: grid; grid-template-rows: 64px auto 1fr; padding: 0 clamp(16px, 3vw, 40px); }
+  header { display: flex; align-items: center; gap: 18px; }
+  header h1 { margin: 0; font: 900 34px/1 var(--sign); text-transform: uppercase; }
+  .sp { flex: 1; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 6px 0 14px; }
+  .bar .when { font: 900 40px/0.9 var(--sign); text-transform: uppercase; }
+  .bar input[type=range] { width: 260px; accent-color: var(--accent); }
+  .body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 34%); gap: 24px; min-height: 0; }
+  .board { overflow: auto; min-height: 0; padding-bottom: 40px; }
+  .cols, .row { display: grid; grid-template-columns: minmax(0, 1fr) 200px 90px 150px; gap: 16px; align-items: center; padding: 0 12px; }
+  .cols { position: sticky; top: 0; z-index: 2; background: var(--wall); padding-bottom: 8px; border-bottom: 2px solid #fff; font: 800 13px var(--sign); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+  .row { min-height: 52px; border-bottom: 1px solid var(--rule); cursor: pointer; }
+  .row:hover, .row.on { background: rgb(255 255 255 / 0.05); box-shadow: inset 3px 0 0 #fff; }
+  .row b { font-weight: 650; }
+  .row small { color: var(--ink-2); font-size: 13px; }
+  .load { display: grid; grid-template-columns: 1fr 52px; gap: 10px; align-items: center; }
+  .load i { height: 8px; border-radius: 4px; background: var(--raised-2); overflow: hidden; display: block; }
+  .load i span { display: block; height: 100%; background: #fff; }
+  .load b { font: 900 22px var(--sign); text-align: right; }
+  .row.over { background: var(--raised); }
+  .row.over .load b { padding: 0 6px; border-radius: 6px; background: #fff; color: #050505; }
+  .row.over i span { background: repeating-linear-gradient(-45deg, #fff 0 5px, rgb(255 255 255 / .35) 5px 10px); }
+  .inc { grid-template-columns: 70px minmax(0, 1fr) 200px 150px; background: var(--raised); }
+  .inc .sev { font: 900 26px var(--sign); }
+  .sec { padding: 18px 12px 6px; font: 800 22px var(--sign); text-transform: uppercase; }
+  .locator { min-height: 0; position: relative; }
+  .locator .map { height: 100%; }
+  .zone.lit { fill: var(--accent) !important; fill-opacity: .4; stroke: var(--accent); stroke-width: 2.5; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header><h1>Cortex</h1><div class="seg"><button id="m-plan" aria-pressed="true">Înainte</button><button id="m-live" aria-pressed="false">Live</button></div><span class="sp"></span></header>
+  <div class="bar"><span class="when" id="when"></span><div class="seg" id="days"></div><input type="range" id="hour" min="12" max="28" value="21" aria-label="Ora"></div>
+  <div class="body"><div class="board" id="board"></div><div class="locator" id="loc"></div></div>
+</div>
+<span class="proto-tag">Direcția C · Tabela · date reale din twin</span>
+<script type="module">
+  import { loadWorld, mapSvg, paint, loads, twin, DAYS, utcAt, incidents, ago, esc, CATEGORY } from './data.js'
+  const W = await loadWorld()
+  document.getElementById('loc').innerHTML = mapSvg(W, { labels: false })
+  const svg = document.querySelector('#loc svg')
+  const Z = Object.fromEntries(W.zones.map((f) => [f.properties.id, f.properties]))
+  let mode = 'plan', day = 3
+  document.getElementById('days').innerHTML = DAYS.map((d, i) => `<button aria-pressed="${i === day}" data-i="${i}">${d.label}</button>`).join('')
+  document.querySelectorAll('#days button').forEach((b) => b.onclick = () => { day = +b.dataset.i; document.querySelectorAll('#days button').forEach((x) => x.setAttribute('aria-pressed', x === b)); draw() })
+  const hour = document.getElementById('hour'); hour.oninput = () => draw()
+  async function draw() {
+    const h = +hour.value
+    const live = mode === 'live'
+    document.getElementById('when').textContent = live ? 'Acum' : `${DAYS[day].label} ${String(h % 24).padStart(2, '0')}:00`
+    document.getElementById('days').style.display = hour.style.display = live ? 'none' : ''
+    const type = live ? 'zone.occupancy' : 'zone.forecast.occupancy'
+    const b = await twin(`/state/batch?kind=zone&types=${type}&scenario=${live ? 'live' : 'baseline'}${live ? '' : `&at=${utcAt(DAYS[day].date, h)}`}`)
+    const v = loads(b, type); paint(svg, v)
+    const rows = Object.entries(b.entities).map(([id, l]) => ({ id, p: l[type].payload })).filter((r) => Z[r.id] && Z[r.id].kind !== 'path').sort((a, b) => b.p.people / b.p.capacity - a.p.people / a.p.capacity)
+    let html = ''
+    if (live) {
+      const incs = await incidents()
+      html += `<div class="sec">Incidente</div>` + incs.map((i) => `<div class="row inc" data-zone="${i.rep.payload.zone}"><span class="sev num">${i.rep.payload.severity >= 5 ? '<span class="pill pulse">5</span>' : i.rep.payload.severity}</span><span><b>${esc(i.rep.payload.description)}</b><br><small>${esc(CATEGORY[i.rep.payload.category])}</small></span><span>${esc(Z[i.rep.payload.zone]?.name || '')}</span><small class="num">${ago(i.rep.time)}</small></div>`).join('') + `<div class="sec">Zone</div>`
+    }
+    html += `<div class="cols"><span>Zona</span><span>Ocupare</span><span>Oameni/m²</span><span style="text-align:right">Oameni / capacitate</span></div>`
+    html += rows.map((r) => { const f = r.p.people / r.p.capacity; return `<div class="row ${f > 1 ? 'over' : ''}" data-zone="${r.id}"><span><b>${esc(Z[r.id].name)}</b></span><span class="load"><i><span style="width:${Math.min(100, f * 100)}%"></span></i><b class="num">${Math.round(f * 100)}%</b></span><span class="num">${(r.p.density ?? r.p.people / (Z[r.id].usable_m2 || 1)).toFixed(2)}</span><small class="num" style="text-align:right">${r.p.people.toLocaleString('ro-RO')} / ${r.p.capacity.toLocaleString('ro-RO')}</small></div>` }).join('')
+    document.getElementById('board').innerHTML = html
+    document.querySelectorAll('.row').forEach((row) => {
+      row.onmouseenter = () => svg.querySelectorAll('.zone').forEach((z) => z.classList.toggle('lit', z.dataset.id === row.dataset.zone))
+      row.onmouseleave = () => svg.querySelectorAll('.zone.lit').forEach((z) => z.classList.remove('lit'))
+    })
+  }
+  const setMode = (m) => { mode = m; document.getElementById('m-plan').setAttribute('aria-pressed', m === 'plan'); document.getElementById('m-live').setAttribute('aria-pressed', m === 'live'); draw() }
+  document.getElementById('m-plan').onclick = () => setMode('plan'); document.getElementById('m-live').onclick = () => setMode('live')
+  draw()
+</script>
+</body>
+</html>

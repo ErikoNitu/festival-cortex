@@ -328,7 +328,9 @@ class Engine:
                          "reasons": list(top.iloc[0]["reasons"])} if len(top) else None,
             "procurement": [{"item": r["entity"], "quantity": r["quantity"],
                              "unit": r.get("unit"), "order_by": r["order_by"],
-                             "savings_eur": r.get("savings_eur")} for r in recs],
+                             "savings_eur": r.get("savings_eur"),
+                             "sizing_correction": r.get("sizing_correction", 1.0),
+                             "rationale": r.get("rationale")} for r in recs],
             "occupancy_source": st.occupancy_source,
         }
         return out
