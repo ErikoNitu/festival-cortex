@@ -49,10 +49,10 @@ export function OctaMap(props: Props) {
     </button>
   )
   if (!is3d) return <Plan2D {...props} toggle={toggle} />
-  const { world, readings, people, selected, hovered, onHover, onSelect, caption, overlay } = props
+  const { world, readings, marks, people, selected, hovered, onHover, onSelect, caption, overlay } = props
   return (
     <div className="omap">
-      <Venue3D world={world} readings={readings} people={people} selected={selected} hovered={hovered} onHover={onHover} onSelect={onSelect} />
+      <Venue3D world={world} readings={readings} marks={marks} people={people} selected={selected} hovered={hovered} onHover={onHover} onSelect={onSelect} />
       <SimHud />
       <SimSummary />
       {toggle}
