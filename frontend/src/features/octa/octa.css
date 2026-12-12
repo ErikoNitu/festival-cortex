@@ -71,7 +71,10 @@
 .octa .seg a:hover { color: var(--ink); }
 .octa .seg [aria-checked='true'],
 .octa .seg [aria-pressed='true'],
-.octa .seg [aria-current='page'] { background: var(--ink); color: var(--on-ink); }
+.octa .seg [aria-current='page'],
+.octa .seg [aria-checked='true']:hover,
+.octa .seg [aria-pressed='true']:hover,
+.octa .seg [aria-current='page']:hover { background: var(--ink); color: var(--on-ink); }
 .octa .chip { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--rule-2); background: none; font-weight: 600; font-size: 14px; white-space: nowrap; }
 .octa .chip:hover { background: rgb(255 255 255 / 0.06); }
 .octa .chip.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
@@ -103,11 +106,15 @@
 /* ---------- top bar ---------- */
 .otop { display: flex; align-items: center; gap: 14px 18px; padding: 10px 18px; border-bottom: 1px solid var(--rule); min-width: 0; }
 .obrand { font: 900 34px/0.8 var(--sign); text-transform: uppercase; color: var(--ink); text-decoration: none; padding-top: 3px; }
-.otime { display: flex; align-items: center; gap: 10px 14px; min-width: 0; }
+.otime { display: flex; flex: 1 1 auto; align-items: center; gap: 10px 14px; min-width: 0; }
 .oscen .input { min-height: 40px; height: 40px; padding-block: 0; border-radius: 999px; font-size: 14px; font-weight: 650; max-width: 220px; }
-.ohour { display: flex; align-items: center; gap: 10px; }
+.ohour { display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0; margin-right: 10px; }
 .ohour .sign { min-width: 66px; font: 900 30px/0.9 var(--sign); }
-.ohour input { width: clamp(120px, 14vw, 220px); }
+.ohour input { flex: 1 1 auto; width: auto; min-width: 120px; }
+.otop .seg { flex: none; flex-wrap: nowrap; }
+.otop .seg button { min-width: 0; padding: 0 11px; }
+.oscen { flex: none; }
+.oscen .input { min-width: 132px; text-overflow: ellipsis; }
 .oconn { display: inline-flex; align-items: center; gap: 7px; color: var(--ink-2); font-size: 13px; font-weight: 600; }
 .oconn i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
 .oconn.live i { background: var(--accent); box-shadow: 0 0 0 4px rgb(0 255 0 / 0.18); }
@@ -196,6 +203,8 @@
 .osheet-head h2 { margin: 0; font: 900 42px/0.9 var(--sign); text-transform: uppercase; }
 .osheet-head p { margin: 4px 0 0; }
 .osheet-head > .icon-btn { margin-left: auto; }
+.oticket { margin: 14px 0 0; }
+.oticket .btn { width: 100%; height: 48px; padding: 0 20px; font-size: 15px; }
 .odesc { margin: 16px 0 0; font-size: 18px; font-weight: 550; line-height: 1.35; max-width: 46ch; }
 .osec h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 26px 0 6px; padding-bottom: 6px; border-bottom: 2px solid var(--ink); color: var(--ink-2); font: 800 13px var(--sign); letter-spacing: 0.08em; text-transform: uppercase; }
 .oscroll > .osec { padding: 0 16px; }
@@ -299,7 +308,7 @@
 .olegend .pinkey { width: 10px; height: 14px; margin-left: 6px; border-radius: 50% 50% 50% 0; rotate: -45deg; background: var(--pin, #ff3b30); }
 
 /* ---------- Rulează simularea: button, HUD, callouts, summary, particle layer ---------- */
-.octa .btn.bigrun { height: 48px; padding: 0 26px; font-size: 16px; font-weight: 800; }
+.octa .btn.bigrun { padding: 0 20px; font-weight: 800; }
 .ocrowd { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .ozone.flash { animation: o-flash 1.2s ease-in-out 3; }
 @keyframes o-flash { 50% { stroke: var(--ink); stroke-width: 7; } }
@@ -338,7 +347,7 @@
 .ofail p { margin: 0; color: var(--ink-2); }
 
 /* ---------- narrow screens: map on top, the board under it ---------- */
-@media (max-width: 1100px) {
+@media (max-width: 1380px) {
   .otop { flex-wrap: wrap; }
   .otime { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; }
   .otop-end .btn { padding: 0 12px; }
@@ -362,7 +371,11 @@
 @media (max-width: 560px) {
   .octa .wide-only { display: none; }
   .otop-end .btn { width: 40px; padding: 0; }
-  .otime { flex-wrap: nowrap; }
+  .octa .btn.bigrun { width: 44px; height: 40px; padding: 0; }
+  .oscen .input { min-width: 108px; }
+  .otime { flex-wrap: wrap; overflow-x: visible; }
+  .ohour { flex: 1 1 100%; }
+  .ohour input { flex: 1; width: auto; }
   .orow-main { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 4px; }
   .orow-side { grid-column: 2; grid-row: 2; justify-self: start; text-align: left; }
   .orow-end { grid-column: 3; grid-row: 1; }

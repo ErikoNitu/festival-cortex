@@ -65,6 +65,7 @@ export function useTally() {
       nobody: open.filter((t) => t.assignee_id == null).length,
       urgent: open.filter((t) => t.priority === 'urgent').length,
       backlog: tickets.filter((t) => t.status === 'backlog').length,
+      all: tickets.length,
     }
   }, [tickets, intake])
 }

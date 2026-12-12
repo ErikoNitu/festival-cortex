@@ -1,7 +1,7 @@
 // Octa (frontend/DESIGN.md §0): the board says what, the map says where. Înainte = what if; Live = now.
 import { Bot, Layers, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { twin, type Envelope } from './api'
+import { TICKETS_URL, twin, type Envelope } from './api'
 import { maxOf, read, type Layer } from './layers'
 import { LiveBoard } from './live'
 import { OctaMap, type Mark } from './OctaMap'
@@ -101,6 +101,7 @@ function Header({ route, onAssistant }: { route: ReturnType<typeof useRoute>; on
     return () => clearInterval(t)
   }, [])
   const live = route.mode === 'live'
+  const ran = scenarios.filter((s) => s.scenario_id !== 'baseline' && s.status === 'completed')
   return (
     <header className="otop">
       <a className="obrand" href="/" aria-label="Cortex, pagina de start">
@@ -116,19 +117,20 @@ function Header({ route, onAssistant }: { route: ReturnType<typeof useRoute>; on
       </nav>
       {!live ? (
         <div className="otime">
-          <label className="oscen">
-            <span className="sr-only">Scenariu</span>
-            <select className="input select-input" value={route.scenario} onChange={(e) => setRoute({ scenario: e.target.value })}>
-              <option value="baseline">De bază</option>
-              {scenarios
-                .filter((s) => s.scenario_id !== 'baseline' && s.status === 'completed')
-                .map((s) => (
+          {/* Only once a scenario has been run is there anything to switch between. */}
+          {(ran.length > 0 || route.scenario !== 'baseline') && (
+            <label className="oscen">
+              <span className="sr-only">Scenariu</span>
+              <select className="input select-input" value={route.scenario} onChange={(e) => setRoute({ scenario: e.target.value })}>
+                <option value="baseline">De bază</option>
+                {ran.map((s) => (
                   <option key={s.scenario_id} value={s.scenario_id}>
                     {scenarioName(s)}
                   </option>
                 ))}
-            </select>
-          </label>
+              </select>
+            </label>
+          )}
           <div className="seg" role="group" aria-label="Ziua">
             {DAYS.map((d, i) => (
               <button key={d.date} aria-pressed={route.day === i} onClick={() => setRoute({ day: i })} title={d.long}>
@@ -165,7 +167,7 @@ function Header({ route, onAssistant }: { route: ReturnType<typeof useRoute>; on
       )}
       <div className="otop-end">
         <SimButton route={route} />
-        <a className="btn ghost wide-only" href="https://hack.alexmicu.site/" target="_blank" rel="noreferrer">
+        <a className="btn ghost wide-only" href={TICKETS_URL} target="_blank" rel="noreferrer">
           Tichete ↗
         </a>
         <button className="btn ghost" onClick={onAssistant} aria-label="Asistent">

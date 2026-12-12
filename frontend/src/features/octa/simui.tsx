@@ -14,9 +14,9 @@ export function SimButton({ route }: { route: OctaRoute }) {
   const world = useOcta((s) => s.world)
   const on = phase === 'loading' || phase === 'running'
   return (
-    <button className="btn primary bigrun" disabled={!world} aria-busy={phase === 'loading'} onClick={() => (on ? stopSim() : world && startSim(world, route))}>
+    <button className="btn primary bigrun" disabled={!world} aria-busy={phase === 'loading'} aria-label={on ? 'Oprește simularea' : 'Rulează simularea'} onClick={() => (on ? stopSim() : world && startSim(world, route))}>
       {on ? <Square size={16} fill="currentColor" aria-hidden="true" /> : <Play size={18} fill="currentColor" aria-hidden="true" />}
-      {on ? 'Oprește' : 'Rulează simularea'}
+      <span className="wide-only">{on ? 'Oprește' : 'Rulează simularea'}</span>
     </button>
   )
 }

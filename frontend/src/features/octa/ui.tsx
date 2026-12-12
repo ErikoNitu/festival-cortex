@@ -79,12 +79,15 @@ export function Section({ title, children, aside }: { title: string; children: R
   )
 }
 
-/** One row of the board. Pointing at it lights its place on the map; the map lights it back. */
+/**
+ * One row of the board. Choosing it (click) lights its place on the map; pointing at a place on the map
+ * lights the row. Pointing at the row does not touch the map: scrolling a long list under the mouse
+ * would otherwise light zones the person never meant.
+ */
 export function Row({
   id,
   sel,
   hov,
-  onHover,
   onOpen,
   urgent,
   lead,
@@ -117,7 +120,7 @@ export function Row({
       })
   }, [sel, hov])
   return (
-    <li ref={ref} className={`orow${sel ? ' sel' : ''}${hov ? ' hov' : ''}${urgent ? ' urgent' : ''}`} onPointerEnter={() => onHover(id)} onPointerLeave={() => onHover(null)}>
+    <li ref={ref} data-id={id} className={`orow${sel ? ' sel' : ''}${hov ? ' hov' : ''}${urgent ? ' urgent' : ''}`}>
       <div className="orow-main">
         {lead != null && <span className="orow-lead">{lead}</span>}
         <button className="orow-link" onClick={onOpen} aria-expanded={children ? sel : undefined}>

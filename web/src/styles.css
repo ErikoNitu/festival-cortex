@@ -73,7 +73,6 @@ textarea.input { resize: vertical; line-height: 1.45; }
 /* ---------- the split-flap status (the signature) ---------- */
 .flap { display: inline-flex; gap: 2px; perspective: 200px; }
 .flap i { position: relative; display: inline-grid; place-items: center; width: 14px; height: 26px; border-radius: 3px; background: var(--raised-2); font: 800 16px/1 var(--sign); font-style: normal; color: var(--ink); }
-.flap i::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--wall); opacity: 0.8; }
 .flap i.turn { animation: flip 220ms var(--ease); }
 @keyframes flip { 0% { transform: rotateX(0); } 50% { transform: rotateX(88deg); } 100% { transform: rotateX(0); } }
 .flap.done i { color: var(--ink-3); }
@@ -85,6 +84,8 @@ textarea.input { resize: vertical; line-height: 1.45; }
 .behind { height: 100%; display: grid; grid-template-rows: auto 1fr; }
 .top { display: flex; align-items: center; gap: 18px; padding: 18px var(--pad) 0; }
 .brand { margin: 0; font: 900 clamp(44px, 6vw, 84px)/0.8 var(--sign); text-transform: uppercase; }
+.brand a { color: inherit; text-decoration: none; border-radius: 8px; }
+.brand a:hover { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
 .sync { display: inline-flex; align-items: center; gap: 7px; align-self: flex-end; margin-bottom: 4px; color: var(--ink-3); font-size: 13px; }
 .sync i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-2); }
 .sync.off { color: var(--on-ink); background: var(--ink); padding: 2px 8px; border-radius: 6px; font-weight: 700; animation: urgent 1.6s ease-out infinite; }
@@ -99,11 +100,18 @@ textarea.input { resize: vertical; line-height: 1.45; }
 .board { display: grid; grid-template-rows: auto auto auto 1fr; min-height: 0; padding: 0 var(--pad); }
 
 /* the lit numbers = quick filters */
-.tally { display: flex; gap: 6px; margin: 18px 0 0 -12px; }
+.board-bar { display: flex; align-items: stretch; margin: 18px 0 0 -12px; padding-left: 0; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.board-bar > .tally { margin-left: 0; }
+.board-bar > .tally + .tally { margin-left: 12px; padding-left: 12px; border-left: 1px solid var(--rule-2); }
+.tally-item { flex: none; color: var(--ink); text-decoration: none; }
+.tally-add b, .tally-add span { color: var(--ink-3); }
+.tally-add:hover b, .tally-add:hover span { color: var(--ink); }
+.tally { display: flex; gap: 6px; margin: 0 0 0 -12px; }
 .tally-item { display: grid; justify-items: start; gap: 2px; padding: 8px 14px 9px 12px; border: 0; border-radius: 14px; background: none; text-align: left; transition: background 160ms; }
 .tally-item b { font: 900 42px/0.85 var(--sign); }
 .tally-item span { color: var(--ink-2); font-size: 13px; font-weight: 550; }
-.tally-item:hover:not(:disabled) { background: rgb(255 255 255 / 0.06); }
+.tally-item:not(.on):hover:not(:disabled) { background: rgb(255 255 255 / 0.06); }
+.tally-item.on:hover { background: var(--ink); }
 .tally-item.on { background: var(--ink); color: var(--on-ink); }
 .tally-item.on span { color: var(--on-ink); }
 .tally-item.loud:not(.on) b { padding: 2px 8px 0; margin-left: -8px; border-radius: 10px; background: var(--ink); color: var(--on-ink); animation: urgent 1.6s ease-out infinite; }
@@ -288,7 +296,7 @@ textarea.input { resize: vertical; line-height: 1.45; }
   .toolbar.open { flex-wrap: wrap; }
   .search { flex: 1 1 0; min-width: 0; }
   .hide-sm { display: none; }
-  .tally { overflow-x: auto; margin-right: calc(var(--pad) * -1); padding-right: var(--pad); scrollbar-width: none; }
+  .board-bar { margin-right: calc(var(--pad) * -1); padding-right: var(--pad); }
   .tally-item { flex: none; }
   .tally-item b { font-size: 34px; }
   .search { flex-basis: 0; }
@@ -348,7 +356,7 @@ textarea.input { resize: vertical; line-height: 1.45; }
 
 /* ---------- v2: queues, triage, managers, auth pages ---------- */
 /* queues: where you are on the board */
-.queues { display: flex; gap: 6px; margin: 14px 0 0; overflow-x: auto; scrollbar-width: none; }
+.queues { display: flex; gap: 6px; margin: 0; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .queue { display: inline-flex; align-items: center; gap: 7px; flex: none; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--rule-2); background: none; color: var(--ink); font-weight: 650; font-size: 14px; text-decoration: none; white-space: nowrap; }
 .queue .num { color: var(--ink-2); font-weight: 600; }
 .queue:hover { background: rgb(255 255 255 / 0.06); }
@@ -360,6 +368,8 @@ textarea.input { resize: vertical; line-height: 1.45; }
 /* selects in the design */
 .select-input { appearance: none; padding-right: 36px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23fff' stroke-width='2'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; cursor: pointer; }
 .select-input option { background: var(--raised); }
+.pri-seg { flex-wrap: nowrap; }
+.pri-seg button { padding: 0 10px; white-space: nowrap; }
 .facts .select-input { max-width: 320px; min-height: 40px; padding-top: 6px; padding-bottom: 6px; }
 
 /* triage: the one thing to do with a ticket from the group */
@@ -430,7 +440,7 @@ textarea.input { resize: vertical; line-height: 1.45; }
 .row .nr { white-space: nowrap; }
 
 /* Active · Backlog · Toate */
-.views { display: flex; gap: 2px; margin: 14px 0 0; padding: 3px; width: max-content; max-width: 100%; border-radius: 999px; background: var(--raised); }
+.views { display: flex; flex: none; gap: 2px; margin: 0; padding: 3px; width: max-content; max-width: 100%; border-radius: 999px; background: var(--raised); }
 .view { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--ink-2); font-weight: 650; font-size: 14px; }
 .view .num { color: var(--ink-3); font-weight: 600; }
 .view:hover { color: var(--ink); }
@@ -493,9 +503,6 @@ textarea.input { resize: vertical; line-height: 1.45; }
 .staff-id { display: block; color: var(--ink-3); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 
 /* ---------- way back to the main site ---------- */
-.brand-wrap { display: flex; flex-direction: column; gap: 8px; }
-.home-link { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; height: 34px; padding: 0 14px 0 10px; border-radius: 999px; border: 1px solid var(--rule-2); color: var(--ink); font: 700 14px var(--text); text-decoration: none; transition: background 160ms, border-color 160ms; }
-.home-link:hover { background: rgb(255 255 255 / 0.08); border-color: var(--ink); }
 
 /* ---------- messages (WhatsApp, through the twin) ---------- */
 .msg-error { margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; background: var(--raised); color: var(--ink); font-weight: 600; }

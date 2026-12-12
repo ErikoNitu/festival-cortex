@@ -19,6 +19,7 @@ const NAMES: Record<string, [string, boolean?]> = {
   'zone.occupancy': ['Ocupare', true],
   'zone.forecast.occupancy': ['Ocupare'],
   'zone.risk': ['Risc'],
+  'zone.staffing': ['Personal'],
   'zone.power': ['Energie'],
   'zone.food_demand': ['Cerere mâncare'],
   'gate.forecast.queue': ['Cozi la porți'],
