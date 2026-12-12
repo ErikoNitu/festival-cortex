@@ -84,6 +84,30 @@ steps. Tool results are capped at 6000 characters. Each person keeps 30 minutes 
 the model can reuse a list it already fetched. Each person's messages are handled in order, at most 30 per 10 minutes,
 within the daily AI budget.
 
+## Tasks from groups
+
+The bot reads the messages in **every group it is in**. When a message asks for something concrete, it creates a
+ticket and sends it privately to whoever should handle it (`src/dispatch.ts`):
+
+1. **Someone named in the message** ("Matei, adu apă", "@Eriko poți tu?") gets the task, whether they are on the
+   team or a volunteer.
+2. **A small, clear task** goes to the free volunteer with the fewest open tickets, assigned to them in the tickets
+   app. Picking the nearest volunteer is planned for when volunteer locations exist.
+3. **Something critical or uncertain** goes to the coordinators, and so does a task when no volunteer is free.
+   Critical means people in danger, security, or something that stops the event. Uncertain means confidence below
+   0.9 or an unclear request. Each area goes to its owner in `ROUTES` (`urgenta=staff:…`, `paza=staff:…`); an area
+   without an owner goes to everyone in the phone map. A task that names someone and is also critical goes to both.
+
+One classifier call (`triage` in `ai.ts`) decides whether the message is a task and returns the title, place,
+priority, area, whether it is critical and who is named. A name is accepted only if it is on the list of real
+people.
+
+The volunteer gets the same message as from the assistant: only the task, signed "de la coordonator". If the
+description contains a phone number or another volunteer's name, the task goes to the coordinators, not to the
+volunteer. The group sees only "#WA-12 … trimis cui se ocupă" or "trimis coordonatorilor", never who got it,
+because volunteers can be in the group too. The coordinators learn who wrote it and why it reached them, and can
+assign it to someone by writing to the bot privately.
+
 ## Privacy checks
 
 1. **What a tool returns.** Volunteers only ever get their own tickets. Ticket summaries carry no names, phone numbers

@@ -21,12 +21,15 @@ test('stripMention scoate tag-ul botului', () => {
   assert.equal(stripMention('salut @40759389042', own), 'salut');
 });
 
-test('parseClassification: probabilitate validă sau 0', async () => {
-  const { parseClassification } = await import('../src/ai.js');
-  assert.equal(parseClassification('{"p": 0.95}'), 0.95);
-  assert.equal(parseClassification('```json\n{"p": 1}\n```'), 1);
-  assert.equal(parseClassification('{"p": 7}'), 0);
-  assert.equal(parseClassification('{"p": "0.9"}'), 0);
-  assert.equal(parseClassification(null), 0); // conținut gol (ex. modelul a „gândit” până la limită)
-  assert.equal(parseClassification('nu știu'), 0);
+test('parseTriage: validează tot, numele doar de pe listă', async () => {
+  const { parseTriage } = await import('../src/ai.js');
+  const people = ['Matei Mihut', 'Ana Pop'];
+  const ok = parseTriage('```json\n{"p":0.95,"title":"Apă la Poarta 2","description":"adu 2 baxuri","location":"Poarta 2","priority":"high","area":"altele","critical":false,"named":"matei mihut"}\n```', people);
+  assert.deepEqual(ok, { p: 0.95, title: 'Apă la Poarta 2', description: 'adu 2 baxuri', location: 'Poarta 2', priority: 'high', area: 'altele', critical: false, named: 'Matei Mihut' });
+  const odd = parseTriage('{"p":0.9,"title":"x","priority":"maxim","area":"hacker","named":"Ion Necunoscut"}', people);
+  assert.deepEqual([odd.priority, odd.area, odd.named, odd.critical], ['medium', 'altele', null, true]); // la dubiu: critic
+  assert.equal(parseTriage('{"p": 7, "title":"x"}', people).p, 0);
+  assert.equal(parseTriage('{"p": 0.9}', people).p, 0); // fără titlu nu e tichet
+  assert.equal(parseTriage(null, people).p, 0);
+  assert.equal(parseTriage('nu știu', people).p, 0);
 });
