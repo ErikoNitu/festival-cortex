@@ -97,7 +97,7 @@ LATE_COSTS: dict[str, dict] = {
 
 # sizing constants
 FENCE_THRESHOLD = 0.8          # fence the part of a crowd above 80% of zone capacity
-FENCE_PEOPLE_PER_M = 55        # 1 m of crowd-control barrier per 55 people above threshold (beyond layout barriers)
+FENCE_PEOPLE_PER_M = 43        # 1 m of crowd-control barrier per 43 people above threshold (beyond layout barriers); tuned on the twin's occupancy
 FENCE_KINDS = ("stage", "gate")
 TOILET_PEOPLE_PER_UNIT = 100
 GENERATOR_KW_PER_UNIT = 400.0  # 500 kVA at pf 0.8

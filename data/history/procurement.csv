@@ -1,6 +1,6 @@
 edition,item,ordered_date,quantity,unit,unit_price_eur,total_eur,emergency
 2023,item:fences,2023-03-11,20.0,m,32.17,643.39,False
-2023,item:fences,2023-07-03,10.0,m,75.55,755.46,True
+2023,item:fences,2023-07-03,20.0,m,75.55,1510.91,True
 2023,item:toilets,2023-03-09,960.0,buc,70.09,67288.05,False
 2023,item:toilets,2023-07-02,295.0,buc,135.47,39962.34,True
 2023,item:generators,2023-03-24,16.0,buc (500 kVA),2819.54,45112.7,False
@@ -21,8 +21,8 @@ edition,item,ordered_date,quantity,unit,unit_price_eur,total_eur,emergency
 2023,item:cable-ties-plastic,2023-07-02,52000.0,buc,0.1,5154.64,True
 2023,item:cable-ties-metal,2023-02-20,6600.0,buc,0.38,2476.07,False
 2023,item:cable-ties-metal,2023-06-29,4100.0,buc,0.76,3131.39,True
-2024,item:fences,2024-03-05,20.0,m,32.49,649.82,False
-2024,item:fences,2024-06-28,60.0,m,76.01,4560.58,True
+2024,item:fences,2024-03-05,30.0,m,32.49,974.74,False
+2024,item:fences,2024-06-28,130.0,m,76.01,9881.25,True
 2024,item:toilets,2024-02-29,1145.0,buc,70.77,81026.77,False
 2024,item:toilets,2024-06-28,200.0,buc,152.47,30493.06,True
 2024,item:generators,2024-03-19,18.0,buc (500 kVA),2858.81,51458.57,False
@@ -43,8 +43,8 @@ edition,item,ordered_date,quantity,unit,unit_price_eur,total_eur,emergency
 2024,item:cable-ties-plastic,2024-06-29,49500.0,buc,0.09,4689.52,True
 2024,item:cable-ties-metal,2024-02-20,6800.0,buc,0.4,2703.67,False
 2024,item:cable-ties-metal,2024-06-29,3900.0,buc,0.79,3080.34,True
-2025,item:fences,2025-02-13,50.0,m,35.4,1770.12,False
-2025,item:fences,2025-07-04,240.0,m,73.27,17584.63,True
+2025,item:fences,2025-02-13,100.0,m,35.4,3540.25,False
+2025,item:fences,2025-07-04,320.0,m,73.27,23446.17,True
 2025,item:toilets,2025-02-20,1245.0,buc,78.61,97868.7,False
 2025,item:toilets,2025-07-07,170.0,buc,150.73,25624.68,True
 2025,item:generators,2025-03-28,19.0,buc (500 kVA),2901.65,55131.28,False
@@ -65,8 +65,8 @@ edition,item,ordered_date,quantity,unit,unit_price_eur,total_eur,emergency
 2025,item:cable-ties-plastic,2025-07-05,42500.0,buc,0.1,4314.66,True
 2025,item:cable-ties-metal,2025-03-28,8400.0,buc,0.41,3416.71,False
 2025,item:cable-ties-metal,2025-07-07,2300.0,buc,0.8,1829.93,True
-2026,item:fences,2026-03-14,190.0,m,35.59,6762.99,False
-2026,item:fences,2026-07-06,60.0,m,86.62,5197.33,True
+2026,item:fences,2026-03-14,270.0,m,35.59,9610.56,False
+2026,item:fences,2026-07-06,110.0,m,86.62,9528.44,True
 2026,item:toilets,2026-03-31,1400.0,buc,85.56,119788.61,False
 2026,item:toilets,2026-07-04,95.0,buc,152.28,14466.17,True
 2026,item:generators,2026-03-18,17.0,buc (500 kVA),3408.2,57939.33,False
