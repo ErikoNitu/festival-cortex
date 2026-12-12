@@ -512,6 +512,14 @@ export function createVenue(host: HTMLElement, world: World, cb: Callbacks): Ven
       el.style.display = on ? '' : 'none'
       if (on) el.style.transform = `translate(${((v.x + 1) / 2) * W}px, ${((1 - v.y) / 2) * H}px) translate(-50%, -50%)`
     }
+    // ticket pins (drawn by React, see Venue3D) stand on the ground
+    for (const el of host.querySelectorAll<SVGSVGElement>('svg[data-at]')) {
+      const [x, y] = el.dataset.at!.split(',').map(Number)
+      v.set(x, 0, y).project(camera)
+      const on = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05
+      el.style.display = on ? '' : 'none'
+      if (on) el.style.transform = `translate(${((v.x + 1) / 2) * W - 60}px, ${((1 - v.y) / 2) * H - 80}px)`
+    }
     raf = requestAnimationFrame(frame)
   }
   raf = requestAnimationFrame(frame)

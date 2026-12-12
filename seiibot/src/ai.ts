@@ -18,6 +18,9 @@ export function stripMention(text: string, ownIds: string[]): string {
   return out.replace(/\s+/g, ' ').trim();
 }
 
+/** Abilitățile pe care le poate cere un task (aceleași ca în twin/tools/gen_volunteers.py). */
+export const SKILLS = ['first-aid', 'electrical', 'sound', 'driving', 'forklift', 'crowd-control', 'kids', 'sign-language', 'translation', 'social-media', 'cash', 'cleaning', 'carpentry'] as const;
+const SKILLS_LIST = SKILLS.join(', ');
 const TRIAGE = `Citești mesajele din grupurile de WhatsApp ale echipei care organizează un festival. Decizi dacă un mesaj cere ca echipa să facă ceva concret (un task, o problemă de rezolvat, o cerere, o urgență), adică dacă trebuie să devină tichet, și îl pregătești pentru dispecerat.
 Tichet DA: „trebuie luat artistul de la aeroport la 15”, „nu merge wifi-ul la scena 2”, „să aducă cineva apă la intrarea B”, „s-a stricat proiectorul”, „fă un tichet: ...”.
 Tichet NU: glume, saluturi, păreri, discuții, brainstorming, întrebări de informare („la ce oră e concertul?”), întrebări către asistent, afirmații despre persoane, confirmări („ok”, „mă ocup eu”), mulțumiri.
@@ -32,11 +35,17 @@ Câmpuri:
 - "priority": "low", "medium", "high" sau "urgent".
 - "area": "urgenta" (medical: rănit, leșinat, ambulanță; sau juridic/poliție), "paza" (securitate: bătaie, furt, persoane agresive, acces neautorizat, aglomerație periculoasă), "transport" (mașini, aeroport, parcare, ture și logistică de voluntari), "artisti" (artiști, backstage, rider, cazare), "pr" (presă, social media, sponsori), "altele".
 - "critical": true dacă e periculos sau grav (oameni în pericol, siguranță, ceva care oprește evenimentul) sau dacă e neclar ce trebuie făcut; false pentru un task mic și clar (adu, mută, curăță, repară ceva simplu).
+- "needs": ce trebuie să poată omul care face taskul, ca să nu trimitem pe cineva care nu poate: {"carry_kg": kilogramele celui mai greu lucru pe care trebuie să-l care un singur om (bax de apă 9, butoi de bere 30-50, ladă de sunet 25-40, gard mobil 20, cutie de flyere 5; 0 dacă nu e nimic de cărat), "skills": doar abilitățile chiar necesare, din lista ${SKILLS_LIST}, "languages": codurile limbilor necesare în afară de română (ex. ["de"] pentru un turist german), altfel []}.
 - "named": numele exact, din lista de oameni dată, al persoanei căreia mesajul îi cere explicit să facă taskul („Matei, adu apă”, „@Eriko poți tu?”); altfel null. Nu ghici.
 Răspunde DOAR cu JSON cu exact aceste câmpuri.`;
 
 const PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const;
+/** Ce cere taskul de la om: greutatea celui mai greu lucru de cărat de unul singur, abilități, limbi. */
+export type Needs = { carry_kg: number; skills: string[]; languages: string[] };
+const NO_NEEDS: Needs = { carry_kg: 0, skills: [], languages: [] };
+
 export type Triage = {
+  needs: Needs;
   p: number;
   title: string;
   description: string;
@@ -49,7 +58,7 @@ export type Triage = {
 
 /** Răspunsul clasificatorului, validat. Orice e ciudat = p 0 („nu e tichet”); un nume care nu e pe listă = null. */
 export function parseTriage(body: string | null | undefined, people: string[]): Triage {
-  const none: Triage = { p: 0, title: '', description: '', location: '', priority: 'medium', area: 'altele', critical: true, named: null };
+  const none: Triage = { needs: NO_NEEDS, p: 0, title: '', description: '', location: '', priority: 'medium', area: 'altele', critical: true, named: null };
   const s = body ?? '';
   let j: Record<string, unknown>;
   try {
@@ -69,6 +78,20 @@ export function parseTriage(body: string | null | undefined, people: string[]): 
     area: typeof j.area === 'string' && j.area in AREAS ? (j.area as Area) : 'altele',
     critical: j.critical !== false, // la dubiu: la coordonatori
     named: people.find((n) => n.toLowerCase() === str(j.named, 100).toLowerCase()) ?? null,
+    needs: parseNeeds(j.needs),
+  };
+}
+
+/** `needs` din răspunsul modelului: abilitățile doar din SKILLS, limbile doar coduri de 2 litere, kg 0-200. */
+export function parseNeeds(v: unknown): Needs {
+  if (!v || typeof v !== 'object') return NO_NEEDS;
+  const n = v as Record<string, unknown>;
+  const list = (x: unknown) => (Array.isArray(x) ? x.filter((s): s is string => typeof s === 'string').map((s) => s.trim().toLowerCase()) : []);
+  const kg = typeof n.carry_kg === 'number' && Number.isFinite(n.carry_kg) ? Math.min(200, Math.max(0, Math.round(n.carry_kg))) : 0;
+  return {
+    carry_kg: kg,
+    skills: [...new Set(list(n.skills).filter((s) => (SKILLS as readonly string[]).includes(s)))],
+    languages: [...new Set(list(n.languages).filter((s) => /^[a-z]{2}$/.test(s) && s !== 'ro'))],
   };
 }
 
