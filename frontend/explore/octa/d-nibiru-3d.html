@@ -32,6 +32,7 @@
   .opill { transform: translateY(-4px); padding: 3px 8px; border-radius: 999px; background: #120a10; border: 1px solid rgb(255 255 255 / .55); color: #fff; font: 800 12px var(--text); white-space: nowrap; }
   .badge3 { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #7B2D6B; border: 1.5px solid #fff; color: #fff; font: 800 13px var(--text); box-shadow: 0 2px 6px rgb(0 0 0 / .3); }
   .acc { padding: 2px 6px; border-radius: 3px; background: #4A1D40; color: #fff; font: 800 9px sans-serif; letter-spacing: .08em; white-space: nowrap; }
+  .note { position: fixed; z-index: 10; right: 84px; bottom: 26px; font: 500 11px var(--text); color: #fff; background: rgb(0 0 0 / .55); padding: 4px 8px; border-radius: 8px; }
   .loading { position: fixed; inset: 0; display: grid; place-items: center; font: 700 16px var(--text); color: var(--ink-2); z-index: 5; pointer-events: none; }
 </style>
 </head>
@@ -64,6 +65,20 @@
   // ---------- data (identical to 2D) ----------
   const W = await loadWorld()
   const { P, map } = W
+  // official map vector model (local, gitignored); falls back to the procedural drawing when missing
+  const off = await fetch('./local/nibiru-official.geojson').then((r) => r.json()).catch(() => null)
+  const OF = { surf: [], bld: [], prop: [] }
+  for (const f of off?.features || []) {
+    const p = f.properties || {}, g = f.geometry
+    try {
+      if (g.type === 'Point') { const c = P(g.coordinates); if (isFinite(c[0] + c[1])) OF.prop.push({ ...p, xy: c }); continue }
+      const ring = g.coordinates[0].map(P) // a flat ring throws here and is skipped
+      if (ring.length < 3 || ring.some((q) => !isFinite(q[0] + q[1]))) continue
+      ;(p.kind === 'surface' ? OF.surf : OF.bld).push({ p, ring })
+    } catch { /* malformed geometry */ }
+  }
+  const HAVE = OF.bld.length > 0
+  const OFB = HAVE ? (() => { const pts = [...OF.bld.flatMap((b) => b.ring), ...OF.prop.map((p) => p.xy)]; return { x0: Math.min(...pts.map((p) => p[0])) - 30, x1: Math.max(...pts.map((p) => p[0])) + 30, y0: Math.min(...pts.map((p) => p[1])) - 30, y1: Math.max(...pts.map((p) => p[1])) + 110 } })() : null
   const Z = Object.fromEntries(W.zones.map((f) => [f.properties.id, { p: f.properties, ring: f.geometry.coordinates[0].map(P), c: P(f.properties.centroid) }]))
   const fpRing = Z['zone:fun-park'].ring
   const A = W.assets.filter((a) => a.geometry.type === 'Point').map((a) => ({ ...a.properties, xy: P(a.geometry.coordinates) })).filter((a) => !inPoly(fpRing, ...a.xy))
@@ -125,7 +140,7 @@
   const lineSegs = (pts) => pts.slice(1).map((p, i) => [pts[i], p])
 
   // ---------- board / ground ----------
-  const X0 = -600, Z0 = -500, Z1 = 365
+  const X0 = HAVE ? OFB.x0 : -600, Z0 = HAVE ? OFB.y0 : -500, Z1 = HAVE ? OFB.y1 : 365
   const X1 = Math.max(...shore.filter((p) => p[1] > Z0 && p[1] < Z1).map((p) => p[0])) + 90
   const matGround = mat('#A6E98A', '#1c3526'), matSide = mat('#E9C9B5', '#1b1514')
   {
@@ -133,7 +148,7 @@
     const m = new THREE.Mesh(g, [matSide, matSide, matGround, matSide, matSide, matSide]); m.receiveShadow = true; scene.add(m)
     // lawn blobs (same R draws as 2D)
     const matLawn = mat('#8FDB76', '#27442f')
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < (HAVE ? 0 : 26); i++) {
       const cx = -600 + R() * 1100, cy = -520 + R() * 900, r = 40 + R() * 90, pts = Array.from({ length: 9 }, (_, j) => { const a = (j / 9) * 6.283, rr = r * (0.7 + R() * 0.5); return new THREE.Vector2(cx + Math.cos(a) * rr * 1.4, -(cy + Math.sin(a) * rr)) })
       const sh = new THREE.Shape(new THREE.SplineCurve([...pts, pts[0]]).getPoints(60)); const gg = new THREE.ShapeGeometry(sh); gg.rotateX(-Math.PI / 2); gg.translate(0, 0.08, 0)
       const mm = new THREE.Mesh(gg, matLawn); mm.receiveShadow = true; scene.add(mm)
@@ -177,7 +192,7 @@
   const matRoad = mat('#E4E2DE', '#222222'), matDash = mat('#ffffff', '#454545')
   strip(lineSegs(dn39), 22, 0.7, 0.4, matRoad); strip(lineSegs(costin), 15, 0.7, 0.4, matRoad)
   for (const [line, w] of [[dn39, 22], [costin, 15]]) { const dl = densify(line, 9), ds = []; for (let i = 0; i + 1 < dl.length; i += 2) { const a = dl[i], b = dl[i + 1]; ds.push({ x: (a[0] + b[0]) / 2, y: 0.78, z: (a[1] + b[1]) / 2, sx: dist(a, b) * 0.9, sy: 0.15, sz: 0.7, ry: -Math.atan2(b[1] - a[1], b[0] - a[0]) }) } inst(BOX, matDash, ds, { cast: false }) }
-  {
+  if (!HAVE) {
     strip(lineSegs(railD), 9, 0.85, 0.4, mat('#D4D0CA', '#262524'))
     const dl = densify(railD, 2.6), sl = []
     for (let i = 0; i + 1 < dl.length; i++) { const a = dl[i], b = dl[i + 1]; sl.push({ x: a[0], y: 1.05, z: a[1], sx: 0.9, sy: 0.35, sz: 5.4, ry: -Math.atan2(b[1] - a[1], b[0] - a[0]) }) }
@@ -190,6 +205,7 @@
   const KC = { stage: ['#EBDACA', '#34302b'], plaza: ['#EBDACA', '#34302b'], gate: ['#EBDACA', '#34302b'], medical: ['#EBDACA', '#34302b'], food: ['#F7CFE4', '#4a2c3e'], bar: ['#F7CFE4', '#4a2c3e'], sponsor: ['#F7CFE4', '#4a2c3e'], leisure: ['#8FDB76', '#1a3324'], camping: ['#9BE07F', '#183222'], beach: ['#F4E7C8', '#2a2518'], path: ['#F6EADB', '#2c2824'], backstage: ['#7B2D6B', '#5B2250'], vip: ['#E7B9DD', '#4b2f48'], parking: ['#DAD6D2', '#262625'], transport: ['#DAD6D2', '#262625'] }
   const zmat = {}, zoneList = Object.values(Z).sort((a, b) => b.p.area_m2 - a.p.area_m2)
   zoneList.forEach((z, i) => {
+    if (HAVE) return
     const key = z.p.id === 'zone:golden-circle' ? 'golden' : z.p.kind
     zmat[key] ||= mat(...(key === 'golden' ? ['#F2D5E3', '#3a2c38'] : KC[key] || KC.stage))
     z.top = B.zone(i)
@@ -200,20 +216,24 @@
   const lc = asset('asset:level-crossing')?.xy, g0 = asset('asset:gate-north-main').xy, bus = Z['zone:bus-terminal'].c
   const access = lc ? [bus, [bus[0] + 40, bus[1] + 25], lc, [g0[0] + 14, g0[1] - 4], g0] : []
   const aSegs = graph.edges.map(([a, b]) => [nodes[a], nodes[b]])
-  strip(aSegs, 8.6, B.obj + 0.1, 0.5, mat('#D6BA98', '#120f0c')); strip(lineSegs(access), 11.5, B.obj + 0.1, 0.5, mat('#D6BA98', '#120f0c'))
-  strip(aSegs, 6.4, B.obj + 0.3, 0.3, mat('#FFF4E4', '#403830')); strip(lineSegs(access), 9.2, B.obj + 0.3, 0.3, mat('#FFF4E4', '#403830'))
+  if (!HAVE) {
+    strip(aSegs, 8.6, B.obj + 0.1, 0.5, mat('#D6BA98', '#120f0c')); strip(lineSegs(access), 11.5, B.obj + 0.1, 0.5, mat('#D6BA98', '#120f0c'))
+    strip(aSegs, 6.4, B.obj + 0.3, 0.3, mat('#FFF4E4', '#403830')); strip(lineSegs(access), 9.2, B.obj + 0.3, 0.3, mat('#FFF4E4', '#403830'))
+  }
   const Y = B.obj + 0.35 // standing surface
   if (lc) { const bm = mat('#E0157A', '#9a0f55'), wm = mat('#fff', '#999'); for (const s of [-1, 1]) for (let i = 0; i < 6; i++) box(1.4, 2.5, 1.4, i % 2 ? wm : bm, lc[0] + s * 7, Y + i * 2.5 * 0 + 0, lc[1] - 6 + i * 2.4, scene) }
 
   // ---------- parking: cars, heliport, buses ----------
   let heli
   {
-    const z = Z['zone:parking'], b = bbox(z.ring); heli = asset('asset:helipad')?.xy || [b.x0 + 110, b.y1 - 60]; const bz = Z['zone:bus-terminal'].ring
+    const offR = (re) => OF.bld.filter((q) => re.test(q.p.name || '')).map((q) => q.ring)
+    const pks = HAVE && offR(/^Parking/).length ? offR(/^Parking/) : [Z['zone:parking'].ring]
+    const z = { ring: pks[0] }, b = bbox(Z['zone:parking'].ring); heli = asset('asset:helipad')?.xy || [b.x0 + 110, b.y1 - 60]; const bz = HAVE && offR(/^Bus Stop/)[0] || Z['zone:bus-terminal'].ring
     const cols = ['#F8A8D2', '#FFFFFF', '#CFCBC7', '#E0157A'], cars = []
-    for (let y = b.y0 + 12; y < b.y1; y += 30) for (const dy of [0, 8.5]) for (let x = b.x0 + 6; x < b.x1; x += 5.4) {
-      if (!inside(z.ring, x, y + dy, 5) || dist(heli, [x, y + dy]) < 30 || inPoly(bz, x, y + dy) || R() > 0.5) continue
+    for (const ring of pks) { const b = bbox(ring); for (let y = b.y0 + 12; y < b.y1; y += 30) for (const dy of [0, 8.5]) for (let x = b.x0 + 6; x < b.x1; x += 5.4) {
+      if (!inside(ring, x, y + dy, 5) || dist(heli, [x, y + dy]) < 30 || inPoly(bz, x, y + dy) || R() > 0.5) continue
       cars.push({ x: x + 1.5, y: Y + 0.95, z: y + dy + 3.2, c: cols[Math.floor(R() * R() * 4)] })
-    }
+    } }
     inst(new RoundedBoxGeometry(3, 1.3, 6.4, 3, 0.55), new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.15 }), cars)
     inst(new RoundedBoxGeometry(2.5, 1.1, 3.2, 3, 0.45), new THREE.MeshStandardMaterial({ color: '#2a1d30', roughness: 0.2, metalness: 0.4 }), cars.map((c) => ({ ...c, y: c.y + 1.05, z: c.z - 0.2, c: null })), { cast: false })
     // heliport
@@ -233,7 +253,7 @@
 
   // ---------- camping tents (same grid + R draws) ----------
   {
-    const z = Z['zone:camping'], b = bbox(z.ring), cs = ['#F06EB6', '#E9CFA9', '#F7F0E4', '#E0157A'], tents = []
+    const z = { ring: HAVE && OF.bld.find((q) => q.p.name === 'Camping')?.ring || Z['zone:camping'].ring }, b = bbox(z.ring), cs = ['#F06EB6', '#E9CFA9', '#F7F0E4', '#E0157A'], tents = []
     for (let r = 0, y = b.y0 + 12; y < b.y1 - 6; y += 10.5, r++) { if (r % 4 === 3) continue; for (let x = b.x0 + 8; x < b.x1; x += 7.6) { if (!inside(z.ring, x, y, 7) || R() > 0.88) continue; const c = (r % 2 + (R() > 0.7 ? 1 : 0)) % 2 ? Math.floor(R() * 4) : r % 2; tents.push({ x: x + 2.6, y: Y, z: y + 3.4, c: cs[c] }) } }
     const sh = new THREE.Shape([new THREE.Vector2(-2.9, 0), new THREE.Vector2(2.9, 0), new THREE.Vector2(0, 3.6)]); const tg = new THREE.ExtrudeGeometry(sh, { depth: 6.6, bevelEnabled: false }); tg.translate(0, 0, -3.3)
     inst(tg, new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }), tents)
@@ -244,8 +264,10 @@
   {
     const z = Z['zone:fun-park'], b = bbox(z.ring), placed = []
     const put = (r) => { for (let t = 0; t < 4000; t++) { const x = b.x0 + R() * (b.x1 - b.x0), y = b.y0 + R() * (b.y1 - b.y0); if (inside(z.ring, x, y, r + 2) && placed.every((q) => dist(q, [x, y]) > q[2] + r + 2.5)) { placed.push([x, y, r]); return [x, y] } } return null }
-    const ferris = put(13), car = put(9)
-    const pl = [['#F2A33A', '#B8651A', 7, 0], ['#EE5FA8', '#A81E67', 7.5, 0], ['#C9A15A', '#6B4A1C', 6.5, 1], ['#7FB6C8', '#3F7A8A', 5.5, 1], ['#9AD0DA', '#4E8E9C', 5, 1], ['#8B3A3A', '#3A1515', 6, 0], ['#F2C14E', '#B07A12', 5, 0], ['#D9A7E6', '#8A4FA0', 5.5, 2]]
+    const wheel = HAVE && OF.bld.find((q) => q.p.model === 'wheel'), wc = wheel && bbox(wheel.ring)
+    const ferris = HAVE ? (wheel ? [(wc.x0 + wc.x1) / 2, (wc.y0 + wc.y1) / 2] : null) : put(13), car = HAVE ? null : put(9)
+    const shade = (hex, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('')
+    const pl = HAVE ? OF.prop.filter((q) => q.type === 'sphere').map((q, i) => { const c = q.color || '#cc88cc'; return [c, shade(c, 0.55), (q.height_m || 3) * 1.25, c.toLowerCase() === '#d9b87c' ? 2 : i % 2, q.xy] }) : [['#F2A33A', '#B8651A', 7, 0], ['#EE5FA8', '#A81E67', 7.5, 0], ['#C9A15A', '#6B4A1C', 6.5, 1], ['#7FB6C8', '#3F7A8A', 5.5, 1], ['#9AD0DA', '#4E8E9C', 5, 1], ['#8B3A3A', '#3A1515', 6, 0], ['#F2C14E', '#B07A12', 5, 0], ['#D9A7E6', '#8A4FA0', 5.5, 2]]
     const planetTex = (c1, c2, band, seed) => {
       const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const g = cv.getContext('2d'), r = rng(seed)
       g.fillStyle = c1; g.fillRect(0, 0, 256, 128)
@@ -254,8 +276,8 @@
       if (!band) for (let i = 0; i < 18; i++) { g.fillStyle = c2 + '66'; g.beginPath(); g.ellipse(r() * 256, r() * 128, 6 + r() * 14, 4 + r() * 8, 0, 0, 7); g.fill() }
       const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return t
     }
-    pl.forEach(([c1, c2, r, band], i) => {
-      const p = put(r); if (!p) return; const rr = r * 1.15
+    pl.forEach(([c1, c2, r, band, pos], i) => {
+      const p = pos || put(r); if (!p) return; const rr = pos ? r : r * 1.15
       const m = new THREE.Mesh(new THREE.SphereGeometry(rr, 40, 24), new THREE.MeshStandardMaterial({ map: planetTex(c1, c2, band, 11 + i), roughness: 0.55 })); m.position.set(p[0], Y + rr, p[1]); m.rotation.y = i; m.castShadow = true; m.receiveShadow = true; scene.add(m)
       if (band === 2) { // Saturn ring
         const rc = document.createElement('canvas'); rc.width = 256; rc.height = 1; const g = rc.getContext('2d'); const gr = g.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, '#0000'); gr.addColorStop(0.15, '#F4DDF8'); gr.addColorStop(0.5, '#C99AD6'); gr.addColorStop(0.7, '#F4DDF8'); gr.addColorStop(1, '#0000'); g.fillStyle = gr; g.fillRect(0, 0, 256, 1)
@@ -263,9 +285,10 @@
         const ring = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ map: Object.assign(new THREE.CanvasTexture(rc), { colorSpace: THREE.SRGBColorSpace }), side: THREE.DoubleSide, transparent: true, roughness: 0.6 })); ring.rotation.x = -Math.PI / 2 + 0.35; ring.rotation.y = 0.3; ring.position.copy(m.position); ring.castShadow = true; scene.add(ring)
       }
     })
+    if (HAVE) for (const q of OF.prop.filter((q) => q.type === 'dome')) { const r = q.height_m || 6, c = q.color || '#f353e6', m = new THREE.Mesh(new THREE.SphereGeometry(r, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), mat(c, shade(c, 0.6))); m.position.set(q.xy[0], Y, q.xy[1]); m.castShadow = m.receiveShadow = true; scene.add(m) }
     const pm = mat('#E0157A', '#a30f5c'), pm2 = mat('#F48CC4', '#8a4a6c'), pm3 = mat('#7B2D6B', '#4a1d40')
     if (ferris) { // ferris wheel, wheel plane faces south (the default camera)
-      const [x, y] = ferris, gr = new THREE.Group(); gr.position.set(x, Y, y); gr.scale.setScalar(1.3); scene.add(gr)
+      const [x, y] = ferris, gr = new THREE.Group(); gr.position.set(x, Y, y); gr.scale.setScalar(HAVE ? Math.max(0.8, (Math.max(wc.x1 - wc.x0, wc.y1 - wc.y0) / 2 + 3) / 13) : 1.3); scene.add(gr)
       const R0 = 13, hub = 16.5
       for (const s of [-2.2, 2.2]) for (const t of [-1, 1]) { const l = box(0.9, hub + 1, 0.9, pm3, s, 0, 0, gr); l.position.set(s, hub / 2, 0); l.position.x = s * 0 + t * 3.0; l.position.z = s; l.rotation.z = -t * 0.18 }
       const wheel = new THREE.Group(); wheel.position.y = hub; gr.add(wheel)
@@ -292,7 +315,7 @@
   }
 
   // ---------- sports court, plaza, medical, backstage ----------
-  {
+  if (!HAVE) {
     const sc = Z['zone:sports-court'], b = bbox(sc.ring), w = (b.x1 - b.x0) * 0.4, h = (b.y1 - b.y0) * 0.6
     const blue = mat('#3F74D8', '#244584'), orange = mat('#F0883A', '#8f5224'), line = mat('#fff', '#999')
     box(w, 0.3, h, blue, sc.c[0] - w / 2 - 2, Y, sc.c[1], scene, false); box(w, 0.3, h, orange, sc.c[0] + w / 2 + 2, Y, sc.c[1], scene, false)
@@ -312,16 +335,15 @@
   const accents = [] // emissive materials that glow at night
   const glow = (m, hex, k = 1.4) => { accents.push(m); onTheme(() => { m.emissive.set(hex); m.emissiveIntensity = night() ? k : 0 }) }
   glow(bld2, '#E0157A')
-  {
+  if (!HAVE) {
     const k = { food_stall: ['#F48CC4', 4.8, 3.6], bar: ['#E0157A', 5.5, 4.5], toilet_block: ['#7B2D6B', 6.5, 3.2], info_point: ['#F48CC4', 4, 4], medical_point: ['#7B2D6B', 4, 4], atm: ['#E0157A', 2.6, 2.6] }
     const bodies = [], roofs = []
     for (const a of A) { const s = k[a.asset_kind]; if (!s) continue; const w = s[1] * 1.5, d = s[2] * 1.5; bodies.push({ x: a.xy[0], y: Y + 1.9, z: a.xy[1], sx: w, sy: 3.8, sz: d, c: s[0] }); roofs.push({ x: a.xy[0], y: Y + 4.1, z: a.xy[1], sx: w + 0.9, sy: 0.6, sz: d + 0.9 }) }
     inst(BOX, new THREE.MeshStandardMaterial({ roughness: 0.8 }), bodies); const roofM = mat('#FFC4E3', '#a56a8a'); glow(roofM, '#ff5fb0', 0.45); inst(BOX, roofM, roofs)
   }
   const stagePts = []
-  for (const a of A.filter((q) => q.asset_kind === 'stage_structure')) {
-    const z = Z[a.zone], w = a.width_m || 44, d = a.depth_m || 18, ang = Math.atan2(z.c[1] - a.xy[1], z.c[0] - a.xy[0]) - Math.PI / 2
-    const g = new THREE.Group(); g.position.set(a.xy[0], Y, a.xy[1]); g.rotation.y = -ang; g.scale.setScalar(1.3); scene.add(g) // local +z faces the crowd
+  const stageAt = (px, pz, w, d, ang, sc, zone) => {
+    const g = new THREE.Group(); g.position.set(px, Y, pz); g.rotation.y = -ang; g.scale.setScalar(sc); scene.add(g) // local +z faces the crowd
     const led = new THREE.MeshStandardMaterial({ color: '#ff5fb0', roughness: 0.3 }); onTheme(() => { led.emissive.set('#ff2f9a'); led.emissiveIntensity = night() ? 2.2 : 0.25 })
     box(w + 4, 2, d, bld3, 0, 0, 0, g)
     box(w * 0.96, 15, d * 0.36, bld, 0, 2, -d * 0.32, g)
@@ -331,8 +353,9 @@
     const truss = box(w + 4, 1, 1, bld3, 0, 18.4, d * 0.34, g); box(w + 4, 1, 1, bld3, 0, 20.2, d * 0.34 + 0.2, g)
     for (let i = 0; i < w / 4; i++) box(0.5, 2.6, 0.5, bld3, -w / 2 + 2 + i * 4, 18.2, d * 0.34, g, false)
     box(w * 0.9, 0.5, 2.2, mat('#fff', '#d6c6d0'), 0, 2, d / 2 - 0.4, g, false)
-    stagePts.push({ x: a.xy[0], z: a.xy[1], zone: a.zone })
+    stagePts.push({ x: px, z: pz, zone })
   }
+  if (!HAVE) for (const a of A.filter((q) => q.asset_kind === 'stage_structure')) { const z = Z[a.zone]; stageAt(a.xy[0], a.xy[1], a.width_m || 44, a.depth_m || 18, Math.atan2(z.c[1] - a.xy[1], z.c[0] - a.xy[0]) - Math.PI / 2, 1.3, a.zone) }
   // gates: small arches
   for (const a of A.filter((q) => q.asset_kind === 'gate')) { const g = new THREE.Group(); g.position.set(a.xy[0], Y, a.xy[1]); scene.add(g); for (const s of [-1, 1]) box(1.6, 7, 1.6, bld2, s * 6, 0, 0, g); box(14, 1.8, 2.2, bld2, 0, 7, 0, g) }
 
@@ -343,13 +366,15 @@
     const edge = (ring, off, step, p, test = treeOk, sign = 1) => { const c = mid(ring); for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length], len = dist(a, b), nx = (b[1] - a[1]) / (len || 1), ny = -(b[0] - a[0]) / (len || 1), s = ((a[0] + b[0]) / 2 - c[0]) * nx + ((a[1] + b[1]) / 2 - c[1]) * ny > 0 ? 1 : -1; for (let u = 0; u < len; u += step * (0.7 + R() * 0.6)) { const x = a[0] + ((b[0] - a[0]) * u) / len + nx * s * off * sign, y = a[1] + ((b[1] - a[1]) * u) / len + ny * s * off * sign; if (R() < p && test(x, y)) clump(x, y) } } }
     const venue = kinds('stage', 'food', 'bar', 'leisure', 'plaza', 'gate', 'backstage', 'medical', 'vip', 'sponsor').flatMap((z) => z.ring)
     const H = hull(venue)
-    edge(H, 9, 9, 0.95); edge(H, 19, 12, 0.55)
-    edge(Z['zone:parking'].ring, 5, 8, 0.7); edge(Z['zone:bus-terminal'].ring, 5, 9, 0.6, (x, y) => treeOk(x, y) && dist([x, y], heli) > 28)
-    edge(Z['zone:camping'].ring, 6, 11, 0.5); edge(fpRing, 5, 8, 0.45, (x, y) => !inPoly(fpRing, x, y) && !gates.some((g) => dist(g, [x, y]) < 24))
-    for (const [a, b] of graph.edges) { const len = dist(nodes[a], nodes[b]); if (len < 22) continue; const nx = (nodes[b][1] - nodes[a][1]) / len, ny = -(nodes[b][0] - nodes[a][0]) / len, s = R() > 0.5 ? 1 : -1; for (let u = 6; u < len - 6; u += 11 + R() * 8) { const x = nodes[a][0] + ((nodes[b][0] - nodes[a][0]) * u) / len + nx * s * 6.5, y = nodes[a][1] + ((nodes[b][1] - nodes[a][1]) * u) / len + ny * s * 6.5; if (R() < 0.38 && treeOk(x, y) && !inPoly(fpRing, x, y)) clump(x, y, 0.8) } }
+    if (!HAVE) { edge(H, 9, 9, 0.95); edge(H, 19, 12, 0.55) }
+    for (const r of HAVE ? OF.bld.filter((q) => /^Parking/.test(q.p.name || '')).map((q) => q.ring) : [Z['zone:parking'].ring]) edge(r, 5, 8, 0.7)
+    edge(Z['zone:bus-terminal'].ring, 5, 9, 0.6, (x, y) => treeOk(x, y) && dist([x, y], heli) > 28)
+    edge(HAVE && OF.bld.find((q) => q.p.name === 'Camping')?.ring || Z['zone:camping'].ring, 6, 11, 0.5); if (!HAVE) edge(fpRing, 5, 8, 0.45, (x, y) => !inPoly(fpRing, x, y) && !gates.some((g) => dist(g, [x, y]) < 24))
+    if (!HAVE) for (const [a, b] of graph.edges) { const len = dist(nodes[a], nodes[b]); if (len < 22) continue; const nx = (nodes[b][1] - nodes[a][1]) / len, ny = -(nodes[b][0] - nodes[a][0]) / len, s = R() > 0.5 ? 1 : -1; for (let u = 6; u < len - 6; u += 11 + R() * 8) { const x = nodes[a][0] + ((nodes[b][0] - nodes[a][0]) * u) / len + nx * s * 6.5, y = nodes[a][1] + ((nodes[b][1] - nodes[a][1]) * u) / len + ny * s * 6.5; if (R() < 0.38 && treeOk(x, y) && !inPoly(fpRing, x, y)) clump(x, y, 0.8) } }
     const hb = bbox(H), near = (x, y) => Math.min(...H.map((p) => dist(p, [x, y])))
-    for (let i = 0, n = 0; i < 6000 && n < 220; i++) { const x = hb.x0 - 60 + R() * (hb.x1 - hb.x0 + 120), y = hb.y0 - 60 + R() * (hb.y1 - hb.y0 + 120); if (!inPoly(H, x, y) && near(x, y) < 70 && treeOk(x, y) && signed(costin, [x, y]) > 6) { clump(x, y, 0.9); n++ } }
+    for (let i = 0, n = 0; i < (HAVE ? 0 : 6000) && n < 220; i++) { const x = hb.x0 - 60 + R() * (hb.x1 - hb.x0 + 120), y = hb.y0 - 60 + R() * (hb.y1 - hb.y0 + 120); if (!inPoly(H, x, y) && near(x, y) < 70 && treeOk(x, y) && signed(costin, [x, y]) > 6) { clump(x, y, 0.9); n++ } }
     for (const d of [16, -16]) offset(railD, d).forEach((p) => { if (R() < 0.3 && treeOk(p[0], p[1])) clump(p[0], p[1], 0.8) })
+    for (const q of OF.prop) if (q.type === 'tree') circles.push([q.xy[0], q.xy[1], (q.height_m || 2) * 2.2])
     const t1 = [], t2 = [], tr = [], rr = rng(7)
     for (const [x, y, r] of circles) {
       if (x < X0 + 4 || x > X1 - 4 || y < Z0 + 4 || y > Z1 - 4) continue
@@ -363,6 +388,55 @@
     inst(new THREE.CylinderGeometry(0.35, 0.55, 1, 6), mat('#8a5a3c', '#2c1d14'), tr)
   }
 
+  // ---------- official map: surfaces, rail, buildings ----------
+  if (HAVE) {
+    const SURF = { 'iarbă': ['#8FDB76', '#27442f', 1.0], 'beton': ['#DAD4CC', '#2a2827', 1.08], 'terasă': ['#EBD7BD', '#3a322b', 1.16], 'piațetă': ['#FBF2E6', '#4a423a', 1.24], 'alee': ['#F5E6D2', '#3b342d', 1.32], 'nisip': ['#F4E7C8', '#2a2518', 1.4] }
+    for (const [t, [zi, n, y]] of Object.entries(SURF)) { const m = mat(zi, n); for (const q of OF.surf.filter((q) => q.p.type === t)) { const o = new THREE.Mesh(flat(q.ring, y), m); o.receiveShadow = true; scene.add(o) } }
+    const sine = OF.surf.find((q) => q.p.type === 'sine')
+    if (sine) { // ballast polygon + centreline (principal axis) for sleepers and rails
+      add(flat(sine.ring, 1.5), mat('#D4D0CA', '#262524'))
+      const c = mid(sine.ring); let sxx = 0, sxy = 0, syy = 0
+      sine.ring.forEach((p) => { sxx += (p[0] - c[0]) ** 2; sxy += (p[0] - c[0]) * (p[1] - c[1]); syy += (p[1] - c[1]) ** 2 })
+      const th = 0.5 * Math.atan2(2 * sxy, sxx - syy), u = [Math.cos(th), Math.sin(th)], nb = 36
+      const tt = sine.ring.map((p) => (p[0] - c[0]) * u[0] + (p[1] - c[1]) * u[1]), t0 = Math.min(...tt), t1 = Math.max(...tt), bins = Array.from({ length: nb }, () => [])
+      sine.ring.forEach((p, i) => bins[Math.min(nb - 1, Math.floor(((tt[i] - t0) / (t1 - t0)) * nb))].push(p))
+      const cl = bins.filter((b) => b.length).map((b) => mid(b)).sort((a, b) => b[1] - a[1]), rd = densify(cl, 30)
+      const dl = densify(rd, 2.6), sl = []
+      for (let i = 0; i + 1 < dl.length; i++) { const a = dl[i], b = dl[i + 1]; sl.push({ x: a[0], y: 1.75, z: a[1], sx: 0.9, sy: 0.35, sz: 5.4, ry: -Math.atan2(b[1] - a[1], b[0] - a[0]) }) }
+      inst(BOX, mat('#7C7570', '#3a3633'), sl, { cast: false })
+      const mr = mat('#9a9a9a', '#6a6a6a', { metalness: 0.5, roughness: 0.4 })
+      for (const o of [1.4, -1.4]) strip(lineSegs(offset(rd, o)), 0.55, 2.1, 0.3, mr)
+    }
+    const kindOf = (b) => {
+      const n = b.p.name || '', m = b.p.model
+      if (m === 'stage') return 'stage'; if (m === 'wheel') return 'wheel'; if (m === 'court_p' || m === 'court_b' || m === 'skate') return m
+      if (m === 'perimeter') return 'fence'; if (m === 'track') return 'track'; if (m === 'dedicat') return /Parking/.test(n) ? 'park' : 'bus'
+      if (n === 'Camping') return 'camp'
+      if (/^(Medical|Cort Medical)/.test(n)) return 'med'
+      if (/^(BAR|Cocktail|Ursus Beer|Tuborg)/i.test(n)) return 'bar'
+      if (/^(WC|Top-up|Tehnic|Depozitare|Backstage|Birou|Receptie|Help|Vending|MAI\b)/.test(n)) return 'util'
+      if (/^Poarta/.test(n)) return 'gate'
+      if (/Tower|LIDL|Hype|Fly Tower|Ultra VIP|Theater|Essence|The Fool|Red ?Bull|Ursus|Jagermeister|Enterprise|Kamalion|Colours|Rebound|House of|Mina|Hook|Ring Toss|Pendul|Love Beach|Blockbuster|Lobster|Sound Waves/i.test(n)) return 'spons'
+      return 'food'
+    }
+    const BM = { food: mat('#F48CC4', '#8a4a6c'), bar: bld3, spons: bld2, gate: bld2, util: mat('#C79ABD', '#4a2e45'), med: bld3 }
+    const FL = { park: ['#DAD6D2', '#262625', 1.4], bus: ['#DAD6D2', '#262625', 1.4], camp: ['#9BE07F', '#183222', 1.45], court_p: ['#3F74D8', '#244584', 1.6], court_b: ['#F0883A', '#8f5224', 1.6], skate: ['#BFD7EA', '#4a5a68', 1.55], track: ['#F7CFE4', '#4a2c3e', 1.55] }
+    const flatM = {}, fenceM = mat('#E0157A', '#a20f5f'), roofM = mat('#FCB0DA', '#a56a8a'); glow(roofM, '#ff5fb0', 0.4)
+    for (const b of OF.bld) {
+      const k = kindOf(b), n = b.p.name || '', h = b.p.height_m || 3.6, bb = bbox(b.ring), w = bb.x1 - bb.x0, d = bb.y1 - bb.y0, cxy = [(bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2]
+      if (k === 'stage') { // truss + LED screen facing `face`
+        const f = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }[b.p.face] || [0, 1], vert = f[0] !== 0, sw = vert ? d : w, sd = vert ? w : d, sc = Math.max(0.45, Math.min(1.3, sw / 40))
+        stageAt(cxy[0], cxy[1], sw / sc, sd / sc, Math.atan2(f[1], f[0]) - Math.PI / 2, sc, n)
+      } else if (k === 'wheel') { /* built in the fun-park block */ }
+      else if (FL[k]) { const [zi, nn, y] = FL[k]; flatM[k] ||= mat(zi, nn); add(slab(b.ring, Y + (y - 1.6) + 0.3, 0.3), flatM[k]); if (k === 'track') strip(lineSegs([...b.ring, b.ring[0]]), 0.7, Y + 1.2, 1.2, fenceM) }
+      else if (k === 'fence') strip(lineSegs([...b.ring, b.ring[0]]), 0.6, Y + 2.2, 2.2, fenceM)
+      else {
+        add(slab(b.ring, Y + h, h), BM[k] || BM.food, { cast: true })
+        add(slab(b.ring, Y + h + 0.3, 0.3), roofM, { cast: false })
+      }
+    }
+  }
+
   // ---------- ground text ----------
   const gtexts = []
   const groundText = (text, x, z, size, rotY = 0, y = Y + 0.6) => {
@@ -373,9 +447,11 @@
     m.rotation.x = -Math.PI / 2; m.rotation.z = -rotY; m.position.set(x, y, z); m.renderOrder = 5; scene.add(m); gtexts.push(paint); onTheme(paint)
   }
   const bt = Z['zone:bus-terminal'], par = Z['zone:parking'], cmp = Z['zone:camping']
+  const oc = (re) => { const q = OF.bld.filter((b) => re.test(b.p.name || '')).map((b) => ({ b, bb: bbox(b.ring) })).sort((a, b) => (b.bb.x1 - b.bb.x0) * (b.bb.y1 - b.bb.y0) - (a.bb.x1 - a.bb.x0) * (a.bb.y1 - a.bb.y0))[0]; return q && [(q.bb.x0 + q.bb.x1) / 2, (q.bb.y0 + q.bb.y1) / 2] } // label anchors from the official footprints
+  const cL = HAVE && oc(/^Camping$/) || [cmp.c[0], cmp.c[1] - 52], pL = HAVE && oc(/^Parking/) || [par.c[0] - 40, par.c[1] - 30], bL = HAVE && oc(/^Bus Stop/) || [bt.c[0] + 4, bt.c[1] - 52]
   const ang = Math.atan2(railD.at(-1)[1] - railD[0][1], railD.at(-1)[0] - railD[0][0])
   const at = (line, f) => line[Math.floor((line.length - 1) * f)]
-  groundText('CAMPING', cmp.c[0], cmp.c[1] - 52, 200); groundText('PARCARE', par.c[0] - 40, par.c[1] - 30, 160); groundText('HELIPORT', heli[0], heli[1] + 52, 160); groundText('STATIE\nAUTOBUZ', bt.c[0] + 4, bt.c[1] - 52, 150)
+  groundText('CAMPING', cL[0], cL[1] - (HAVE ? 22 : 0), 200); groundText('PARCARE', pL[0], pL[1], 160); groundText('HELIPORT', heli[0], heli[1] + 52, 160); groundText('STATIE\nAUTOBUZ', bL[0], bL[1], 150)
   groundText('DN 39', ...at(dn39, 0.52), 140, ang, Y); groundText('STR. EMIL COSTINESCU', ...at(costin, 0.66), 300, ang, Y); groundText('MAREA NEAGRA', ...at(offset(shore, -70), 0.55), 300, ang, Y)
 
   // ---------- html labels: badges, accesses ----------
@@ -407,9 +483,10 @@
     if (z.p.kind === 'path' || z.p.kind === 'beach') continue
     const o = occ[z.p.id], v = o ? o.people / o.capacity : null; if (v == null) continue
     const m = new THREE.Mesh(slab(z.ring, Y + 0.5, 0.5), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false })); m.userData = { z, v }; m.renderOrder = 3; scene.add(m); occMeshes.push(m)
+    if (HAVE) { const ln = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(z.ring.map((p) => new THREE.Vector3(p[0], Y + 1.1, p[1]))), new THREE.LineBasicMaterial({ transparent: true, opacity: 0.4 })); onTheme(() => ln.material.color.set(night() ? '#ffffff' : '#5a1446')); scene.add(ln); m.userData.ln = ln }
     if (v > 0.01 && z.p.area_m2 > 1200) { const py = LET[z.p.id] ? 30 : 0; const el = html('opill', Math.round(v * 100) + '%', z.c[0], Y + 12, z.c[1] + py); occPills.push(el) }
   }
-  const paintOcc = () => { const on = document.getElementById('occt').checked; for (const m of occMeshes) { const [c, a] = occColor(m.userData.v); m.material.color.copy(c); m.material.opacity = a; m.visible = on } occPills.forEach((p) => (p.visible = on, p.element.style.display = on ? '' : 'none')) }
+  const paintOcc = () => { const on = document.getElementById('occt').checked; for (const m of occMeshes) { const [c, a] = occColor(m.userData.v); m.material.color.copy(c); m.material.opacity = a; m.visible = on; if (m.userData.ln) m.userData.ln.visible = on } occPills.forEach((p) => (p.visible = on, p.element.style.display = on ? '' : 'none')) }
   const rings = []
   Object.entries(ib.entities || {}).filter(([, l]) => Z[l['incident.reported']?.payload.zone]).forEach(([id, l], i) => {
     const z = Z[l['incident.reported'].payload.zone], x = z.c[0] + (i % 3 - 1) * 14, y = z.c[1] + 30 + Math.floor(i / 3) * 10
@@ -444,15 +521,16 @@
   const view = (tx, tz, d, az = 0.0, pol = 0.85) => { controls.target.set(tx, 0, tz); camera.position.set(tx + Math.sin(az) * Math.sin(pol) * d, Math.cos(pol) * d, tz + Math.cos(az) * Math.sin(pol) * d); controls.update() }
   const fit = () => {
     const a = innerWidth / innerHeight, vf = (camera.fov * Math.PI) / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * a), pol = 0.85
-    const w = 1040, dep = 800 * Math.cos(pol) * 1.4 // wide, foreshortened depth
+    const w = HAVE ? (X1 - X0) * 0.68 : 1040, dep = (HAVE ? (Z1 - Z0) * 0.8 : 800) * Math.cos(pol) * 1.4 // wide, foreshortened depth
     const d = Math.max(w / 2 / Math.tan(hf / 2), (dep + 160) / 2 / Math.tan(vf / 2)) * 1.0
-    view(cx + 10, cz - 55, d * 1.06, 0, pol)
+    view(cx + 10, cz - 55 + (HAVE ? 110 : 0), d * 1.06, 0, pol)
   }
   const resize = () => { renderer.setSize(innerWidth, innerHeight, false); labelR.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix() }
 
   // ---------- UI ----------
   const ui = document.createElement('div')
   ui.innerHTML = `<div class="ui tl"><div class="pillbtn" role="group" aria-label="Tema"><button id="tz">Zi</button><button id="tn">Noapte</button></div><label class="chk"><input type="checkbox" id="occt" checked> Ocupare</label><div class="pillbtn"><a id="l2d" href="./d-nibiru.html">2D</a><a aria-pressed="true">3D</a></div></div>
+    ${HAVE ? '' : '<div class="note">harta oficială lipsește: rulează twin/tools/extract_official_map.py</div>'}
     <div class="ui tr">Nibiru · Beach, Please! 2027</div>
     <div class="ui legend"><b>Locații</b>${Object.entries(LET).map(([id, l]) => `<span><i>${l}</i>${esc(Z[id].p.name)}</span>`).join('')}</div>
     <div class="ui zoom"><button id="zi" aria-label="Mărește">+</button><button id="zo" aria-label="Micșorează">−</button><button id="zf" aria-label="Încadrează" style="font-size:20px">⤢</button></div>`

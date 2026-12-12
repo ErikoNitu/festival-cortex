@@ -12,12 +12,14 @@
     --road: #E4E2DE; --roadline: #fff; --rail: #8E8E8E; --sleeper: #7C7570; --bld: #F48CC4; --bld2: #E0157A; --bld3: #7B2D6B;
     --plum: #7B2D6B; --asph: #DAD6D2; --tree1: #4E9A3E; --tree2: #76C15A; --treesh: rgb(30 80 30 / .32); --label: #3A1030; --labstroke: rgb(255 255 255 / .6);
     --foodtint: #F7CFE4; --camp: #9BE07F; --vip: #E7B9DD; --occlo: 123 45 107; --pinring: #fff;
+    --terr: #EBD7BD; --conc: #DAD4CC; --plaza: #FBF2E6; --alley: #F5E6D2; --util: #C79ABD; --occline: rgb(90 20 70 / .4);
   }
   .noapte {
-    --ground: #0E1510; --lawn2: #132018; --paved: #2A2723; --edge: #1B1916; --sand: #1C1A14; --sea: #0A1620; --wave: #1B3A4D;
+    --ground: #0E1510; --lawn2: #17291D; --paved: #2A2723; --edge: #1B1916; --sand: #1C1A14; --sea: #0A1620; --wave: #1B3A4D;
     --road: #1A1A1A; --roadline: #3a3a3a; --rail: #555; --sleeper: #2D2A28; --bld: #7A3560; --bld2: #B0125F; --bld3: #4A1D40;
     --plum: #5B2250; --asph: #1D1D1C; --tree1: #16301C; --tree2: #1F3F25; --treesh: rgb(0 0 0 / .4); --label: rgb(255 255 255 / .66); --labstroke: #050505;
     --foodtint: #3A2433; --camp: #112019; --vip: #3B2438; --occlo: 255 255 255; --pinring: #0C0D0C;
+    --terr: #3A322B; --conc: #2A2827; --plaza: #4A423A; --alley: #3B342D; --util: #4A2E45; --occline: rgb(255 255 255 / .35);
   }
   body.zi::after { display: none; }
   svg#m { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; user-select: none; }
@@ -40,6 +42,15 @@
   .z-golden-circle { fill: color-mix(in srgb, var(--foodtint) 70%, var(--paved)); }
   .alley-c { fill: none; stroke: var(--edge); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
   .alley { fill: none; stroke: var(--paved); stroke-width: 5.2; stroke-linecap: round; stroke-linejoin: round; }
+  .o-grass path { fill: var(--lawn2); } .o-terr path { fill: var(--terr); } .o-conc path { fill: var(--conc); } .o-plaza path { fill: var(--plaza); } .o-alley path { fill: var(--alley); } .o-sand path { fill: var(--sand); }
+  .o-rail { fill: var(--road); }
+  .k-food { fill: var(--bld); } .k-bar { fill: var(--bld3); } .k-spons, .k-gate, .k-stage { fill: var(--bld2); } .k-util { fill: var(--util); } .k-med { fill: var(--bld3); }
+  .k-wheel { fill: var(--plaza); } .k-camp { fill: var(--camp); stroke: var(--lawn2); stroke-width: 1.5; } .k-park, .k-bus { fill: var(--asph); } .k-skate { fill: #BFD7EA; } .k-court_p { fill: #3F74D8; stroke: #fff; stroke-width: .6; } .k-court_b { fill: #F0883A; stroke: #fff; stroke-width: .6; }
+  .k-fence { fill: none; stroke: var(--bld2); stroke-width: 1.1; stroke-dasharray: 3 2; } .k-track { fill: var(--foodtint); fill-opacity: .55; stroke: var(--bld); stroke-width: .8; }
+  .bstroke { stroke: rgb(0 0 0 / .18); stroke-width: .35; }
+  .lab.t { font-size: 9px; letter-spacing: .01em; font-weight: 600; stroke-width: 2.4px; }
+  .note { position: fixed; z-index: 10; right: 84px; bottom: 26px; font: 500 11px var(--text); color: #fff; background: rgb(0 0 0 / .55); padding: 4px 8px; border-radius: 8px; }
+  svg.have .occ { stroke: var(--occline); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
   .t-sh { fill: var(--treesh); } .t-1 { fill: var(--tree1); } .t-2 { fill: var(--tree2); }
   .bld { fill: var(--bld); } .bld2 { fill: var(--bld2); } .bld3 { fill: var(--bld3); } .shadow { fill: rgb(0 0 0 / .16); }
   .noapte #planets, .noapte .tents, .noapte .cars { filter: brightness(.62) saturate(.8); }
@@ -102,6 +113,19 @@
   // ---------- data ----------
   const W = await loadWorld()
   const { P, map } = W
+  // official map vector model (local, gitignored); falls back to the procedural drawing when missing
+  const off = await fetch('./local/nibiru-official.geojson').then((r) => r.json()).catch(() => null)
+  const OF = { surf: [], bld: [], prop: [] }
+  for (const f of off?.features || []) {
+    const p = f.properties || {}, g = f.geometry
+    try {
+      if (g.type === 'Point') { const c = P(g.coordinates); if (isFinite(c[0] + c[1])) OF.prop.push({ ...p, xy: c }); continue }
+      const ring = g.coordinates[0].map(P) // a flat ring throws here and is skipped
+      if (ring.length < 3 || ring.some((q) => !isFinite(q[0] + q[1]))) continue
+      ;(p.kind === 'surface' ? OF.surf : OF.bld).push({ p, ring })
+    } catch { /* malformed geometry */ }
+  }
+  const HAVE = OF.bld.length > 0
   const Z = Object.fromEntries(W.zones.map((f) => [f.properties.id, { p: f.properties, ring: f.geometry.coordinates[0].map(P), c: P(f.properties.centroid) }]))
   const fpRing = W.zones.find((f) => f.properties.id === 'zone:fun-park').geometry.coordinates[0].map(P)
   // assets dropped inside the fun park would sit on the rides, so they are left out of the drawing
@@ -125,9 +149,9 @@
   const dn39 = offset(railD, dnD), costin = offset(railD, -costD), shore = offset(railD, -seaD, 7, 1)
 
   // ---------- layers ----------
-  const L = {}
+  const L = { fun: '', misc: '', kiosks: '', stages: '', off: '', offP: '' }
   // ground + lawn patches
-  L.ground = `<rect class="ground" x="-1400" y="-1400" width="3200" height="2800"/>` + Array.from({ length: 26 }, () => {
+  L.ground = `<rect class="ground" x="-1400" y="-1400" width="3200" height="2800"/>` + Array.from({ length: HAVE ? 0 : 26 }, () => {
     const cx = -600 + R() * 1100, cy = -520 + R() * 900, r = 40 + R() * 90, pts = Array.from({ length: 9 }, (_, i) => { const a = (i / 9) * 6.283, rr = r * (0.7 + R() * 0.5); return [cx + Math.cos(a) * rr * 1.4, cy + Math.sin(a) * rr] })
     return `<path class="patch" d="${D(pts, true)}" opacity=".35" stroke="var(--lawn2)" stroke-width="30" stroke-linejoin="round"/>`
   }).join('')
@@ -139,24 +163,26 @@
   L.roads = `<path class="road" stroke-width="22" d="${D(dn39)}"/><path class="roadline" d="${D(dn39)}"/>` +
     `<path class="road" stroke-width="15" d="${D(costin)}"/><path class="roadline" d="${D(costin)}"/>`
   // railway: ballast, sleepers, two rails
-  L.rail = `<path class="ballast" d="${D(railD)}"/><path class="sleepers" d="${D(railD)}"/><path class="rail" d="${D(offset(railD, 1.4))}"/><path class="rail" d="${D(offset(railD, -1.4))}"/>`
+  L.rail = HAVE ? '' : `<path class="ballast" d="${D(railD)}"/><path class="sleepers" d="${D(railD)}"/><path class="rail" d="${D(offset(railD, 1.4))}"/><path class="rail" d="${D(offset(railD, -1.4))}"/>`
   // zones by kind (biggest first)
-  L.zones = Object.values(Z).sort((a, b) => b.p.area_m2 - a.p.area_m2).map((z) => `<path class="zone z-${z.p.kind} z-${z.p.id.slice(5)}" d="${D(z.ring, true)}"/>`).join('')
+  L.zones = HAVE ? '' : Object.values(Z).sort((a, b) => b.p.area_m2 - a.p.area_m2).map((z) => `<path class="zone z-${z.p.kind} z-${z.p.id.slice(5)}" d="${D(z.ring, true)}"/>`).join('')
   // alleys from the walk graph
   const alleys = graph.edges.map(([a, b]) => `M${f1(nodes[a][0])} ${f1(nodes[a][1])}L${f1(nodes[b][0])} ${f1(nodes[b][1])}`).join('')
   const lc = asset('asset:level-crossing')?.xy, g0 = asset('asset:gate-north-main').xy, bus = Z['zone:bus-terminal'].c
   const access = lc ? D([bus, [bus[0] + 40, bus[1] + 25], lc, [g0[0] + 14, g0[1] - 4], g0]) : ''
-  L.alleys = `<path class="alley-c" d="${alleys}"/><path class="alley-c" stroke-width="10" d="${access}"/><path class="alley" d="${alleys}"/><path class="alley" stroke-width="8" d="${access}"/>`
+  L.alleys = HAVE ? '' : `<path class="alley-c" d="${alleys}"/><path class="alley-c" stroke-width="10" d="${access}"/><path class="alley" d="${alleys}"/><path class="alley" stroke-width="8" d="${access}"/>`
   if (lc) L.alleys += `<g transform="translate(${lc[0]} ${lc[1]})"><rect x="-7" y="-9" width="14" height="18" fill="none"/><path d="M-6 -7h12M-6 7h12" stroke="#E0157A" stroke-width="2" stroke-dasharray="1.6 1.6"/></g>`
 
   // parking cars
   {
-    const z = Z['zone:parking'], b = bbox(z.ring), heli = asset('asset:helipad')?.xy || [b.x0 + 110, b.y1 - 60], bz = Z['zone:bus-terminal'].ring
+    const offR = (re) => OF.bld.filter((q) => re.test(q.p.name || '')).map((q) => q.ring)
+    const pks = HAVE && offR(/^Parking/).length ? offR(/^Parking/) : [Z['zone:parking'].ring]
+    const z = { ring: pks[0] }, b = bbox(Z['zone:parking'].ring), heli = asset('asset:helipad')?.xy || [b.x0 + 110, b.y1 - 60], bz = HAVE && offR(/^Bus Stop/)[0] || Z['zone:bus-terminal'].ring
     const col = { '#F8A8D2': '', '#FFFFFF': '', '#CFCBC7': '', '#E0157A': '' }, ks = Object.keys(col)
-    for (let y = b.y0 + 12; y < b.y1; y += 30) for (const dy of [0, 8.5]) for (let x = b.x0 + 6; x < b.x1; x += 5.4) {
-      if (!inside(z.ring, x, y + dy, 5) || dist(heli, [x, y + dy]) < 30 || inPoly(bz, x, y + dy) || R() > 0.5) continue
+    for (const ring of pks) { const b = bbox(ring); for (let y = b.y0 + 12; y < b.y1; y += 30) for (const dy of [0, 8.5]) for (let x = b.x0 + 6; x < b.x1; x += 5.4) {
+      if (!inside(ring, x, y + dy, 5) || dist(heli, [x, y + dy]) < 30 || inPoly(bz, x, y + dy) || R() > 0.5) continue
       col[ks[Math.floor(R() * R() * 4)]] += rect(x, y + dy, 3, 6.4)
-    }
+    } }
     L.cars = `<g class="cars">` + ks.map((k) => `<path d="${col[k]}" fill="${k}" stroke="${k}" stroke-width=".6" stroke-linejoin="round"/>`).join('') + '</g>'
     // heliport
     L.heli = `<g transform="translate(${heli[0]} ${heli[1]})"><circle r="21" fill="var(--asph)" stroke="var(--edge)" stroke-width="2"/><circle r="16" fill="none" stroke="#fff" stroke-width="1.4" opacity=".8"/><text y="7" class="badgetx" style="font-size:20px;fill:var(--plum);" opacity=".9">H</text><path d="M-17 -10L17 10" stroke="var(--plum)" stroke-width="1.2" opacity=".6"/></g>`
@@ -168,12 +194,12 @@
   }
   // camping tents
   {
-    const z = Z['zone:camping'], b = bbox(z.ring), cs = ['#F06EB6', '#E9CFA9', '#F7F0E4', '#E0157A'], paths = cs.map(() => ''), ridge = []
+    const z = { ring: HAVE && OF.bld.find((q) => q.p.name === 'Camping')?.ring || Z['zone:camping'].ring }, b = bbox(z.ring), cs = ['#F06EB6', '#E9CFA9', '#F7F0E4', '#E0157A'], paths = cs.map(() => ''), ridge = []
     for (let r = 0, y = b.y0 + 12; y < b.y1 - 6; y += 10.5, r++) { if (r % 4 === 3) continue; for (let x = b.x0 + 8; x < b.x1; x += 7.6) { if (!inside(z.ring, x, y, 7) || R() > 0.88) continue; const c = (r % 2 + (R() > 0.7 ? 1 : 0)) % 2 ? Math.floor(R() * 4) : r % 2; paths[c] += rect(x, y, 5.2, 6.8); ridge.push(`M${f1(x + 2.6)} ${f1(y)}v6.8`) } }
     L.tents = `<g class="tents">` + cs.map((c, i) => `<path d="${paths[i]}" fill="${c}" stroke="${c}" stroke-width=".8" stroke-linejoin="round"/>`).join('') + `<path d="${ridge.join('')}" stroke="rgb(0 0 0 / .22)" stroke-width=".6" fill="none"/></g>`
   }
   // fun park: ferris wheel, carousel, planets
-  {
+  if (!HAVE) {
     const z = Z['zone:fun-park'], b = bbox(z.ring), placed = [], defs = []
     const put = (r) => { for (let t = 0; t < 4000; t++) { const x = b.x0 + R() * (b.x1 - b.x0), y = b.y0 + R() * (b.y1 - b.y0); if (inside(z.ring, x, y, r + 2) && placed.every((q) => dist(q, [x, y]) > q[2] + r + 2.5)) { placed.push([x, y, r]); return [x, y] } } return null }
     const ferris = put(13), car = put(9)
@@ -191,7 +217,7 @@
     L.fun = `<defs>${defs.join('')}</defs><g id="planets">${s}</g>`
   }
   // sports court, plaza roundabout, medical crosses
-  {
+  if (!HAVE) {
     const sc = Z['zone:sports-court']; let s = ''
     const b = bbox(sc.ring), w = (b.x1 - b.x0) * 0.4, h = (b.y1 - b.y0) * 0.6
     s += `<rect x="${f1(sc.c[0] - w - 2)}" y="${f1(sc.c[1] - h / 2)}" width="${f1(w)}" height="${f1(h)}" rx="1.5" fill="#3F74D8" stroke="#fff" stroke-width=".8"/><rect x="${f1(sc.c[0] + 2)}" y="${f1(sc.c[1] - h / 2)}" width="${f1(w)}" height="${f1(h)}" rx="1.5" fill="#F0883A" stroke="#fff" stroke-width=".8"/><path d="M${f1(sc.c[0] - w / 2 - 2)} ${f1(sc.c[1] - h / 2)}v${f1(h)}M${f1(sc.c[0] + w / 2 + 2)} ${f1(sc.c[1] - h / 2)}v${f1(h)}" stroke="#fff" stroke-width=".7"/>`
@@ -202,12 +228,12 @@
     L.misc = s
   }
   // small buildings from assets (kiosks, WC blocks, bars)
-  {
+  if (!HAVE) {
     const k = { food_stall: ['bld', 4.8, 3.6], bar: ['bld2', 5.5, 4.5], toilet_block: ['bld3', 6.5, 3.2], info_point: ['bld', 4, 4], medical_point: ['bld3', 4, 4], atm: ['bld2', 2.6, 2.6] }
     L.kiosks = A.filter((a) => k[a.asset_kind]).map((a) => { const [c, w0, h0] = k[a.asset_kind], w = w0 * 1.5, h = h0 * 1.5; return `<rect class="shadow" x="${f1(a.xy[0] - w / 2 + 0.8)}" y="${f1(a.xy[1] - h / 2 + 1.2)}" width="${w}" height="${h}" rx="1"/><rect class="${c}" x="${f1(a.xy[0] - w / 2)}" y="${f1(a.xy[1] - h / 2)}" width="${w}" height="${h}" rx="1"/>` }).join('')
   }
   // stage buildings
-  L.stages = A.filter((a) => a.asset_kind === 'stage_structure').map((a) => {
+  L.stages = HAVE ? '' : A.filter((a) => a.asset_kind === 'stage_structure').map((a) => {
     const z = Z[a.zone], w = a.width_m || 44, d = a.depth_m || 18, ang = (Math.atan2(z.c[1] - a.xy[1], z.c[0] - a.xy[0]) * 180) / Math.PI - 90
     const stripes = Array.from({ length: Math.floor(w / 5) }, (_, i) => `<rect x="${f1(-w / 2 + 2 + i * 5)}" y="${-d / 2 + 2}" width="2.4" height="${d * 0.62}" class="bld3" opacity=".75"/>`).join('')
     return `<g transform="translate(${f1(a.xy[0])} ${f1(a.xy[1])}) rotate(${f1(ang)})"><rect class="shadow" x="${-w / 2 + 3}" y="${-d / 2 + 4}" width="${w}" height="${d}" rx="3"/><rect x="${-w / 2 - 7}" y="${-d / 2 + 3}" width="9" height="${d * 0.7}" rx="2" class="bld"/><rect x="${w / 2 - 2}" y="${-d / 2 + 3}" width="9" height="${d * 0.7}" rx="2" class="bld"/><rect class="bld" x="${-w / 2}" y="${-d / 2}" width="${w}" height="${d}" rx="3"/><rect class="bld2" x="${-w / 2 + 1.5}" y="${-d / 2 + 1.5}" width="${w - 3}" height="${d * 0.66}" rx="2"/>${stripes}<rect x="${-w / 2 + 5}" y="${d / 2 - 5}" width="${w - 10}" height="3.2" rx="1.2" fill="#fff" opacity=".7"/></g>`
@@ -217,15 +243,17 @@
     const t = { sh: '', a: '', b: '' }
     const clump = (x, y, r0 = 1) => { r0 *= 1.25; const n = 3 + Math.floor(R() * 3); for (let i = 0; i < n; i++) { const r = (2.6 + R() * 2.6) * r0, cx = x + (R() - 0.5) * 9 * r0, cy = y + (R() - 0.5) * 9 * r0; t.sh += circ(cx + 1.6, cy + 2.2, r); t.a += circ(cx, cy, r); t.b += circ(cx - 0.8, cy - 1.1, r * 0.62) } }
     const edge = (ring, off, step, p, test = treeOk, sign = 1) => { const c = mid(ring); for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length], len = dist(a, b), nx = (b[1] - a[1]) / (len || 1), ny = -(b[0] - a[0]) / (len || 1), s = ((a[0] + b[0]) / 2 - c[0]) * nx + ((a[1] + b[1]) / 2 - c[1]) * ny > 0 ? 1 : -1; for (let u = 0; u < len; u += step * (0.7 + R() * 0.6)) { const x = a[0] + ((b[0] - a[0]) * u) / len + nx * s * off * sign, y = a[1] + ((b[1] - a[1]) * u) / len + ny * s * off * sign; if (R() < p && test(x, y)) clump(x, y) } } }
+    const z0camp = HAVE && OF.bld.find((q) => q.p.name === 'Camping')?.ring || Z['zone:camping'].ring
     const venue = kinds('stage', 'food', 'bar', 'leisure', 'plaza', 'gate', 'backstage', 'medical', 'vip', 'sponsor').flatMap((z) => z.ring)
     const H = hull(venue)
-    edge(H, 9, 9, 0.95); edge(H, 19, 12, 0.55)
-    edge(Z['zone:parking'].ring, 5, 8, 0.7); edge(Z['zone:bus-terminal'].ring, 5, 9, 0.6, (x, y) => treeOk(x, y) && dist([x, y], L.heliPos) > 28)
-    edge(Z['zone:camping'].ring, 6, 11, 0.5); edge(Z['zone:fun-park'].ring, 5, 8, 0.45, (x, y) => !inPoly(Z['zone:fun-park'].ring, x, y) && !gates.some((g) => dist(g, [x, y]) < 24))
-    for (const [a, b] of graph.edges) { const len = dist(nodes[a], nodes[b]); if (len < 22) continue; const nx = (nodes[b][1] - nodes[a][1]) / len, ny = -(nodes[b][0] - nodes[a][0]) / len, s = R() > 0.5 ? 1 : -1; for (let u = 6; u < len - 6; u += 11 + R() * 8) { const x = nodes[a][0] + ((nodes[b][0] - nodes[a][0]) * u) / len + nx * s * 6.5, y = nodes[a][1] + ((nodes[b][1] - nodes[a][1]) * u) / len + ny * s * 6.5; if (R() < 0.38 && treeOk(x, y) && !inPoly(Z['zone:fun-park'].ring, x, y)) clump(x, y, 0.8) } }
+    if (!HAVE) { edge(H, 9, 9, 0.95); edge(H, 19, 12, 0.55) }
+    for (const r of HAVE ? OF.bld.filter((q) => /^Parking/.test(q.p.name || '')).map((q) => q.ring) : [Z['zone:parking'].ring]) edge(r, 5, 8, 0.7)
+    edge(Z['zone:bus-terminal'].ring, 5, 9, 0.6, (x, y) => treeOk(x, y) && dist([x, y], L.heliPos) > 28)
+    edge(z0camp, 6, 11, 0.5); if (!HAVE) edge(Z['zone:fun-park'].ring, 5, 8, 0.45, (x, y) => !inPoly(Z['zone:fun-park'].ring, x, y) && !gates.some((g) => dist(g, [x, y]) < 24))
+    if (!HAVE) for (const [a, b] of graph.edges) { const len = dist(nodes[a], nodes[b]); if (len < 22) continue; const nx = (nodes[b][1] - nodes[a][1]) / len, ny = -(nodes[b][0] - nodes[a][0]) / len, s = R() > 0.5 ? 1 : -1; for (let u = 6; u < len - 6; u += 11 + R() * 8) { const x = nodes[a][0] + ((nodes[b][0] - nodes[a][0]) * u) / len + nx * s * 6.5, y = nodes[a][1] + ((nodes[b][1] - nodes[a][1]) * u) / len + ny * s * 6.5; if (R() < 0.38 && treeOk(x, y) && !inPoly(Z['zone:fun-park'].ring, x, y)) clump(x, y, 0.8) } }
     // ambient clumps on the lawn around the venue, and along both sides of the railway
     const hb = bbox(H), near = (x, y) => Math.min(...H.map((p) => dist(p, [x, y])))
-    for (let i = 0, n = 0; i < 6000 && n < 220; i++) { const x = hb.x0 - 60 + R() * (hb.x1 - hb.x0 + 120), y = hb.y0 - 60 + R() * (hb.y1 - hb.y0 + 120); if (!inPoly(H, x, y) && near(x, y) < 70 && treeOk(x, y) && signed(costin, [x, y]) > 6) { clump(x, y, 0.9); n++ } }
+    for (let i = 0, n = 0; i < (HAVE ? 0 : 6000) && n < 220; i++) { const x = hb.x0 - 60 + R() * (hb.x1 - hb.x0 + 120), y = hb.y0 - 60 + R() * (hb.y1 - hb.y0 + 120); if (!inPoly(H, x, y) && near(x, y) < 70 && treeOk(x, y) && signed(costin, [x, y]) > 6) { clump(x, y, 0.9); n++ } }
     for (const d of [16, -16]) offset(railD, d).forEach((p, i) => { if (R() < 0.3 && treeOk(p[0], p[1])) clump(p[0], p[1], 0.8) })
     L.trees = `<path class="t-sh" d="${t.sh}"/><path class="t-1" d="${t.a}"/><path class="t-2" d="${t.b}"/>`
   }
@@ -250,20 +278,89 @@
   const gm = ['asset:gate-north-main', 'asset:gate-beach-main'].map(asset)
   L.entr = gm.map((a, i) => drop(a.xy[0], a.xy[1], 'enter', 1.55) + `<g transform="translate(${f1(a.xy[0])} ${f1(a.xy[1])})"><g class="ps"><g transform="translate(${i ? -86 : 14} ${i ? -8 : -12})"><rect width="76" height="14" rx="3" fill="#4A1D40"/><text x="38" y="10" text-anchor="middle" font-size="8.5" font-weight="800" fill="#fff" letter-spacing=".08em" font-family="sans-serif">ACCES RAPID</text></g></g></g>`).join('')
   const lab = Z['zone:camping'], par = Z['zone:parking'], hp = L.heliPos, bt = Z['zone:bus-terminal']
+  const oc = (re) => { const q = OF.bld.filter((b) => re.test(b.p.name || '')).map((b) => ({ b, bb: bbox(b.ring) })).sort((a, b) => (b.bb.x1 - b.bb.x0) * (b.bb.y1 - b.bb.y0) - (a.bb.x1 - a.bb.x0) * (a.bb.y1 - a.bb.y0))[0]; return q && [(q.bb.x0 + q.bb.x1) / 2, (q.bb.y0 + q.bb.y1) / 2] } // label anchors from the official footprints
+  const cL = HAVE && oc(/^Camping$/) || [lab.c[0], lab.c[1] - 52 + 52], pL = HAVE && oc(/^Parking/) || [par.c[0] - 40, par.c[1] - 30], bL = HAVE && oc(/^Bus Stop/) || bt.c
   const ang = (Math.atan2(railD.at(-1)[1] - railD[0][1], railD.at(-1)[0] - railD[0][0]) * 180) / Math.PI
   const at = (line, f) => line[Math.floor((line.length - 1) * f)]
-  L.labels = label(lab.c[0], lab.c[1] - 52, 'CAMPING') + label(par.c[0] - 40, par.c[1] - 30, 'PARCARE') + label(hp[0], hp[1] + 52, 'HELIPORT') + label(bt.c[0] + 4, bt.c[1] - 52, 'STATIE\nAUTOBUZ') +
+  L.labels = label(cL[0], cL[1] - (HAVE ? 22 : 52), 'CAMPING') + label(pL[0], pL[1], 'PARCARE') + label(hp[0], hp[1] + 52, 'HELIPORT') + label(bL[0] + (HAVE ? 0 : 4), bL[1] - (HAVE ? 0 : 52), 'STATIE\nAUTOBUZ') +
     label(...at(dn39, 0.52), 'DN 39', 's', ang) + label(...at(costin, 0.66), 'STR. EMIL COSTINESCU', 's', ang) + label(...at(offset(shore, -70), 0.55), 'MAREA NEAGRA', 's', ang)
   // letter badges + legend
   const LET = { 'zone:main-stage': 'A', 'zone:arena': 'B', 'zone:essence-stage': 'C', 'zone:hype-stage': 'D', 'zone:beach-stage': 'E', 'zone:fun-park': 'F', 'zone:golden-circle': 'G', 'zone:vip-main': 'V' }
   const badge = (x, y, l) => `<g transform="translate(${f1(x)} ${f1(y)})"><g class="ps"><circle class="badge" r="11"/><text class="badgetx" y="4.3">${l}</text></g></g>`
   L.badges = Object.entries(LET).map(([id, l]) => { const a = A.find((q) => q.zone === id && q.asset_kind === 'stage_structure'), z = Z[id]; return badge(...(a ? [a.xy[0], a.xy[1]] : [z.c[0], z.c[1] - 10]), l) }).join('')
 
+
+  // ---------- official map (surfaces, rail, buildings, props) ----------
+  if (HAVE) {
+    const shade = (hex, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('')
+    const SURF = { 'iarbă': 'o-grass', 'beton': 'o-conc', 'terasă': 'o-terr', 'piațetă': 'o-plaza', 'alee': 'o-alley', 'nisip': 'o-sand' }
+    L.osurf = Object.entries(SURF).map(([t, c]) => `<g class="${c}">` + OF.surf.filter((q) => q.p.type === t).map((q) => `<path d="${D(q.ring, true)}"/>`).join('') + '</g>').join('')
+    // railway: polygon as ballast + a centreline (principal axis of the polygon) for sleepers and rails
+    const sine = OF.surf.find((q) => q.p.type === 'sine')
+    if (sine) {
+      const c = mid(sine.ring); let sxx = 0, sxy = 0, syy = 0
+      sine.ring.forEach((p) => { sxx += (p[0] - c[0]) ** 2; sxy += (p[0] - c[0]) * (p[1] - c[1]); syy += (p[1] - c[1]) ** 2 })
+      const th = 0.5 * Math.atan2(2 * sxy, sxx - syy), u = [Math.cos(th), Math.sin(th)], nb = 36
+      const tt = sine.ring.map((p) => (p[0] - c[0]) * u[0] + (p[1] - c[1]) * u[1]), t0 = Math.min(...tt), t1 = Math.max(...tt), bins = Array.from({ length: nb }, () => [])
+      sine.ring.forEach((p, i) => { const k = Math.min(nb - 1, Math.floor(((tt[i] - t0) / (t1 - t0)) * nb)); bins[k].push(p) })
+      const cl = bins.filter((b) => b.length).map((b) => mid(b)).sort((a, b) => b[1] - a[1]), rd = densify(cl, 30)
+      L.rail = `<path class="o-rail" d="${D(sine.ring, true)}"/><path class="sleepers" d="${D(rd)}"/><path class="rail" d="${D(offset(rd, 1.4))}"/><path class="rail" d="${D(offset(rd, -1.4))}"/>`
+    }
+    const kindOf = (b) => {
+      const n = b.p.name || '', m = b.p.model
+      if (m === 'stage') return 'stage'; if (m === 'wheel') return 'wheel'; if (m === 'court_p' || m === 'court_b' || m === 'skate') return m === 'skate' ? 'skate' : m
+      if (m === 'perimeter') return 'fence'; if (m === 'track') return 'track'; if (m === 'dedicat') return /Parking/.test(n) ? 'park' : 'bus'
+      if (n === 'Camping') return 'camp'
+      if (/^(Medical|Cort Medical)/.test(n)) return 'med'
+      if (/^(BAR|Cocktail|Ursus Beer|Tuborg)/i.test(n)) return 'bar'
+      if (/^(WC|Top-up|Tehnic|Depozitare|Backstage|Birou|Receptie|Help|Vending|MAI\b)/.test(n)) return 'util'
+      if (/^Poarta/.test(n)) return 'gate'
+      if (/Tower|LIDL|Hype|Fly Tower|Ultra VIP|Theater|Essence|The Fool|Red ?Bull|Ursus|Jagermeister|Enterprise|Kamalion|Colours|Rebound|House of|Mina|Hook|Ring Toss|Pendul|Love Beach|Blockbuster|Lobster|Sound Waves/i.test(n)) return 'spons'
+      return 'food'
+    }
+    const FLAT = ['fence', 'track', 'park', 'bus', 'camp', 'court_p', 'court_b', 'skate']
+    const bl = OF.bld.map((b) => { const bb = bbox(b.ring); return { ...b, k: kindOf(b), c: [(bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2], bb, area: (bb.x1 - bb.x0) * (bb.y1 - bb.y0) } }).sort((a, b) => b.area - a.area)
+    let sh = '', body = '', lab = '', top = ''
+    for (const b of bl) {
+      const h = b.p.height_m || 3, dx = Math.min(h, 12) * 0.28, dy = Math.min(h, 12) * 0.4
+      if (!FLAT.includes(b.k)) sh += `<path class="shadow" d="${D(b.ring.map((p) => [p[0] + dx, p[1] + dy]), true)}"/>`
+      body += `<path class="k-${b.k} ${FLAT.includes(b.k) ? '' : 'bstroke'}" d="${D(b.ring, true)}"/>`
+      if (b.k === 'stage') {
+        const vert = /^[EW]$/.test(b.p.face || ''), w = b.bb.x1 - b.bb.x0, d = b.bb.y1 - b.bb.y0
+        body += `<path d="${D(b.ring, true)}" fill="url(#stp${vert ? 'v' : 'h'})"/>`
+        top += `<path d="${D(b.ring, true)}" fill="none" stroke="#fff" stroke-width=".8" opacity=".7"/>`
+      }
+      if (b.k === 'med') top += `<g transform="translate(${f1(b.c[0])} ${f1(b.c[1])}) scale(${Math.max(0.6, Math.min(1.6, Math.sqrt(b.area) / 22))})"><path d="M-2.3-7h4.6v4.7h4.7v4.6h-4.7v4.7h-4.6v-4.7h-4.7v-4.6h4.7z" fill="#fff"/></g>`
+      if (b.k === 'wheel') { const r = Math.max(b.bb.x1 - b.bb.x0, b.bb.y1 - b.bb.y0) / 2 + 3, [x, y] = b.c; top += `<circle cx="${x + 2}" cy="${y + 3}" r="${r}" fill="rgb(0 0 0 / .16)"/><g transform="translate(${f1(x)} ${f1(y)}) scale(${r / 13})"><circle r="13" fill="none" stroke="#E0157A" stroke-width="1.6"/><circle r="8" fill="none" stroke="#F48CC4" stroke-width=".8"/>${Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * 6.283; return `<path d="M0 0L${f1(Math.cos(a) * 13)} ${f1(Math.sin(a) * 13)}" stroke="#7B2D6B" stroke-width=".7"/><circle cx="${f1(Math.cos(a) * 13)}" cy="${f1(Math.sin(a) * 13)}" r="1.6" fill="${i % 2 ? '#fff' : '#F48CC4'}"/>` }).join('')}<circle r="2.6" fill="#7B2D6B"/></g>` }
+      if (b.k === 'court_p' || b.k === 'court_b') top += `<path d="M${f1(b.bb.x0)} ${f1(b.c[1])}H${f1(b.bb.x1)}" stroke="#fff" stroke-width=".5" opacity=".8"/>`
+      if (b.p.name && b.k !== 'park' && b.k !== 'bus' && b.area > 18) lab += label(b.c[0], b.c[1] + 3, esc(b.p.name), 't l2')
+    }
+    // props: trees (two greens), planets, domes
+    let ts = '', ta = '', tb = '', pl = '', defs = ''
+    OF.prop.forEach((q, i) => {
+      const [x, y] = q.xy, h = q.height_m || 2
+      if (q.type === 'tree') { const r = h * 2.2; ts += circ(x + 1.6, y + 2.2, r); ta += circ(x, y, r) }
+      else if (q.type === 'tree2') { const r = h * 2.2 * 0.62; tb += circ(x - 0.8, y - 1.1, r) }
+      else if (q.type === 'sphere' || q.type === 'dome') {
+        const r = q.type === 'dome' ? h : h * 1.25, c1 = q.color || '#cc88cc', c2 = shade(c1, 0.55), ring = q.type === 'sphere' && c1.toLowerCase() === '#d9b87c'
+        defs += `<radialGradient id="pg${i}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".25" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></radialGradient><clipPath id="cpg${i}"><circle cx="${f1(x)}" cy="${f1(y)}" r="${r}"/></clipPath>`
+        pl += `<circle cx="${f1(x + 1.6)}" cy="${f1(y + 2.2)}" r="${r}" fill="rgb(0 0 0 / .2)"/>`
+        if (ring) pl += `<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${r * 1.9}" ry="${r * 0.5}" fill="none" stroke="#F4DDF8" stroke-width="1.4" transform="rotate(-18 ${f1(x)} ${f1(y)})" opacity=".85"/>`
+        pl += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="url(#pg${i})"/>`
+        if (q.type === 'sphere' && i % 2) pl += `<g clip-path="url(#cpg${i})" opacity=".3">${[-0.5, 0, 0.5].map((o) => `<rect x="${f1(x - r)}" y="${f1(y + o * r - 0.6)}" width="${2 * r}" height="${f1(r * 0.35)}" fill="${c2}" transform="rotate(-20 ${f1(x)} ${f1(y)})"/>`).join('')}</g>`
+      }
+    })
+    L.off = `<defs><pattern id="stph" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="2.4" height="5" fill="#7B2D6B" opacity=".7"/></pattern><pattern id="stpv" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="2.4" fill="#7B2D6B" opacity=".7"/></pattern>${defs}</defs><g>${sh}</g><g>${body}</g><g>${top}</g>`
+    L.offP = `<g id="planets">${pl}</g><path class="t-sh" d="${ts}"/><path class="t-1" d="${ta}"/><path class="t-2" d="${tb}"/>`
+    L.labels += lab
+  }
+
   // ---------- assemble ----------
   const app = document.getElementById('app')
-  app.innerHTML = `<svg id="m"><defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="7" fill="rgb(255 59 48 / .75)"/></pattern></defs>
-    <g id="cam">${L.ground}${L.sea}${L.roads}${L.rail}${L.zones}${L.misc}<g id="occ"></g>${L.alleys}${L.cars}${L.buses}${L.heli}${L.tents}${L.fun}${L.trees}${L.kiosks}${L.stages}${L.labels}<g id="occpill"></g><g id="inc"></g><g id="pins">${L.pins}</g>${L.entr}${L.badges}</g></svg>
+  app.innerHTML = `<svg id="m" class="${HAVE ? 'have' : ''}"><defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="7" fill="rgb(255 59 48 / .75)"/></pattern></defs>
+    <g id="cam">${L.ground}${L.sea}${L.roads}${L.rail}${L.osurf || ''}${L.zones}${L.misc}${HAVE ? '' : '<g id="occ"></g>'}${L.off}${L.alleys}${L.cars}${L.buses}${L.heli}${L.tents}${L.fun}${L.offP}${L.trees}${L.kiosks}${L.stages}${HAVE ? '<g id="occ"></g>' : ''}${L.labels}<g id="occpill"></g><g id="inc"></g><g id="pins">${L.pins}</g>${L.entr}${L.badges}</g></svg>
     <div class="ui tl"><div class="pillbtn" role="group" aria-label="Tema"><button id="tz">Zi</button><button id="tn">Noapte</button></div><label class="chk"><input type="checkbox" id="occt" checked> Ocupare</label><div class="pillbtn"><button aria-pressed="true">2D</button><button id="to3d">3D</button></div></div>
+    ${HAVE ? '' : '<div class="note">harta oficială lipsește: rulează twin/tools/extract_official_map.py</div>'}
     <div class="ui tr">Nibiru · Beach, Please! 2027</div>
     <div class="ui legend"><b>Locații</b>${Object.entries(LET).map(([id, l]) => `<span><i>${l}</i>${esc(Z[id].p.name)}</span>`).join('')}</div>
     <div class="ui zoom"><button id="zi" aria-label="Mărește">+</button><button id="zo" aria-label="Micșorează">−</button><button id="zf" aria-label="Încadrează" style="font-size:20px">⤢</button></div>`
@@ -305,9 +402,10 @@
   svg.addEventListener('pointerleave', () => (tip.style.display = 'none'))
 
   // ---------- zoom / pan ----------
+  const OFB = HAVE ? (() => { const pts = [...OF.bld.flatMap((b) => b.ring), ...OF.prop.map((p) => p.xy)]; return { x0: Math.min(...pts.map((p) => p[0])) - 30, x1: Math.max(...pts.map((p) => p[0])) + 30, y0: Math.min(...pts.map((p) => p[1])) - 30, y1: Math.max(...pts.map((p) => p[1])) + 110 } })() : null
   let k = 1, tx = 0, ty = 0, drag = null
   const apply = () => { cam.setAttribute('transform', `translate(${f1(tx)} ${f1(ty)}) scale(${k})`); svg.style.setProperty('--ps', 1 / k); svg.classList.toggle('lod1', k > 1.5); svg.classList.toggle('lod2', k > 3) }
-  const fit = () => { const r = svg.getBoundingClientRect(), b = { x0: -540, x1: shore[Math.floor(shore.length * 0.6)][0] + 90, y0: -500, y1: 350 }; k = Math.min(r.width / (b.x1 - b.x0), r.height / (b.y1 - b.y0)) * 0.97; tx = (r.width - k * (b.x1 + b.x0)) / 2; ty = (r.height - k * (b.y1 + b.y0)) / 2; apply() }
+  const fit = () => { const r = svg.getBoundingClientRect(), b = HAVE ? OFB : { x0: -540, x1: shore[Math.floor(shore.length * 0.6)][0] + 90, y0: -500, y1: 350 }; k = Math.min(r.width / (b.x1 - b.x0), r.height / (b.y1 - b.y0)) * 0.97; tx = (r.width - k * (b.x1 + b.x0)) / 2; ty = (r.height - k * (b.y1 + b.y0)) / 2; apply() }
   const zoomAt = (px, py, f) => { const nk = Math.max(0.5, Math.min(14, k * f)); tx = px - ((px - tx) / k) * nk; ty = py - ((py - ty) / k) * nk; k = nk; apply() }
   svg.addEventListener('wheel', (e) => { e.preventDefault(); const r = svg.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0015)) }, { passive: false })
   svg.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, tx, ty }; svg.setPointerCapture(e.pointerId); svg.classList.add('drag') })
@@ -317,6 +415,7 @@
   document.getElementById('zi').onclick = () => cz(1.5); document.getElementById('zo').onclick = () => cz(1 / 1.5); document.getElementById('zf').onclick = fit
   addEventListener('resize', fit)
   // test hook for screenshots: focus a point (local metres) at zoom z
+  window.__ofb = OFB
   window.__view = (x, y, z) => { const r = svg.getBoundingClientRect(); k = z; tx = r.width / 2 - x * k; ty = r.height / 2 - y * k; apply() }
   fit()
 </script>
