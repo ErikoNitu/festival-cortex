@@ -1,21 +1,8 @@
-# Only what the image needs goes to the Docker build: app/, requirements.txt and web/ (sources).
-.git
-.gitignore
-.env
-.env.*
-!.env.example
-.venv
+# Contextul de build al twin-ului e rădăcina repo-ului: trimitem doar ce copiază Dockerfile-ul.
+*
+!contracts/
+!data/
+!twin/
 **/__pycache__
-**/*.pyc
-.pytest_cache
-data
-**/node_modules
-graphify-out
-frontend
-tests
-web/explore
-*.md
-!README.md
-Dockerfile
-docker-compose.yml
-.dockerignore
+**/*.egg-info
+data/twin.db*

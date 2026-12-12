@@ -50,6 +50,8 @@ run >/dev/null; [ ! -s "$LOG" ] || { echo FAIL; cat "$LOG"; exit 1; }; ok "făr�
 
 echo f2 >frontend/x; commit frontend; run >/dev/null; hasnt 'systemctl restart'; has 'docker build'; has 'docker run'
 [ "$(cat "$T/state/deployed")" = "$(git rev-parse HEAD)" ]; ok "doar frontend: reconstruiește aplicația, nu atinge botul și tichetele"
+: >"$LOG"; mkdir -p twin; echo t >twin/x; commit twin; run >/dev/null; has 'target test'; has 'name twin'; hasnt 'name octa-frontend'; hasnt 'systemctl restart'
+ok "doar twin: teste + container twin nou, nu atinge aplicația și botul"
 
 echo f3 >frontend/x; commit frontend-stricat
 if FAIL_TESTS=1 run >/dev/null; then echo "FAIL: trebuia să iasă cu eroare"; exit 1; fi

@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
-import { Inbox, ListChecks, Map as MapIcon, MessagesSquare, Siren, X } from 'lucide-react'
+import { ListChecks, MessagesSquare, Siren, Users, X } from 'lucide-react'
 import { api } from '../../api'
 import { VENUES } from '../../api/mock/venues'
 import { currentVenue } from '../../api/mock/mockApi'
-import { useIsStaff, useCan, useData, useMe, useScopeDepartments, useStore } from '../../state/store'
+import { useIsStaff, useCan, useData, useMe, useStore } from '../../state/store'
 import { CortexMark } from '../../components/ui'
 import { ErrorBoundary } from '../../components/ErrorBoundary'
-import { buildMyQueue, buildQueue } from '../../lib/queue'
+import { buildMyQueue } from '../../lib/queue'
 import { clock, useNow } from '../../lib/derive'
 import { Sheet } from '../sheet/Sheet'
 import { Copilot } from '../copilot/Copilot'
@@ -18,11 +18,9 @@ const TICKETS_URL = 'https://hack.alexmicu.site/'
 export function Shell() {
   const d = useData()
   const can = useCan()
-  const scope = useScopeDepartments()
   const now = useNow(10_000)
   const { inspector, copilotOpen, setCopilot, closeInspector, toasts, dismissToast, userId } = useStore()
   const location = useLocation()
-  const needs = useMemo(() => buildQueue(d, scope, now).length, [d, scope, now])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -40,30 +38,21 @@ export function Shell() {
   }, [setCopilot, closeInspector])
 
   const staff = useIsStaff()
-  const role = d.people.find((p) => p.id === userId)?.role
   const mine = useMemo(() => (userId ? buildMyQueue(d, userId, now).length : 0), [d, userId, now])
-  const full = [
-    { to: '/', label: 'Now', icon: MapIcon, end: true },
-    { to: '/needs', label: 'Needs you', icon: Inbox, count: needs },
+  // Cortex is the live dispatch desk. Tickets, queues, volunteers and projects live on the ticket board (Tickets ↗);
+  // the map is off. Those pages stay in the code and their links still open.
+  const full: { to: string; label: string; icon: typeof Siren; count?: number; end?: boolean }[] = [
     { to: '/incidents', label: 'Incidents', icon: Siren },
-    { to: '/requests', label: 'Requests', icon: null },
-    { to: '/plan', label: 'Plan', icon: ListChecks },
-    { to: '/people', label: 'People', icon: null },
     { to: '/messages', label: 'Messages', icon: MessagesSquare },
-    ...(role === 'lead' ? [{ to: '/work', label: 'My work', icon: null, count: mine }] : []),
+    { to: '/people', label: 'People', icon: Users },
   ]
-  // Staff and volunteers: the map (with the 3D close-up) and their own work. Nothing else is theirs to decide.
-  const nav = staff
-    ? [
-        { to: '/', label: 'Now', icon: MapIcon, end: true },
-        { to: '/work', label: 'My work', icon: ListChecks, count: mine },
-      ]
-    : full
+  // Staff and volunteers: their own work. Nothing else is theirs to decide.
+  const nav = staff ? [full[0], { to: '/work', label: 'My work', icon: ListChecks, count: mine }] : full
 
   return (
     <div className={`app${inspector.length ? ' has-sheet' : ''}`}>
       <header className="top">
-        <Link to="/" className="wordmark" aria-label="Cortex, now">
+        <Link to="/incidents" className="wordmark" aria-label="Cortex, incidents">
           <CortexMark size={18} />
           Cortex
         </Link>
