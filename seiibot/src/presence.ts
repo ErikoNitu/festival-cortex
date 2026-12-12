@@ -52,7 +52,7 @@ export class Presence {
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** Cum le spun oamenii zonelor (română), pe lângă numele din hartă. */
-const ALIASES: Record<string, string[]> = {
+export const ALIASES: Record<string, string[]> = {
   'zone:main-stage': ['scena principala', 'scena mare', 'main'],
   'zone:golden-circle': ['golden'],
   'zone:vip-main': ['vip'],
