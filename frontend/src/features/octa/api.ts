@@ -205,6 +205,12 @@ export const models = {
       campaigns,
       announcements,
     }),
+  chat: (messages: ChatTurn[], view: Record<string, string>) => post<{ answer: string; sources: string[] }>('/models/assistant/chat', { messages, view }),
+}
+
+export interface ChatTurn {
+  role: 'user' | 'assistant'
+  content: string
 }
 
 // ---------- the contract's envelope (CLAUDE.md §2) ----------
