@@ -236,7 +236,7 @@ def assigned(ticket: dict, assignee_staff: str) -> dict:
     return envelope(
         "task.assigned",
         ticket["task_id"],
-        {"assignee": assignee_staff, "incident": ticket["incident_id"], "text": text, "due": None, "ticket_id": ticket["id"]},
+        {"assignee": assignee_staff, "incident": ticket["incident_id"], "text": text, "ticket_id": ticket["id"]},
     )
 
 
