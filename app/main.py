@@ -621,7 +621,7 @@ class MessageIn(BaseModel):
 
 def require_twin() -> None:
     if not octa.enabled():
-        raise HTTPException(503, "Mesajele vin din twin, iar TWIN_URL nu e setat pe server.")
+        raise HTTPException(503, "Nu pot încărca mesajele: aplicația de tichete nu e legată de twin. Pentru admin: setează TWIN_URL pe server.")
 
 
 def known_names() -> dict:

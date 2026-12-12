@@ -154,7 +154,8 @@ def envelope(type_: str, entity: str, payload: dict, at: Optional[str] = None) -
         "time": at or utc_now(),
         "emitted_at": utc_now(),
         "scenario": SCENARIO,
-        "payload": payload,
+        # The twin rejects null for optional fields (e.g. "due"): an absent field is how "none" is said.
+        "payload": {k: v for k, v in payload.items() if v is not None},
     }
 
 

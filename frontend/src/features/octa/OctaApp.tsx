@@ -1,7 +1,7 @@
 // Octa (frontend/DESIGN.md §0): the board says what, the map says where. Înainte = what if; Live = now.
 import { Bot, Layers } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { twin, type Envelope } from './api'
+import { TICKETS_URL, twin, type Envelope } from './api'
 import { Assistant } from './assistant'
 import { maxOf, read, type Layer } from './layers'
 import { EmbedMap } from './embed'
@@ -156,7 +156,7 @@ function Header({ route, onAssistant }: { route: ReturnType<typeof useRoute>; on
       )}
       <div className="otop-end">
         <SimButton route={route} />
-        <a className="btn ghost wide-only" href="https://hack.alexmicu.site/" target="_blank" rel="noreferrer">
+        <a className="btn ghost wide-only" href={TICKETS_URL} target="_blank" rel="noreferrer">
           Tichete ↗
         </a>
         <button className="btn ghost" onClick={onAssistant} aria-label="Asistent">

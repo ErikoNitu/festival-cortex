@@ -90,6 +90,10 @@ export interface Campaign {
   ticket_types: string[]
 }
 
+// The ticket board is its own site: :6767 when run locally, hack.alexmicu.site when deployed.
+const local = location.hostname === 'localhost' || location.hostname === '127.0.0.1'
+export const TICKETS_URL = local ? 'http://localhost:6767/' : 'https://hack.alexmicu.site/'
+
 export class HttpError extends Error {
   constructor(
     public status: number,
