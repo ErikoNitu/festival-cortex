@@ -65,7 +65,9 @@ CURRENT_YEAR = 2027
 DAY_NAMES = ["wed", "thu", "fri", "sat", "sun"]
 TICKET_TYPES = ["pass", "vip"] + [f"day-{d}" for d in DAY_NAMES]
 # Base price (EUR) of each type at stage 0; stages multiply this.
-BASE_PRICE = {"pass": 99.0, "vip": 249.0, **{f"day-{d}": 45.0 for d in DAY_NAMES}}
+# Stage-1 (early bird) prices; PRICE_STAGE_MULT takes them to the last stage. 2025 published prices: pass EUR 130 early,
+# then 999-1,099 lei (~EUR 200-220); Golden Circle / VIP 1,499-1,999 lei; day tickets 449-699 lei (~EUR 90-140).
+BASE_PRICE = {"pass": 120.0, "vip": 210.0, **{f"day-{d}": 75.0 for d in DAY_NAMES}}
 PRICE_STAGE_MULT = [1.0, 1.25, 1.5, 1.75, 1.9]
 
 # Festival hours: local 12:00 .. 05:00 next day are "festival hours"; we model 24 h per day anyway.

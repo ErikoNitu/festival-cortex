@@ -82,6 +82,7 @@ def test_assigning_a_volunteer_is_a_task_and_an_update(app):
     task, upd = sent
     check_envelope(task, "task.assigned", "task:")
     assert task["payload"]["assignee"] == "staff:ana-pop" and task["payload"]["incident"] == t["incident_id"]
+    assert None not in task["payload"].values()  # the twin rejects null for typed fields (due: expected string)
     check_envelope(upd, "incident.updated", "incident:")
     assert upd["payload"]["status"] == "assigned" and upd["payload"]["assignee"] == "staff:ana-pop"
 
@@ -227,3 +228,45 @@ def test_messages_need_twin(app, monkeypatch):
     monkeypatch.setenv("TWIN_URL", "")
     assert client.get("/api/messages").status_code == 503
     assert client.post("/api/messages", json={"to": "staff:ana-pop", "text": "x"}).status_code == 503
+
+
+def test_ticket_zone_is_guessed_kept_and_corrected(app, monkeypatch):
+    """The board shows tickets on the map: the zone is guessed from the text when the ticket is made,
+    stored on it, can be corrected by hand, and every change re-reports the incident to the twin."""
+    client, sent, main = app
+    monkeypatch.setattr(main.octa, "_zones", [(" main stage ", "zone:main-stage"), (" arena ", "zone:arena")])
+    monkeypatch.setattr(main.octa, "_zone_names", [{"id": "zone:arena", "name": "Arena", "kind": "stage"},
+                                                   {"id": "zone:main-stage", "name": "Main Stage", "kind": "stage"}])
+    r = client.post("/api/intake", headers=AUTH, json={"text": "cineva a leșinat lângă bariera din stânga la main stage",
+                                                       "sender_name": "Ana", "sender_jid": "40700000002@s.whatsapp.net"})
+    t = r.json()["ticket"]
+    assert t["zone"] == "zone:main-stage" and sent[-1]["payload"]["zone"] == "zone:main-stage"
+
+    sent.clear()
+    r = client.patch(f"/api/tickets/{t['id']}", json={"zone": "zone:arena"})
+    assert r.status_code == 200 and r.json()["zone"] == "zone:arena"
+    reps = [e for e in sent if e["type"] == "incident.reported"]
+    assert len(reps) == 1 and reps[0]["payload"]["zone"] == "zone:arena" and reps[0]["entity"] == t["incident_id"]
+
+    sent.clear()
+    assert client.patch(f"/api/tickets/{t['id']}", json={"priority": "low"}).status_code == 200
+    assert not [e for e in sent if e["type"] == "incident.reported"]  # zone unchanged: no re-report
+
+    assert client.patch(f"/api/tickets/{t['id']}", json={"zone": "Main Stage"}).status_code == 422
+    r = client.patch(f"/api/tickets/{t['id']}", json={"zone": None})
+    assert r.json()["zone"] is None
+
+    assert [z["id"] for z in client.get("/api/zones").json()] == ["zone:arena", "zone:main-stage"]
+
+
+def test_a_volunteer_with_a_home_zone_shows_on_the_map(app):
+    client, sent, main = app
+    r = client.post("/api/volunteers", json={"name": "Ioana Rusu", "profile": {"home_zone": "zone:gate-north"}})
+    assert r.status_code == 201
+    (env,) = sent
+    assert env["type"] == "staff.status" and env["entity"] == r.json()["staff_id"]
+    assert env["payload"] == {"available": True, "zone": "zone:gate-north", "note": "Ioana Rusu"}
+    assert env["time"] == main.octa.HOME_AT  # older than any real report, which then wins
+    sent.clear()
+    client.post("/api/volunteers", json={"name": "Fără zonă"})
+    assert sent == []  # nowhere to put them

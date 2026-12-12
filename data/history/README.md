@@ -26,8 +26,8 @@ folosit pentru prezența pe zone.
 ### Tipare puse intenționat (pe care modelul trebuie să le găsească)
 
 1. **Difuzie Bass cu saturație.** `n = (p(t) + q·N/M)·(M − N)`, cu q = 0.012/zi. Piața M crește
-   de la o ediție la alta: 228k, 242k, 257k, 271k, 286k (scara hărții Nibiru). La final se vinde cam 89% din M
-   (212k bilete în 2023, 252k în 2026). Vânzările nu ajung la sold-out, deci campaniile aduc și
+   de la o ediție la alta: 95k, 112k, 128k, 154k, 166k (calibrat pe Beach, Please! real, vezi mai jos). La final se vinde cam 93% din M
+   (89k bilete în 2023, 119k în 2025, 144k în 2026). Vânzările nu ajung la sold-out, deci campaniile aduc și
    cumpărători în plus, nu doar mută cumpărările mai devreme.
 2. **Salturi la anunțuri.** Anunțurile vin în 6 valuri (deschidere cu 2 headlineri, apoi câte un
    headliner în valurile următoare). Efectul este `0.003·Σ popularitate²·e^(−zile/4)`, deci un
@@ -42,14 +42,28 @@ folosit pentru prezența pe zone.
    înainte apare un val de cumpărători grăbiți: `0.0035·e^(−zile_rămase/2)`.
 5. **Finalul sezonului.** Efectul este `0.012·e^(−zile_până_la_festival/30)`. Prin martie se
    vânduse ~70% din bilete.
-6. **Mixul de bilete.** Cotele de bază sunt: pass 30%, vip 2%, mie 7%, joi 9%, vin 14%, sâm 24%,
-   dum 14%. La începutul sezonului se vând mai multe abonamente (bonus log
+6. **Mixul de bilete.** Cotele de bază sunt: pass 70%, vip 5%, mie 3%, joi 4%, vin 5%, sâm 9%,
+   dum 4% (Beach, Please! vinde mai ales abonamente). La începutul sezonului se vând mai multe abonamente (bonus log
    `0.6·(1 − progres)` la pass și 0.4 la vip).
 7. **Prezența.** Deținătorii de pass și vip vin cu rate diferite pe zile: pass 0.82, 0.86, 0.90,
    0.95 și 0.85, iar vip puțin mai mult. Biletele de o zi sunt folosite în proporție de 97%.
-   Sâmbăta este mereu ziua de vârf (125k în 2023, 149k în 2026).
+   Sâmbăta este mereu ziua de vârf (75k în 2023, 121k în 2026, oameni cu bilet plătit).
 8. **Zgomot.** Fiecare zi are zgomot lognormal (σ = 0.07) și zgomot Poisson. Împărțirea pe tipuri
    de bilete este multinomială.
+
+### Calibrare pe cifrele reale (ediția 2025)
+
+| | real (sursă) | model |
+|---|---|---|
+| bilete vândute | peste 100k cu o lună înainte, „98% vândute” (organizatorii) | 119k |
+| preț abonament | 130 € early bird, apoi 999-1.099 lei (~200-220 €); VIP 1.499-1.999 lei; o zi 449-699 lei | 120 € la etapa 1, ×1,9 la ultima |
+| încasări din bilete | ediția: ~16 mil. € cost + ~10% profit (Selly) = ~17,6 mil. € din toate sursele | ~16,7 mil. € brut (~15,3 fără TVA 9%), restul din sponsori și F&B |
+| prezență | „500k participanți”, vârf 155k sâmbăta (declarat) | 447k zile-om plătite, sâmbăta ~100k |
+
+Cifrele declarate de prezență nu pot fi toate oameni cu bilet plătit: cu ~120k bilete, 155k într-o zi înseamnă și staff,
+invitați, artiști, sau cifre de PR. Modelul ține de bani și de bilete (bilanțuri, prețuri publicate, declarații despre
+vânzări). Surse: money.ro (cost și profit 2025), romaniatv.net, stiridiaspora.ro (65k bilete în decembrie 2024),
+newsweek.ro și radioimpuls.ro (prețuri), rhn.ro și g4media.ro (prezența declarată), revistabiz.ro (600k în 2026).
 
 ## Istoric on-site (zilele de festival): tipare puse intenționat
 

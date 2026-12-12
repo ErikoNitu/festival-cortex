@@ -79,7 +79,10 @@
 .octa .seg a:hover { color: var(--ink); }
 .octa .seg [aria-checked='true'],
 .octa .seg [aria-pressed='true'],
-.octa .seg [aria-current='page'] { background: var(--ink); color: var(--on-ink); }
+.octa .seg [aria-current='page'],
+.octa .seg [aria-checked='true']:hover,
+.octa .seg [aria-pressed='true']:hover,
+.octa .seg [aria-current='page']:hover { background: var(--ink); color: var(--on-ink); }
 .octa .chip { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--rule-2); background: none; font-weight: 600; font-size: 14px; white-space: nowrap; }
 .octa .chip:hover { background: rgb(255 255 255 / 0.06); }
 .octa .chip.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
@@ -115,9 +118,9 @@
 /* Controls keep their shape; the hour slider is what gives way when the bar gets narrow. */
 .otop .seg { flex-wrap: nowrap; flex-shrink: 0; }
 .otop .btn { flex-shrink: 0; white-space: nowrap; }
-.ohour { display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0; }
+.ohour { display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0; margin-right: 10px; }
 .ohour .sign { min-width: 66px; font: 900 30px/0.9 var(--sign); }
-.ohour input { flex: 1 1 auto; width: auto; min-width: 72px; max-width: 220px; }
+.ohour input { flex: 1 1 auto; width: auto; min-width: 72px; }
 .oconn { display: inline-flex; align-items: center; gap: 7px; color: var(--ink-2); font-size: 13px; font-weight: 600; }
 .oconn i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
 .oconn.live i { background: var(--accent); box-shadow: 0 0 0 4px rgb(0 255 0 / 0.18); }
@@ -215,6 +218,8 @@
 .osheet-head h2 { margin: 0; font: 900 42px/0.9 var(--sign); text-transform: uppercase; }
 .osheet-head p { margin: 4px 0 0; }
 .osheet-head > .icon-btn { margin-left: auto; }
+.oticket { margin: 14px 0 0; }
+.oticket .btn { width: 100%; height: 48px; padding: 0 20px; font-size: 15px; }
 .odesc { margin: 16px 0 0; font-size: 18px; font-weight: 550; line-height: 1.35; max-width: 46ch; }
 .osec h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 26px 0 6px; padding-bottom: 6px; border-bottom: 2px solid var(--ink); color: var(--ink-2); font: 600 14px var(--text); }
 .oscroll > .osec { padding: 0 16px; }
@@ -360,7 +365,7 @@
 .ofail p { margin: 0; color: var(--ink-2); }
 
 /* ---------- narrow screens: map on top, the board under it ---------- */
-@media (max-width: 1100px) {
+@media (max-width: 1380px) {
   .otop { flex-wrap: wrap; }
   .otime:has(.seg) { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; } /* plan's day + hour controls get their own row; Live's clock stays */
   .otop-end .btn { padding: 0 12px; }
@@ -383,7 +388,11 @@
 @media (max-width: 560px) {
   .octa .wide-only { display: none; }
   .otop-end .btn { width: 40px; padding: 0; }
-  .otime { flex-wrap: nowrap; }
+  .octa .btn.bigrun { width: 44px; height: 40px; padding: 0; }
+  .oscen .input { min-width: 108px; }
+  .otime { flex-wrap: wrap; overflow-x: visible; }
+  .ohour { flex: 1 1 100%; }
+  .ohour input { flex: 1; width: auto; }
   .orow-main { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 4px; }
   .orow-side { grid-column: 2; grid-row: 2; justify-self: start; text-align: left; }
   .orow-end { grid-column: 3; grid-row: 1; }
@@ -412,6 +421,10 @@
 
 .o3d-marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .omap svg.o3d-mark { position: absolute; left: 0; top: 0; width: 120px; height: 120px; overflow: visible; pointer-events: none; cursor: auto; background: none; box-shadow: none; border: 0; outline: 0; padding: 0; border-radius: 0; } /* not the plan svg's 100% nor the app's .count chip */
+/* people in 3D: small, so 30 volunteers read as dots and not as clouds (beats the 2D .omark.dot .hit rules) */
+.omap svg.o3d-mark circle.o3d-person{r:3.5px;fill:#7fd6ff;stroke:rgba(0,0,0,.8);stroke-width:1.2px;opacity:1}
+.omap svg.o3d-mark circle.o3d-person.hollow{fill:rgba(0,0,0,.35);stroke:#7fd6ff}
+.omap svg.o3d-mark.sel circle.o3d-person,.omap svg.o3d-mark.hov circle.o3d-person{r:5px;fill:#fff}
 .o3d-mark .pin-shape, .o3d-mark .hit, .o3d-mark .pin-count { pointer-events: auto; cursor: pointer; }
 
 /* ---------- the official map under the zones (Basemap.tsx; Nibiru night palette, the pinks are the map's moment) ---------- */
@@ -458,3 +471,36 @@
 .omap svg.has-base .ozone:hover, .omap svg.has-base .ozone.hov { stroke: var(--ink); stroke-dasharray: none; }
 .omap svg.has-base .ozone.sel { stroke: var(--accent); stroke-dasharray: none; }
 .o3d-badge { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #5b2250; border: 1.5px solid #fff; color: #fff; font: 800 13px var(--sign); }
+
+/* The ticket board's iframe (embed.tsx): the live map alone, a tiny legend, nothing else. */
+.octa.oembed { grid-template-rows: 1fr; }
+.oembed .omap-pane { height: 100%; }
+.oembed .omap-caption { display: flex; left: 8px; bottom: 8px; gap: 8px; padding: 4px 10px; font-size: 11px; }
+.oembed:not(.expanded) .omap-tools { display: none; }
+.oembed:not(.expanded) .omap-caption .olegend:nth-child(3) { display: none; }
+.oembed.expanded .omap-caption { left: 14px; bottom: 14px; padding: 7px 14px; font-size: 12px; }
+.oembed .dotkey { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); vertical-align: middle; }
+
+/* ---------- assistant ---------- */
+.oboard > .oassist { display: flex; flex-direction: column; padding-bottom: 0; overflow: hidden; }
+.oassist .achat { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px 0; scrollbar-color: var(--raised-2) transparent; }
+.oassist .aintro p { margin: 0 0 14px; color: var(--ink-2); }
+.oassist .asugg { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.oassist .asugg .btn { height: auto; min-height: 40px; padding: 9px 16px; white-space: normal; text-align: left; font-weight: 600; }
+.oassist .amsg { max-width: 92%; padding: 10px 14px; border-radius: 14px; line-height: 1.5; font-size: 15px; overflow-wrap: anywhere; }
+.oassist .amsg.user { align-self: flex-end; background: var(--raised); white-space: pre-wrap; }
+.oassist .amsg.assistant { align-self: flex-start; background: transparent; border: 1px solid var(--rule); }
+.oassist .amsg.error { border-color: var(--pin, #ff3b30); color: var(--ink-2); }
+.oassist .amsg.thinking { color: var(--ink-3); animation: o-pulse 1.4s ease-in-out infinite; }
+.oassist .amsg p { margin: 0 0 8px; }
+.oassist .amsg p:last-child, .oassist .amsg ul:last-child, .oassist .amsg ol:last-child { margin-bottom: 0; }
+.oassist .amsg ul, .oassist .amsg ol { margin: 0 0 8px; padding-left: 20px; }
+.oassist .amsg li { margin: 3px 0; }
+.oassist .amsg b { color: var(--ink); font-weight: 750; }
+.oassist .amsg .ah { font: 800 17px/1.2 var(--sign); letter-spacing: 0.03em; text-transform: uppercase; }
+.oassist .asrc { margin-top: 8px; color: var(--ink-3); font-size: 12px; }
+.oassist .acompose { display: flex; align-items: flex-end; gap: 8px; padding: 12px 0 16px; border-top: 1px solid var(--rule); }
+.oassist .acompose .input { resize: none; font-size: 15px; }
+.oassist .acompose .send { background: var(--accent); border-color: var(--accent); color: var(--on-ink); }
+.oassist .acompose .send:disabled { opacity: 0.35; }
+@keyframes o-pulse { 50% { opacity: 0.45; } }

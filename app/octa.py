@@ -98,17 +98,23 @@ def category_for(text: str) -> str:
 # Zone names from the twin's map. The fetch runs on a background thread (first use, retried at most once
 # a minute), so a down twin never slows a request; until it lands, zones stay "unknown".
 _zones: list = []  # [(" padded alias ", "zone:id")]
+_zone_names: list = []  # [{"id": "zone:id", "name": "Main Stage", "kind": "stage"}], for the picker
 _zones_tried = 0.0
 
 
 def _load_zones() -> None:
-    global _zones
+    global _zones, _zone_names
     try:
         with urllib.request.urlopen(f"{twin_url()}/map", timeout=5) as res:
             feats = json.load(res)["features"]
     except Exception as exc:
         log.warning("could not load the twin map: %s", exc)
         return
+    _zone_names = sorted(
+        ({"id": p["id"], "name": p.get("name") or p["id"], "kind": p.get("kind") or ""}
+         for f in feats if str((p := f.get("properties", {})).get("id", "")).startswith("zone:")),
+        key=lambda z: z["name"].lower(),
+    )
     _zones = [
         (f" {slug(n).replace('-', ' ')} ", p["id"])
         for f in feats
@@ -118,11 +124,21 @@ def _load_zones() -> None:
     ]
 
 
-def zone_for(text: str) -> str:
+def _ensure_zones() -> None:
     global _zones_tried
     if not _zones and enabled() and time.time() - _zones_tried > 60:
         _zones_tried = time.time()
         threading.Thread(target=_load_zones, daemon=True).start()
+
+
+def zone_names() -> list:
+    """The map's zones for the board's picker ([] until the twin's map has loaded)."""
+    _ensure_zones()
+    return list(_zone_names)
+
+
+def zone_for(text: str) -> str:
+    _ensure_zones()
     plain = f" {slug(text).replace('-', ' ')} "
     hits = [(len(alias), zone) for alias, zone in _zones if alias in plain]
     return max(hits)[1] if hits else "unknown"
@@ -138,7 +154,8 @@ def envelope(type_: str, entity: str, payload: dict, at: Optional[str] = None) -
         "time": at or utc_now(),
         "emitted_at": utc_now(),
         "scenario": SCENARIO,
-        "payload": payload,
+        # The twin rejects null for optional fields (e.g. "due"): an absent field is how "none" is said.
+        "payload": {k: v for k, v in payload.items() if v is not None},
     }
 
 
@@ -193,7 +210,8 @@ def reported(ticket: dict, staff_by_jid: dict) -> dict:
         "incident.reported",
         ticket["incident_id"],
         {
-            "zone": zone_for(f"{ticket['title']} {ticket.get('description') or ''} {ticket.get('category', '')}"),
+            # The zone set on the ticket (guessed at creation or picked on the board), else a guess.
+            "zone": ticket.get("zone") or zone_for(f"{ticket['title']} {ticket.get('description') or ''} {ticket.get('category', '')}"),
             "category": category_for(f"{ticket.get('category', '')} {ticket['title']}"),
             "severity": SEVERITY.get(ticket["priority"], 3),
             "description": ticket["title"] + (f"\n{ticket['description']}" if ticket.get("description") and ticket["description"] != ticket["title"] else ""),
@@ -219,7 +237,7 @@ def assigned(ticket: dict, assignee_staff: str) -> dict:
     return envelope(
         "task.assigned",
         ticket["task_id"],
-        {"assignee": assignee_staff, "incident": ticket["incident_id"], "text": text, "due": None, "ticket_id": ticket["id"]},
+        {"assignee": assignee_staff, "incident": ticket["incident_id"], "text": text, "ticket_id": ticket["id"]},
     )
 
 
@@ -232,14 +250,33 @@ def on_created(ticket: dict, staff_of: Callable[[Optional[int]], Optional[str]],
     return events
 
 
-def on_changed(before: dict, after: dict, staff_of: Callable[[Optional[int]], Optional[str]]) -> list:
+def on_changed(before: dict, after: dict, staff_of: Callable[[Optional[int]], Optional[str]],
+               staff_by_jid: Optional[dict] = None) -> list:
     staff = staff_of(after.get("assignee_id"))
     events = []
+    if (after.get("zone") or None) != (before.get("zone") or None):
+        # The twin keeps the latest incident.reported per incident: re-reporting moves it on the map.
+        events.append(reported(after, staff_by_jid or {}))
     if after.get("assignee_id") != before.get("assignee_id") and after.get("assignee_id") and staff and after.get("task_id"):
         events.append(assigned(after, staff))
     if _status(after) != _status(before) or after.get("assignee_id") != before.get("assignee_id"):
         events.append(updated(after, staff))
     return events
+
+
+# ---------- volunteers on the map ----------
+
+# Older than any real status, so where someone says they are (the bot's staff.status) always wins.
+HOME_AT = "2026-01-01T00:00:00Z"
+
+
+def home_status(member: dict) -> Optional[dict]:
+    """staff.status putting a volunteer in their profile's home zone, so the map shows them before they report."""
+    zone = (member.get("profile") or {}).get("home_zone")
+    if not member.get("staff_id") or not zone:
+        return None
+    return envelope("staff.status", member["staff_id"],
+                    {"available": bool(member.get("active")), "zone": zone, "note": member.get("name") or ""}, at=HOME_AT)
 
 
 # ---------- listening: task.acknowledged ----------

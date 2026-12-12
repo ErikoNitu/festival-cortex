@@ -1,7 +1,7 @@
 // Înainte: "what if". Run a scenario, then read what it changes: money, crowds per zone and hour,
 // what to buy and by when, power. Everything comes from models (via the twin's layers).
 import { useEffect, useMemo, useState } from 'react'
-import { models, twin, type Campaign, type Envelope, type Learning, type ScenarioSummary } from './api'
+import { models, twin, type Campaign, type Envelope, type ScenarioSummary } from './api'
 import type { Layer } from './layers'
 import { setRoute, type OctaRoute } from './route'
 import { loadScenarios, toast, useOcta } from './store'
@@ -109,8 +109,9 @@ export function PlanBoard({
       {tab === 'vanzari' && <Sales route={route} />}
       {tab === 'achizitii' && <Procurement route={route} hovered={hovered} onHover={onHover} />}
       {tab === 'buget' && <Budget route={route} />}
-      {tab === 'inventar' && <Inventory route={route} onHover={onHover} world={world} />}
-      {tab === 'energie' && <Energy world={world} route={route} hovered={hovered} onHover={onHover} />}
+      {/* Long lists: pointing at a row while scrolling must not light zones on the map (a click still selects). */}
+      {tab === 'inventar' && <Inventory route={route} onHover={noop} world={world} />}
+      {tab === 'energie' && <Energy world={world} route={route} hovered={undefined} onHover={noop} />}
     </>
   )
 }
@@ -726,13 +727,11 @@ const ITEM_NAME: Record<string, string> = { 'item:security-crews': 'echipe de pa
 function Budget({ route }: { route: OctaRoute }) {
   const up = useOcta((s) => s.modelsUp)
   const [b, setB] = useState<BudgetPayload | null | undefined>(undefined)
-  const [learn, setLearn] = useState<Learning | null>(null)
   useEffect(() => {
     twin
       .state('festival:bp2027', route.scenario)
       .then((s) => setB((s.layers['budget.proposal']?.payload as BudgetPayload | undefined) ?? null))
       .catch(() => setB(null))
-    models.learning().then(setLearn).catch(() => setLearn(null))
   }, [route.scenario])
   if (b === null)
     return up === false ? (
@@ -746,7 +745,6 @@ function Budget({ route }: { route: OctaRoute }) {
   if (!b) return null
   const n = (v?: number) => Math.round(v ?? 0).toLocaleString('ro-RO')
   const depts = Object.entries(b.by_department).sort((x, y) => y[1].cost_eur - x[1].cost_eur)
-  const corrected = Object.entries(learn?.factors ?? {}).filter(([, f]) => Math.abs(f - 1) >= 0.02)
   return (
     <div className="oscroll">
       <Section title="Propunere de buget pre-event">
@@ -758,7 +756,7 @@ function Budget({ route }: { route: OctaRoute }) {
       <Section title="Pe departamente">
         <ul className="olist">
           {depts.map(([d, v]) => (
-            <Row key={d} id={`dept:${d}`} sel={false} hov={false} onHover={noop} onOpen={noop} title={<>{d[0].toUpperCase() + d.slice(1)}</>} meta={<span className="num">{eur(v.cost_eur)} · economie {eur(v.savings_eur)}</span>} side={<span className="num">{v.lines} linii</span>} />
+            <Row key={d} id={`dept:${d}`} sel={false} hov={false} onHover={noop} onOpen={noop} title={<>{d[0].toUpperCase() + d.slice(1)}</>} meta={<span className="num">{eur(v.cost_eur)} · economie {eur(v.savings_eur)}</span>} side={<span className="num">{v.lines === 1 ? '1 linie' : `${v.lines} linii`}</span>} />
           ))}
         </ul>
       </Section>
@@ -804,14 +802,6 @@ function Budget({ route }: { route: OctaRoute }) {
             )
           })}
         </ul>
-      </Section>
-      <Section title="Învățat din tichetele de lipsă">
-        <p className="orow-detail">
-          {corrected.length
-            ? 'Corecții aplicate la ediția asta: ' + corrected.map(([i, f]) => `${i.replace('item:', '').replace(/-/g, ' ')} ×${f.toFixed(2)}`).join(', ') + '.'
-            : 'Încă nicio corecție: după festival, tichetele de tip „s-au terminat prelungitoarele” măresc cantitățile pentru ediția următoare.'}
-        </p>
-        <img src="/models/learning.png" alt="Pe o lume simulată: cheltuielile de urgență și tichetele de lipsă scad ediție după ediție" style={{ width: '100%', borderRadius: 6 }} />
       </Section>
     </div>
   )

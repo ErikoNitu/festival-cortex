@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Triage } from '../src/ai.js';
 import type { Backend, Member, Ticket } from '../src/assistant/tools.js';
-import { Followups, decide, dispatch, rank, type Near } from '../src/dispatch.js';
+import { Followups, decide, dispatch, fits, rank, type Near } from '../src/dispatch.js';
+import { parseNeeds, parseTriage } from '../src/ai.js';
 
 const ORGS = [
   { name: 'Matei Mihut', jid: '40700000010@s.whatsapp.net' },
@@ -15,6 +16,8 @@ const MEMBERS: Member[] = [
   { id: 4, name: 'Dan Fără WhatsApp', whatsapp_jid: null, active: 1, open_tickets: 0 },
 ];
 const task = (x: Partial<Triage>): Triage => ({
+  zone: null,
+  needs: { carry_kg: 0, skills: [], languages: [] },
   p: 0.95, title: 'Apă la Poarta 2', description: 'adu 2 baxuri', location: 'Poarta 2', priority: 'medium', area: 'altele', critical: false, named: null, ...x,
 });
 const SENDER = ['40700000099@s.whatsapp.net'];
@@ -175,4 +178,52 @@ test('followups: dacă un coordonator l-a dat între timp altcuiva sau e preluat
   await wait(40);
   assert.equal(w.ticket.assignee_id, 1);
   assert.equal(w.sent.length, 0);
+});
+
+test('profil: baxurile merg la cine le poate căra, nu la cel mai apropiat; limbi și abilități', () => {
+  const prof = (max_carry_kg: number, skills: string[] = [], languages = ['ro']) => ({ max_carry_kg, skills, languages, limits: [] });
+  const ioana: Member = { id: 10, name: 'Ioana', whatsapp_jid: '0700000010', active: 1, open_tickets: 0, profile: prof(8, ['translation'], ['ro', 'en', 'de']) };
+  const bogdan: Member = { id: 11, name: 'Bogdan', whatsapp_jid: '0700000011', active: 1, open_tickets: 0, profile: prof(40, ['forklift']) };
+  const radu: Member = { id: 12, name: 'Radu', whatsapp_jid: '0700000012', active: 1, open_tickets: 0, profile: prof(25, ['first-aid'], ['ro', 'en']) };
+  const fara: Member = { id: 13, name: 'Fără profil', whatsapp_jid: '0700000013', active: 1, open_tickets: 0 };
+  const all = [ioana, bogdan, radu, fara];
+  const close = near({ 10: 1, 11: 9, 12: 4, 13: 2 }); // Ioana e cea mai aproape
+  const pick = (needs: Partial<Triage['needs']>) => kinds(decide(task({ needs: { carry_kg: 0, skills: [], languages: [], ...needs } }), ORGS, all, SENDER, close));
+  assert.deepEqual(pick({}), ['vol:10']); // nimic de cărat: cel mai aproape
+  assert.deepEqual(pick({ carry_kg: 9 }), ['vol:13']); // un bax: nu Ioana (8 kg); cel fără profil (presupus 10 kg) e mai aproape decât Radu
+  assert.deepEqual(pick({ carry_kg: 12 }), ['vol:12']); // peste 10 kg: nu cel fără profil
+  assert.deepEqual(pick({ carry_kg: 30 }), ['vol:11']); // butoi: doar Bogdan
+  assert.deepEqual(pick({ languages: ['de'] }), ['vol:10']);
+  assert.deepEqual(pick({ skills: ['first-aid'] }), ['vol:12']);
+  assert.deepEqual(pick({ carry_kg: 60 }), ['coord:no-match']); // nimeni nu poate: coordonatorii, cu motivul
+  assert.equal(fits(fara, { carry_kg: 10, skills: [], languages: [] }), true);
+  assert.equal(fits(fara, { carry_kg: 11, skills: [], languages: [] }), false);
+  assert.deepEqual(rank(all, close, { carry_kg: 20, skills: [], languages: [] }).map((m) => m.id), [12, 11]);
+});
+
+test('parseNeeds: doar abilități cunoscute, limbi de 2 litere fără română, kg întreg 0-200', () => {
+  assert.deepEqual(parseNeeds({ carry_kg: 29.6, skills: ['Forklift', 'zbor', 'forklift'], languages: ['ro', 'DE', 'german'] }), { carry_kg: 30, skills: ['forklift'], languages: ['de'] });
+  assert.deepEqual(parseNeeds('nimic'), { carry_kg: 0, skills: [], languages: [] });
+  assert.deepEqual(parseNeeds({ carry_kg: -5 }).carry_kg, 0);
+  const t = parseTriage('{"p":0.95,"title":"Butoaie la bar","description":"mută 2 butoaie","location":"Bar","priority":"medium","area":"altele","critical":false,"named":null,"needs":{"carry_kg":50,"skills":[],"languages":[]}}', []);
+  assert.equal(t.needs.carry_kg, 50);
+  assert.deepEqual(parseTriage('{"p":0.95,"title":"x"}', []).needs, { carry_kg: 0, skills: [], languages: [] });
+});
+
+test('dispatch: zona aleasă la triaj ajunge în tichet (pinul pe hartă) și în calculul de mers', async () => {
+  const f = fake();
+  const asked: string[] = [];
+  const deps = { ...f.deps, near: async (where: string) => (asked.push(where), near({ 2: 3 })) };
+  await dispatch(deps, task({ zone: 'zone:bar-main', location: 'la bar' }), { name: 'Ion', jid: SENDER[0], ids: SENDER });
+  assert.equal(f.created[0].zone, 'zone:bar-main');
+  assert.deepEqual(asked, ['zone:bar-main']);
+  await dispatch(f.deps, task({}), { name: 'Ion', jid: SENDER[0], ids: SENDER });
+  assert.equal('zone' in f.created[1], false); // fără zonă: aplicația o ghicește din text
+});
+
+test('parseTriage: zona doar dintre id-urile date', () => {
+  const body = (z: string) => `{"p":0.95,"title":"Butoaie","zone":"${z}"}`;
+  assert.equal(parseTriage(body('zone:bar-main'), [], ['zone:bar-main', 'zone:arena']).zone, 'zone:bar-main');
+  assert.equal(parseTriage(body('zone:inventata'), [], ['zone:bar-main']).zone, null);
+  assert.equal(parseTriage(body('zone:bar-main'), []).zone, null); // fără hartă, nicio zonă
 });
