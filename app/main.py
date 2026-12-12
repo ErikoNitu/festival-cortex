@@ -1,31 +1,58 @@
-"""Minimal ticketing app: a board in the browser, an intake endpoint for the WhatsApp bot."""
+"""Ticketing app: managers log in and run the queues, volunteers file tickets through the WhatsApp bot."""
 
 import hmac
 import logging
 import os
+import sqlite3
 from pathlib import Path
-from typing import List, Literal, Optional
+from typing import List, Literal, Optional, Union
 
-from fastapi import Depends, FastAPI, Header, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import ai, db
+from . import ai, auth, db, mailer
 
 logging.basicConfig(level=logging.INFO)
 
 INTAKE_TOKEN = os.environ.get("INTAKE_TOKEN", "")
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "").rstrip("/")
+STATIC = Path(__file__).parent / "static"
 
 app = FastAPI(title="Tichete")
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
 db.init()
 
 Priority = Literal["low", "medium", "high", "urgent"]
 Status = Literal["todo", "in_progress", "done"]
-PRIORITY_RO = {"low": "scăzută", "medium": "medie", "high": "mare", "urgent": "urgentă"}
+Manager = Depends(auth.require_manager)
 
 
-# ---------- bot intake ----------
+def base_url(request: Request) -> str:
+    return PUBLIC_URL or str(request.base_url).rstrip("/")
+
+
+# ---------- pages ----------
+
+@app.get("/")
+def index(request: Request):
+    if not auth.user_from_request(request):
+        return RedirectResponse("/login", status_code=303)
+    return FileResponse(STATIC / "index.html")
+
+
+@app.get("/login")
+def login_page():
+    return FileResponse(STATIC / "login.html")
+
+
+@app.get("/invite")
+def invite_page():
+    return FileResponse(STATIC / "invite.html")
+
+
+# ---------- bot intake (volunteers, via WhatsApp) ----------
 
 class ChatLine(BaseModel):
     from_: str = Field("", alias="from")
@@ -48,7 +75,7 @@ def require_token(authorization: str = Header("")) -> None:
 
 @app.post("/api/intake", dependencies=[Depends(require_token)])
 def intake(body: Intake):
-    """Called by the WhatsApp bot. Returns the ticket and a reply ready to send in the group."""
+    """Called by the WhatsApp bot. The ticket lands, unassigned, in the WhatsApp queue for a manager to triage."""
     fields = ai.extract_ticket(
         body.text,
         body.sender_name or body.sender_jid or "?",
@@ -58,6 +85,7 @@ def intake(body: Intake):
         ticket = db.create_ticket(
             conn,
             **fields,
+            queue_id=db.intake_queue_id(conn),
             reporter_name=body.sender_name,
             reporter_jid=body.sender_jid,
             source="whatsapp",
@@ -66,23 +94,158 @@ def intake(body: Intake):
 
 
 def whatsapp_reply(t: dict) -> str:
-    who = t["assignee_name"] or "nimeni (nu există membri activi)"
-    lines = [
-        f"✅ Tichet *#{t['id']}* creat: {t['title']}",
-        f"Asignat: *{who}* · prioritate {PRIORITY_RO[t['priority']]}",
-    ]
-    if PUBLIC_URL:
-        lines.append(f"{PUBLIC_URL}/#t{t['id']}")
-    return "\n".join(lines)
+    return f"📥 Am primit tichetul *#{t['id']}*: {t['title']}\nUn coordonator îl preia și îl dă cuiva."
 
 
-# ---------- board API (used by the web page) ----------
+# ---------- auth ----------
+
+class Login(BaseModel):
+    email: str = Field(max_length=254)
+    password: str = Field(max_length=200)
+
+
+class AcceptInvite(BaseModel):
+    token: str = Field(max_length=200)
+    name: str = Field(min_length=1, max_length=100)
+    password: str = Field(max_length=200)
+
+
+@app.post("/api/auth/login")
+def login(body: Login, response: Response):
+    with db.connect() as conn:
+        user_id = auth.authenticate(conn, body.email, body.password)
+        if not user_id:
+            raise HTTPException(401, "Email sau parolă greșită.")
+        auth.set_session_cookie(response, auth.start_session(conn, user_id))
+    return {"ok": True}
+
+
+@app.post("/api/auth/logout")
+def logout(request: Request, response: Response):
+    token = request.cookies.get(auth.SESSION_COOKIE)
+    if token:
+        with db.connect() as conn:
+            auth.end_session(conn, token)
+    response.delete_cookie(auth.SESSION_COOKIE, path="/")
+    return {"ok": True}
+
+
+@app.get("/api/me")
+def me(user: dict = Manager):
+    return user
+
+
+@app.get("/api/invites/lookup")
+def invite_lookup(token: str):
+    """Used by the invite page to show which email the account is for."""
+    with db.connect() as conn:
+        invite = auth.find_invite(conn, token)
+    if not invite:
+        raise HTTPException(404, "Invitația nu mai e valabilă. Cere una nouă.")
+    return {"email": invite["email"]}
+
+
+@app.post("/api/invites/accept")
+def invite_accept(body: AcceptInvite, response: Response):
+    with db.connect() as conn:
+        user_id = auth.accept_invite(conn, body.token, body.name, body.password)
+        auth.set_session_cookie(response, auth.start_session(conn, user_id))
+    return {"ok": True}
+
+
+# ---------- managers & invites (managers only) ----------
+
+class InviteIn(BaseModel):
+    email: str = Field(max_length=254)
+
+
+class ManagerPatch(BaseModel):
+    active: bool
+
+
+@app.get("/api/managers")
+def managers(user: dict = Manager):
+    with db.connect() as conn:
+        users = conn.execute("SELECT id, email, name, active, created_at FROM users ORDER BY name").fetchall()
+        invites = conn.execute(
+            "SELECT id, email, created_at, expires_at FROM invites WHERE used_at IS NULL AND expires_at > ? ORDER BY id DESC",
+            (db.now(),),
+        ).fetchall()
+    return {"managers": [dict(u) for u in users], "invites": [dict(i) for i in invites]}
+
+
+@app.post("/api/invites", status_code=201)
+def create_invite(body: InviteIn, request: Request, user: dict = Manager):
+    with db.connect() as conn:
+        token = auth.create_invite(conn, body.email, user["id"])
+    link = f"{base_url(request)}/invite?token={token}"
+    sent = mailer.send_invite(auth.normalize_email(body.email), link, user["name"])
+    # Without SMTP (or if sending failed) the manager gets the link to pass on by hand.
+    return {"sent": sent, "link": None if sent else link}
+
+
+@app.delete("/api/invites/{invite_id}")
+def cancel_invite(invite_id: int, user: dict = Manager):
+    with db.connect() as conn:
+        conn.execute("DELETE FROM invites WHERE id = ? AND used_at IS NULL", (invite_id,))
+    return {"ok": True}
+
+
+@app.patch("/api/managers/{manager_id}")
+def patch_manager(manager_id: int, body: ManagerPatch, user: dict = Manager):
+    if manager_id == user["id"]:
+        raise HTTPException(400, "Nu îți poți dezactiva propriul cont.")
+    with db.connect() as conn:
+        cur = conn.execute("UPDATE users SET active = ? WHERE id = ?", (int(body.active), manager_id))
+        if not cur.rowcount:
+            raise HTTPException(404, "Nu există managerul.")
+        if not body.active:
+            conn.execute("DELETE FROM sessions WHERE user_id = ?", (manager_id,))
+    return {"ok": True}
+
+
+# ---------- queues ----------
+
+class QueueIn(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+
+
+@app.get("/api/queues")
+def queues(user: dict = Manager):
+    with db.connect() as conn:
+        return db.list_queues(conn)
+
+
+@app.post("/api/queues", status_code=201)
+def create_queue(body: QueueIn, user: dict = Manager):
+    with db.connect() as conn:
+        if conn.execute("SELECT 1 FROM queues WHERE name = ?", (body.name.strip(),)).fetchone():
+            raise HTTPException(409, "Există deja o coadă cu numele ăsta.")
+        cur = conn.execute("INSERT INTO queues (name, created_at) VALUES (?, ?)", (body.name.strip(), db.now()))
+        return db.get_queue(conn, cur.lastrowid)
+
+
+@app.patch("/api/queues/{queue_id}")
+def rename_queue(queue_id: int, body: QueueIn, user: dict = Manager):
+    with db.connect() as conn:
+        if conn.execute("SELECT 1 FROM queues WHERE name = ? AND id != ?", (body.name.strip(), queue_id)).fetchone():
+            raise HTTPException(409, "Există deja o coadă cu numele ăsta.")
+        conn.execute("UPDATE queues SET name = ? WHERE id = ?", (body.name.strip(), queue_id))
+        queue = db.get_queue(conn, queue_id)
+    if not queue:
+        raise HTTPException(404, "Nu există coada.")
+    return queue
+
+
+# ---------- tickets (managers only) ----------
 
 class TicketIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     description: str = ""
     priority: Priority = "medium"
     category: str = ""
+    queue_id: int
+    assignee_id: Union[int, Literal["auto"], None] = None  # "auto" = volunteer with the fewest open tickets
 
 
 class TicketPatch(BaseModel):
@@ -91,72 +254,84 @@ class TicketPatch(BaseModel):
     priority: Optional[Priority] = None
     category: Optional[str] = None
     status: Optional[Status] = None
+    queue_id: Optional[int] = None
     assignee_id: Optional[int] = None
 
 
-class MemberIn(BaseModel):
+def check_refs(conn, queue_id=None, assignee_id=None) -> None:
+    if queue_id is not None and not db.get_queue(conn, queue_id):
+        raise HTTPException(400, "Nu există coada.")
+    if assignee_id is not None and not conn.execute("SELECT 1 FROM members WHERE id = ?", (assignee_id,)).fetchone():
+        raise HTTPException(400, "Nu există voluntarul.")
+
+
+@app.get("/api/tickets")
+def tickets(queue_id: Optional[int] = None, user: dict = Manager):
+    with db.connect() as conn:
+        return db.list_tickets(conn, queue_id)
+
+
+@app.post("/api/tickets", status_code=201)
+def create_ticket(body: TicketIn, user: dict = Manager):
+    fields = body.model_dump()
+    with db.connect() as conn:
+        if fields["assignee_id"] == "auto":
+            fields["assignee_id"] = db.least_loaded_member(conn)
+        check_refs(conn, fields["queue_id"], fields["assignee_id"])
+        return db.create_ticket(conn, **fields, created_by=user["id"])
+
+
+@app.patch("/api/tickets/{ticket_id}")
+def patch_ticket(ticket_id: int, body: TicketPatch, user: dict = Manager):
+    changes = body.model_dump(exclude_unset=True)
+    if changes.get("queue_id", 0) is None:
+        raise HTTPException(400, "Tichetul trebuie să fie într-o coadă.")
+    with db.connect() as conn:
+        check_refs(conn, changes.get("queue_id"), changes.get("assignee_id"))
+        ticket = db.update_ticket(conn, ticket_id, changes)
+    if not ticket:
+        raise HTTPException(404, "Nu există tichetul.")
+    return ticket
+
+
+# ---------- volunteers (managers only) ----------
+
+class VolunteerIn(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    whatsapp_jid: Optional[str] = None
+    whatsapp_jid: Optional[str] = Field(None, max_length=100)
 
 
-class MemberPatch(BaseModel):
+class VolunteerPatch(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=100)
     active: Optional[bool] = None
 
 
-@app.get("/api/tickets")
-def tickets():
-    with db.connect() as conn:
-        return db.list_tickets(conn)
-
-
-@app.post("/api/tickets", status_code=201)
-def create_ticket(body: TicketIn):
-    with db.connect() as conn:
-        return db.create_ticket(conn, **body.model_dump())
-
-
-@app.patch("/api/tickets/{ticket_id}")
-def patch_ticket(ticket_id: int, body: TicketPatch):
-    changes = body.model_dump(exclude_unset=True)
-    with db.connect() as conn:
-        if "assignee_id" in changes and changes["assignee_id"] is not None:
-            if not conn.execute("SELECT 1 FROM members WHERE id = ?", (changes["assignee_id"],)).fetchone():
-                raise HTTPException(400, "no such member")
-        ticket = db.update_ticket(conn, ticket_id, changes)
-    if not ticket:
-        raise HTTPException(404, "no such ticket")
-    return ticket
-
-
-@app.get("/api/members")
-def members():
+@app.get("/api/volunteers")
+def volunteers(user: dict = Manager):
     with db.connect() as conn:
         return db.list_members(conn)
 
 
-@app.post("/api/members", status_code=201)
-def add_member(body: MemberIn):
+@app.post("/api/volunteers", status_code=201)
+def add_volunteer(body: VolunteerIn, user: dict = Manager):
     with db.connect() as conn:
-        cur = conn.execute(
-            "INSERT INTO members (name, whatsapp_jid) VALUES (?, ?)",
-            (body.name.strip(), body.whatsapp_jid or None),
-        )
+        try:
+            cur = conn.execute(
+                "INSERT INTO members (name, whatsapp_jid) VALUES (?, ?)",
+                (body.name.strip(), (body.whatsapp_jid or "").strip() or None),
+            )
+        except sqlite3.IntegrityError:
+            raise HTTPException(409, "Există deja un voluntar cu acest număr de WhatsApp.")
         return dict(conn.execute("SELECT * FROM members WHERE id = ?", (cur.lastrowid,)).fetchone())
 
 
-@app.patch("/api/members/{member_id}")
-def patch_member(member_id: int, body: MemberPatch):
+@app.patch("/api/volunteers/{volunteer_id}")
+def patch_volunteer(volunteer_id: int, body: VolunteerPatch, user: dict = Manager):
     changes = body.model_dump(exclude_unset=True)
     with db.connect() as conn:
         for key, value in changes.items():
-            conn.execute(f"UPDATE members SET {key} = ? WHERE id = ?", (value, member_id))
-        row = conn.execute("SELECT * FROM members WHERE id = ?", (member_id,)).fetchone()
+            conn.execute(f"UPDATE members SET {key} = ? WHERE id = ?", (value, volunteer_id))
+        row = conn.execute("SELECT * FROM members WHERE id = ?", (volunteer_id,)).fetchone()
     if not row:
-        raise HTTPException(404, "no such member")
+        raise HTTPException(404, "Nu există voluntarul.")
     return dict(row)
-
-
-@app.get("/")
-def index():
-    return FileResponse(Path(__file__).parent / "static" / "index.html")
