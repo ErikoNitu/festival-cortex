@@ -28,6 +28,8 @@ export const config = {
   ticketsBotPassword: process.env.TICKETS_BOT_PASSWORD ?? '',
   /** Număr care primește alertele în privat (tichete noi, pene); gol = fără alerte. */
   alertJid: parseJidInput(process.env.ALERT_NUMBER ?? '') ?? '',
+  /** Numere care pot folosi botul în privat și fără să fie în grup (`07..,07..`). */
+  allowedJids: (process.env.ALLOWED_NUMBERS ?? '').split(',').map((n) => parseJidInput(n)).filter((j): j is string => !!j),
   /**
    * Cui merge alerta unui tichet, după arie: `urgenta=07..,transport=07..,artisti=07..,pr=07..`.
    * Aria fără număr (și „altele”) merge la ALERT_NUMBER.
