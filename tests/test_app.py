@@ -1,77 +1,208 @@
 import importlib
+import sqlite3
 
 import pytest
 from fastapi.testclient import TestClient
 
+AUTH = {"Authorization": "Bearer secret"}
+
 
 @pytest.fixture
-def client(tmp_path, monkeypatch):
+def make_app(tmp_path, monkeypatch):
     monkeypatch.setenv("DB_PATH", str(tmp_path / "t.db"))
     monkeypatch.setenv("INTAKE_TOKEN", "secret")
-    from app import ai, db, main
-    importlib.reload(db)
-    importlib.reload(main)
-    # No network in tests: pretend Claude answered.
-    monkeypatch.setattr(ai, "extract_ticket", lambda text, sender, ctx: {
-        "title": "Sonorizare scena 2", "description": text, "priority": "high", "category": "tehnic"})
-    return TestClient(main.app)
+    for var in ("SMTP_HOST", "SMTP_FROM", "PUBLIC_URL"):
+        monkeypatch.delenv(var, raising=False)
+
+    def make():
+        from app import ai, auth, db, main
+        for mod in (db, auth, main):
+            importlib.reload(mod)
+        # No network in tests: pretend Claude answered.
+        monkeypatch.setattr(ai, "extract_ticket", lambda text, sender, ctx: {
+            "title": "Sonorizare scena 2", "description": text, "priority": "high", "category": "tehnic"})
+        return main, db, auth
+
+    return make
 
 
-def add(client, name):
-    return client.post("/api/members", json={"name": name}).json()["id"]
+@pytest.fixture
+def setup(make_app):
+    main, db, auth = make_app()
+    with db.connect() as conn:
+        auth.create_user(conn, "Sef@Festival.ro", "Șef", "parola-buna")
+    return main, db, auth
 
 
-def test_least_loaded_gets_the_ticket(client):
-    ana, bogdan = add(client, "Ana"), add(client, "Bogdan")
-    ids = [client.post("/api/tickets", json={"title": f"t{i}"}).json()["assignee_id"] for i in range(4)]
-    assert ids == [ana, bogdan, ana, bogdan]  # equal load rotates
-
-    # Bogdan closes his tickets -> he is now least loaded and gets the next two
-    for t in client.get("/api/tickets").json():
-        if t["assignee_id"] == bogdan:
-            client.patch(f"/api/tickets/{t['id']}", json={"status": "done"})
-    nxt = [client.post("/api/tickets", json={"title": "x"}).json()["assignee_id"] for _ in range(2)]
-    assert nxt == [bogdan, bogdan]
+@pytest.fixture
+def client(setup):
+    return TestClient(setup[0].app)
 
 
-def test_inactive_members_are_skipped(client):
-    ana, bogdan = add(client, "Ana"), add(client, "Bogdan")
-    client.patch(f"/api/members/{ana}", json={"active": False})
-    assert client.post("/api/tickets", json={"title": "x"}).json()["assignee_id"] == bogdan
+@pytest.fixture
+def manager(client):
+    r = client.post("/api/auth/login", json={"email": "sef@festival.ro", "password": "parola-buna"})
+    assert r.status_code == 200
+    return client
 
 
-def test_no_members_leaves_ticket_unassigned(client):
-    assert client.post("/api/tickets", json={"title": "x"}).json()["assignee_id"] is None
+def queue_id(c, name):
+    return next(q["id"] for q in c.get("/api/queues").json() if q["name"] == name)
 
+
+def add_volunteer(c, name):
+    return c.post("/api/volunteers", json={"name": name}).json()["id"]
+
+
+# ---------- auth ----------
+
+def test_board_and_api_need_login(client):
+    assert client.get("/", follow_redirects=False).headers["location"] == "/login"
+    for path in ("/api/tickets", "/api/queues", "/api/volunteers", "/api/managers", "/api/me"):
+        assert client.get(path).status_code == 401
+    assert client.post("/api/tickets", json={"title": "x", "queue_id": 1}).status_code == 401
+
+
+def test_wrong_password_is_rejected(client):
+    r = client.post("/api/auth/login", json={"email": "sef@festival.ro", "password": "gresita!!"})
+    assert r.status_code == 401
+    assert client.post("/api/auth/login", json={"email": "nimeni@x.ro", "password": "parola-buna"}).status_code == 401
+
+
+def test_login_and_logout(manager):
+    assert manager.get("/api/me").json()["email"] == "sef@festival.ro"
+    assert manager.get("/", follow_redirects=False).status_code == 200
+    manager.post("/api/auth/logout")
+    assert manager.get("/api/me").status_code == 401
+
+
+def test_password_is_not_stored_in_clear(setup):
+    _, db, _ = setup
+    with db.connect() as conn:
+        stored = conn.execute("SELECT password_hash FROM users").fetchone()[0]
+    assert "parola-buna" not in stored and stored.startswith("scrypt$")
+
+
+# ---------- invites ----------
+
+def test_invite_flow(manager, setup):
+    r = manager.post("/api/invites", json={"email": "Ana@Festival.ro"})
+    assert r.status_code == 201 and r.json()["sent"] is False
+    token = r.json()["link"].split("token=")[1]
+
+    guest = TestClient(setup[0].app)
+    assert guest.get(f"/api/invites/lookup?token={token}").json() == {"email": "ana@festival.ro"}
+    assert guest.post("/api/invites/accept", json={"token": token, "name": "Ana", "password": "scurt"}).status_code == 400
+    assert guest.post("/api/invites/accept", json={"token": token, "name": "Ana", "password": "parola-ana"}).status_code == 200
+    assert guest.get("/api/me").json()["name"] == "Ana"  # logged in right away
+
+    # single use
+    assert guest.post("/api/invites/accept", json={"token": token, "name": "X", "password": "parola-xx"}).status_code == 400
+    # can't invite an existing account
+    assert manager.post("/api/invites", json={"email": "ana@festival.ro"}).status_code == 409
+
+
+def test_bad_or_expired_invite(manager, setup):
+    _, db, _ = setup
+    assert manager.get("/api/invites/lookup?token=nope").status_code == 404
+    token = manager.post("/api/invites", json={"email": "b@x.ro"}).json()["link"].split("token=")[1]
+    with db.connect() as conn:
+        conn.execute("UPDATE invites SET expires_at = '2000-01-01T00:00:00+00:00'")
+    assert manager.get(f"/api/invites/lookup?token={token}").status_code == 404
+
+
+def test_deactivated_manager_is_logged_out(manager, setup):
+    token = manager.post("/api/invites", json={"email": "ana@x.ro"}).json()["link"].split("token=")[1]
+    ana = TestClient(setup[0].app)
+    ana.post("/api/invites/accept", json={"token": token, "name": "Ana", "password": "parola-ana"})
+    ana_id = ana.get("/api/me").json()["id"]
+
+    assert manager.patch(f"/api/managers/{manager.get('/api/me').json()['id']}", json={"active": False}).status_code == 400
+    assert manager.patch(f"/api/managers/{ana_id}", json={"active": False}).status_code == 200
+    assert ana.get("/api/me").status_code == 401
+    assert ana.post("/api/auth/login", json={"email": "ana@x.ro", "password": "parola-ana"}).status_code == 401
+
+
+# ---------- queues & tickets ----------
+
+def test_default_queues(manager):
+    qs = manager.get("/api/queues").json()
+    assert [(q["name"], q["kind"]) for q in qs] == [("WhatsApp", "intake"), ("General", "normal")]
+
+
+def test_queues_keep_tickets_apart(manager):
+    tehnic = manager.post("/api/queues", json={"name": "Tehnic"}).json()["id"]
+    general = queue_id(manager, "General")
+    assert manager.post("/api/queues", json={"name": "Tehnic"}).status_code == 409
+    manager.post("/api/tickets", json={"title": "cablu", "queue_id": tehnic})
+    manager.post("/api/tickets", json={"title": "afis", "queue_id": general})
+    assert [t["title"] for t in manager.get(f"/api/tickets?queue_id={tehnic}").json()] == ["cablu"]
+
+    t = manager.get(f"/api/tickets?queue_id={general}").json()[0]
+    manager.patch(f"/api/tickets/{t['id']}", json={"queue_id": tehnic})
+    assert len(manager.get(f"/api/tickets?queue_id={tehnic}").json()) == 2
+    assert manager.patch(f"/api/tickets/{t['id']}", json={"queue_id": 999}).status_code == 400
+
+
+def test_manual_and_auto_assignment(manager):
+    q = queue_id(manager, "General")
+    ana, bogdan = add_volunteer(manager, "Ana"), add_volunteer(manager, "Bogdan")
+    auto = [manager.post("/api/tickets", json={"title": f"t{i}", "queue_id": q, "assignee_id": "auto"}).json()["assignee_id"]
+            for i in range(4)]
+    assert auto == [ana, bogdan, ana, bogdan]
+
+    explicit = manager.post("/api/tickets", json={"title": "x", "queue_id": q, "assignee_id": ana}).json()
+    assert explicit["assignee_name"] == "Ana" and explicit["created_by_name"] == "Șef"
+    assert manager.post("/api/tickets", json={"title": "x", "queue_id": q}).json()["assignee_id"] is None
+    assert manager.post("/api/tickets", json={"title": "x", "queue_id": q, "assignee_id": 999}).status_code == 400
+
+    manager.patch(f"/api/volunteers/{ana}", json={"active": False})
+    assert manager.post("/api/tickets", json={"title": "x", "queue_id": q, "assignee_id": "auto"}).json()["assignee_id"] == bogdan
+
+
+def test_duplicate_volunteer_phone(manager):
+    assert manager.post("/api/volunteers", json={"name": "A", "whatsapp_jid": "4070"}).status_code == 201
+    assert manager.post("/api/volunteers", json={"name": "B", "whatsapp_jid": "4070"}).status_code == 409
+
+
+# ---------- WhatsApp intake ----------
 
 def test_intake_needs_token(client):
     assert client.post("/api/intake", json={"text": "hi"}).status_code == 401
-    r = client.post("/api/intake", json={"text": "hi"}, headers={"Authorization": "Bearer nope"})
-    assert r.status_code == 401
+    assert client.post("/api/intake", json={"text": "hi"}, headers={"Authorization": "Bearer nope"}).status_code == 401
 
 
-def test_intake_creates_assigned_ticket_and_reply(client):
-    add(client, "Ana")
-    r = client.post(
-        "/api/intake",
-        headers={"Authorization": "Bearer secret"},
-        json={"text": "nu merge sonorizarea la scena 2", "sender_name": "Mihai",
-              "context": [{"from": "Ioana", "text": "cine se ocupa?"}]},
-    )
+def test_intake_lands_unassigned_in_whatsapp_queue(manager):
+    add_volunteer(manager, "Ana")
+    r = manager.post("/api/intake", headers=AUTH, json={
+        "text": "nu merge sonorizarea la scena 2", "sender_name": "Mihai",
+        "context": [{"from": "Ioana", "text": "cine se ocupa?"}]})
     assert r.status_code == 200
-    body = r.json()
-    assert body["ticket"]["assignee_name"] == "Ana"
-    assert body["ticket"]["source"] == "whatsapp"
-    assert body["ticket"]["reporter_name"] == "Mihai"
-    assert "#1" in body["reply"] and "Ana" in body["reply"]
+    t = r.json()["ticket"]
+    assert t["queue_name"] == "WhatsApp" and t["assignee_id"] is None
+    assert t["source"] == "whatsapp" and t["reporter_name"] == "Mihai"
+    assert "#1" in r.json()["reply"]
 
 
-def test_board_page_and_its_assets_are_served(client):
-    page = client.get("/")
-    assert page.status_code == 200
-    assert "text/html" in page.headers["content-type"]
-    # The built board references its bundle under /assets/; it must be reachable.
-    import re
-    src = re.search(r'src="(/assets/[^"]+\.js)"', page.text)
-    assert src, "index.html should load the built bundle"
-    assert client.get(src.group(1)).status_code == 200
+# ---------- upgrade from the first version ----------
+
+def test_v1_database_is_upgraded(tmp_path, make_app):
+    path = tmp_path / "t.db"
+    conn = sqlite3.connect(path)
+    conn.executescript("""
+        CREATE TABLE members (id INTEGER PRIMARY KEY, name TEXT NOT NULL, whatsapp_jid TEXT UNIQUE, active INTEGER NOT NULL DEFAULT 1);
+        CREATE TABLE tickets (id INTEGER PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
+            priority TEXT NOT NULL DEFAULT 'medium', category TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'todo',
+            assignee_id INTEGER REFERENCES members(id), reporter_name TEXT NOT NULL DEFAULT '', reporter_jid TEXT NOT NULL DEFAULT '',
+            source TEXT NOT NULL DEFAULT 'web', created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+        INSERT INTO members (name) VALUES ('Ana');
+        INSERT INTO tickets (title, source, assignee_id, created_at, updated_at) VALUES ('vechi web', 'web', 1, 'x', 'x');
+        INSERT INTO tickets (title, source, created_at, updated_at) VALUES ('vechi wa', 'whatsapp', 'x', 'x');
+    """)
+    conn.close()
+    _, db, _ = make_app()
+    with db.connect() as c:
+        rows = {r["title"]: r["queue_name"] for r in db.list_tickets(c)}
+        assert c.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert rows == {"vechi web": "General", "vechi wa": "WhatsApp"}
+    db.init()  # running again is a no-op
