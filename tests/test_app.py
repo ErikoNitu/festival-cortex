@@ -203,7 +203,7 @@ def test_v1_database_is_upgraded(tmp_path, make_app):
     _, db, _ = make_app()
     with db.connect() as c:
         rows = {r["title"]: r["queue_name"] for r in db.list_tickets(c)}
-        assert c.execute("PRAGMA user_version").fetchone()[0] == 5  # v3 projects and labels, v4 Octa ids, v5 zone
+        assert c.execute("PRAGMA user_version").fetchone()[0] == 6  # v3 projects and labels, v4 Octa ids, v5 volunteer profiles, v6 zone
     assert rows == {"vechi web": "General", "vechi wa": "WhatsApp"}
     with db.connect() as c:
         keys = {t["title"]: t["key"] for t in db.list_tickets(c)}
@@ -327,3 +327,33 @@ def test_whatsapp_ticket_keeps_its_reporter(manager):
     plain = manager.post("/api/tickets", json={"title": "Din placă", "queue_id": q}).json()
     assert (plain["reporter_jid"], plain["source"]) == ("", "web")
     assert manager.post("/api/tickets", json={"title": "x", "queue_id": q, "source": "sms"}).status_code == 422
+
+
+def test_volunteer_profile_roundtrip_and_validation(manager):
+    p = {"max_carry_kg": 8, "skills": ["translation"], "languages": ["ro", "fr"], "limits": ["no-heavy"], "home_zone": "zone:gate-north"}
+    v = manager.post("/api/volunteers", json={"name": "Ioana", "profile": p}).json()
+    assert v["profile"]["max_carry_kg"] == 8 and v["profile"]["languages"] == ["ro", "fr"]
+    assert manager.patch(f"/api/volunteers/{v['id']}", json={"profile": {**p, "max_carry_kg": 12}}).json()["profile"]["max_carry_kg"] == 12
+    assert next(m for m in manager.get("/api/volunteers").json() if m["id"] == v["id"])["profile"]["skills"] == ["translation"]
+    assert manager.post("/api/volunteers", json={"name": "X", "profile": {"max_carry_kg": 500}}).status_code == 422
+    assert manager.post("/api/volunteers", json={"name": "Fara profil"}).json()["profile"] is None
+
+
+def test_import_volunteers_moves_numbers(setup, tmp_path, manager):
+    import json
+
+    from app import cli
+
+    manager.post("/api/volunteers", json={"name": "Vechi", "whatsapp_jid": "0711222333"})
+    roster = tmp_path / "v.yaml"
+    roster.write_text(json.dumps({"volunteers": [
+        {"id": "staff:bogdan-stoica", "name": "Bogdan Stoica", "profile": {"max_carry_kg": 40, "skills": ["forklift"]}},
+        {"id": "staff:ioana-rusu", "name": "Ioana Rusu", "profile": {"max_carry_kg": 8}},
+    ]}))  # fmt: skip
+    phones = tmp_path / "p.yaml"
+    phones.write_text("# test\nstaff:bogdan-stoica: +40 711 222 333  # Alex\nstaff:altcineva: 0700000000\n")
+    assert cli.import_volunteers(str(roster), str(phones)) == {"added": 2, "updated": 0, "with_phone": 1}
+    assert cli.import_volunteers(str(roster)) == {"added": 0, "updated": 2, "with_phone": 0}
+    ms = {m["name"]: m for m in manager.get("/api/volunteers").json()}
+    assert ms["Bogdan Stoica"]["whatsapp_jid"] == "40711222333" and ms["Vechi"]["whatsapp_jid"] is None
+    assert ms["Bogdan Stoica"]["profile"]["skills"] == ["forklift"] and ms["Ioana Rusu"]["profile"]["languages"] == ["ro"]
