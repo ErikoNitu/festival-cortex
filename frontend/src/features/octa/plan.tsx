@@ -115,19 +115,34 @@ export function PlanBoard({
   )
 }
 
-// ---------- Scenarii: build a campaign, simulate, pick ----------
-type Req = { campaigns?: Campaign[] }
+// ---------- Scenarii: build multi-event scenarios (campaigns + artist announcements), simulate, pick ----------
+type Announcement = { date: string; popularity: number; artist?: string; headliner?: boolean }
+type Req = { campaigns?: Campaign[]; announcements?: Announcement[] }
 export const campaignOf = (s?: ScenarioSummary | null) => (s?.request as Req | undefined)?.campaigns?.[0]
-/** "1+1 · Joi · 1–3 mar" instead of scn-01M9…: what the scenario changed, in the words of the form. */
-export function scenarioName(s: ScenarioSummary) {
-  if (s.scenario_id === 'baseline') return 'De bază (fără campanie)'
-  const c = campaignOf(s)
-  if (!c) return s.scenario_id
+
+function describeCampaign(c: Campaign): string {
   const kind = KINDS.find(([k]) => k === c.kind)?.[1] ?? c.kind
   const what = c.kind === 'discount' || c.kind === 'flash' ? `${kind} ${c.discount_pct ?? ''}%` : c.kind === 'fixed_price' ? `${kind} ${c.price_eur ?? ''} €` : kind
   const types = c.ticket_types.map((t) => TICKETS.find(([k]) => k === t)?.[1] ?? t).join(', ')
   const when = c.end && c.end !== c.start ? `${shortDate(c.start)}–${shortDate(c.end)}` : shortDate(c.start)
   return `${what} · ${types} · ${when}`
+}
+
+function describeAnnouncement(a: Announcement): string {
+  const who = a.artist?.trim() || (a.headliner ? 'Headliner' : 'Artist')
+  return `🎤 ${who} (${Math.round(a.popularity * 100)}%) · ${shortDate(a.date)}`
+}
+
+/** Human-readable summary of all events (campaigns + artist announcements) in a scenario. */
+export function scenarioName(s: ScenarioSummary) {
+  if (s.scenario_id === 'baseline') return 'De bază (fără campanie)'
+  const req = s.request as Req | undefined
+  const parts = [
+    ...(req?.announcements ?? []).map(describeAnnouncement),
+    ...(req?.campaigns ?? []).map(describeCampaign),
+  ]
+  if (!parts.length) return s.scenario_id
+  return parts.length <= 2 ? parts.join(' + ') : `${parts[0]} + ${parts.length - 1} alte ev.`
 }
 const TICKETS: [string, string][] = [
   ['pass', 'Abonament'],
@@ -145,30 +160,80 @@ const KINDS: [Campaign['kind'], string][] = [
   ['flash', 'Flash'],
 ]
 
+const PRESETS: { label: string; campaigns: Campaign[]; announcements: Announcement[] }[] = [
+  {
+    label: '🎤 Anunț Travis Scott (Headliner)',
+    campaigns: [],
+    announcements: [{ artist: 'Travis Scott', date: '2027-03-15', popularity: 0.98, headliner: true }],
+  },
+  {
+    label: '🎤 Headliner + 1+1 Joi',
+    campaigns: [{ kind: '1+1', start: '2027-03-20', end: '2027-03-22', ticket_types: ['day-thu'] }],
+    announcements: [{ artist: 'Playboi Carti', date: '2027-03-12', popularity: 0.95, headliner: true }],
+  },
+  {
+    label: '📅 Plan primăvară (3 evenimente)',
+    campaigns: [{ kind: 'flash', start: '2027-03-25', end: '2027-03-26', discount_pct: 25, ticket_types: ['vip', 'day-thu'] }],
+    announcements: [
+      { artist: 'Future', date: '2027-03-10', popularity: 0.92, headliner: true },
+      { artist: 'Don Toliver', date: '2027-04-12', popularity: 0.85, headliner: false },
+    ],
+  },
+]
+
 function Scenarios({ route }: { route: OctaRoute }) {
   const list = useOcta((s) => s.scenarios)
   const up = useOcta((s) => s.modelsUp)
+  const [evTab, setEvTab] = useState<'artist' | 'campaign'>('artist')
+  // Campaign draft
   const [kind, setKind] = useState<Campaign['kind']>('1+1')
   const [types, setTypes] = useState<string[]>(['day-thu'])
   const [start, setStart] = useState('2027-03-01')
   const [end, setEnd] = useState('2027-03-03')
   const [pct, setPct] = useState(20)
   const [price, setPrice] = useState(49)
+  // Artist announcement draft
+  const [artist, setArtist] = useState('Travis Scott')
+  const [annDate, setAnnDate] = useState('2027-03-15')
+  const [pop, setPop] = useState(95)
+  const [headliner, setHeadliner] = useState(true)
+  // Queued events for multi-event scenario
+  const [queuedCampaigns, setQueuedCampaigns] = useState<Campaign[]>([])
+  const [queuedAnns, setQueuedAnns] = useState<Announcement[]>([])
   const [running, setRunning] = useState<string | null>(null)
   const [step, setStep] = useState('')
   if (up === false) return <ModelsDown />
-  const run = async () => {
-    const c: Campaign = {
-      kind,
-      start,
-      end,
-      ticket_types: types,
-      ...(kind === 'discount' || kind === 'flash' ? { discount_pct: pct } : {}),
-      ...(kind === 'fixed_price' ? { price_eur: price } : {}),
+
+  const draftCampaign = (): Campaign => ({
+    kind,
+    start,
+    end,
+    ticket_types: types,
+    ...(kind === 'discount' || kind === 'flash' ? { discount_pct: pct } : {}),
+    ...(kind === 'fixed_price' ? { price_eur: price } : {}),
+  })
+  const draftAnnouncement = (): Announcement => ({
+    artist: artist.trim() || 'Headliner surpriză',
+    date: annDate,
+    popularity: Math.max(0.1, Math.min(1, pop / 100)),
+    headliner,
+  })
+
+  const addDraft = () => {
+    if (evTab === 'artist') {
+      if (!annDate) return
+      setQueuedAnns((q) => [...q, draftAnnouncement()])
+    } else {
+      if (!types.length || !start) return
+      setQueuedCampaigns((q) => [...q, draftCampaign()])
     }
+  }
+
+  const runScenario = async (campaigns: Campaign[], announcements: Announcement[]) => {
+    if (!campaigns.length && !announcements.length) return
     try {
-      setStep('Trimit campania la modele…')
-      const { scenario_id } = await models.create([c])
+      setStep('Trimit scenariul la modele…')
+      const { scenario_id } = await models.create(campaigns, announcements)
       setRunning(scenario_id)
       // Progress the person can follow (goal-gradient): sales → people → zones → risks and purchases.
       const steps = ['Vânzări și prezență pe zile…', 'Ocupare pe zone și ore…', 'Risc, energie și achiziții…']
@@ -197,67 +262,173 @@ function Scenarios({ route }: { route: OctaRoute }) {
       toast(`Nu am putut porni scenariul: ${e instanceof Error ? e.message : e}`, 'error')
     }
   }
+
+  const runCurrent = () => {
+    // If user queued multiple events, run them all; otherwise run the currently filled draft directly.
+    if (queuedCampaigns.length || queuedAnns.length) {
+      void runScenario(queuedCampaigns, queuedAnns)
+    } else if (evTab === 'artist') {
+      void runScenario([], [draftAnnouncement()])
+    } else {
+      void runScenario([draftCampaign()], [])
+    }
+  }
+
+  const totalQueued = queuedCampaigns.length + queuedAnns.length
+  const canRun = !running && (totalQueued > 0 || (evTab === 'artist' ? !!annDate : types.length > 0 && !!start))
+
   return (
     <div className="oscroll">
-      <Section title="Campanie nouă">
+      <Section title="Scenarii rapide (demo)">
+        <div className="chips">
+          {PRESETS.map((p) => (
+            <button
+              key={p.label}
+              type="button"
+              className="chip"
+              disabled={!!running}
+              onClick={() => {
+                setQueuedCampaigns(p.campaigns)
+                setQueuedAnns(p.announcements)
+                void runScenario(p.campaigns, p.announcements)
+              }}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+      </Section>
+      <Section title="Construiește scenariu (unul sau mai multe evenimente)">
         <div className="oform">
-          <div className="field">
-            <span className="label" id="k-l">
-              Tip
-            </span>
-            <div className="seg" role="radiogroup" aria-labelledby="k-l">
-              {KINDS.map(([k, l]) => (
-                <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)}>
-                  {l}
-                </button>
-              ))}
-            </div>
+          <div className="seg" role="radiogroup" aria-label="Tip eveniment">
+            <button type="button" role="radio" aria-checked={evTab === 'artist'} onClick={() => setEvTab('artist')}>
+              🎤 Anunț artist
+            </button>
+            <button type="button" role="radio" aria-checked={evTab === 'campaign'} onClick={() => setEvTab('campaign')}>
+              🏷️ Campanie bilete
+            </button>
           </div>
-          <div className="field">
-            <span className="label" id="t-l">
-              Pe ce bilete
-            </span>
-            <div className="chips" role="group" aria-labelledby="t-l">
-              {TICKETS.map(([k, l]) => (
-                <button
-                  key={k}
-                  type="button"
-                  className={`chip${types.includes(k) ? ' on' : ''}`}
-                  aria-pressed={types.includes(k)}
-                  onClick={() => setTypes((t) => (t.includes(k) ? t.filter((x) => x !== k) : [...t, k]))}
-                >
-                  {l}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="form-2">
-            <label className="field">
-              <span className="label">De la</span>
-              <input className="input date-input" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
-            </label>
-            <label className="field">
-              <span className="label">Până la</span>
-              <input className="input date-input" type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} />
-            </label>
-          </div>
-          {(kind === 'discount' || kind === 'flash') && (
-            <label className="field">
-              <span className="label">
-                Reducere: <b className="num">{pct}%</b>
-              </span>
-              <input type="range" min={5} max={60} step={5} value={pct} onChange={(e) => setPct(Number(e.target.value))} />
-            </label>
+
+          {evTab === 'artist' ? (
+            <>
+              <div className="form-2">
+                <label className="field">
+                  <span className="label">Artist / Headliner</span>
+                  <input className="input" type="text" value={artist} placeholder="ex. Travis Scott" onChange={(e) => setArtist(e.target.value)} />
+                </label>
+                <label className="field">
+                  <span className="label">Data anunțului</span>
+                  <input className="input date-input" type="date" value={annDate} onChange={(e) => setAnnDate(e.target.value)} />
+                </label>
+              </div>
+              <label className="field">
+                <span className="label">
+                  Impact / Popularitate: <b className="num">{pop}%</b>
+                </span>
+                <input type="range" min={30} max={100} step={5} value={pop} onChange={(e) => setPop(Number(e.target.value))} />
+              </label>
+              <label className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <input type="checkbox" checked={headliner} onChange={(e) => setHeadliner(e.target.checked)} />
+                <span className="label" style={{ margin: 0 }}>
+                  Headliner Main Stage
+                </span>
+              </label>
+            </>
+          ) : (
+            <>
+              <div className="field">
+                <span className="label" id="k-l">
+                  Tip
+                </span>
+                <div className="seg" role="radiogroup" aria-labelledby="k-l">
+                  {KINDS.map(([k, l]) => (
+                    <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)}>
+                      {l}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="field">
+                <span className="label" id="t-l">
+                  Pe ce bilete
+                </span>
+                <div className="chips" role="group" aria-labelledby="t-l">
+                  {TICKETS.map(([k, l]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      className={`chip${types.includes(k) ? ' on' : ''}`}
+                      aria-pressed={types.includes(k)}
+                      onClick={() => setTypes((t) => (t.includes(k) ? t.filter((x) => x !== k) : [...t, k]))}
+                    >
+                      {l}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="form-2">
+                <label className="field">
+                  <span className="label">De la</span>
+                  <input className="input date-input" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+                </label>
+                <label className="field">
+                  <span className="label">Până la</span>
+                  <input className="input date-input" type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} />
+                </label>
+              </div>
+              {(kind === 'discount' || kind === 'flash') && (
+                <label className="field">
+                  <span className="label">
+                    Reducere: <b className="num">{pct}%</b>
+                  </span>
+                  <input type="range" min={5} max={60} step={5} value={pct} onChange={(e) => setPct(Number(e.target.value))} />
+                </label>
+              )}
+              {kind === 'fixed_price' && (
+                <label className="field">
+                  <span className="label">Preț (€)</span>
+                  <input className="input" type="number" min={1} value={price} onChange={(e) => setPrice(Number(e.target.value))} />
+                </label>
+              )}
+            </>
           )}
-          {kind === 'fixed_price' && (
-            <label className="field">
-              <span className="label">Preț (€)</span>
-              <input className="input" type="number" min={1} value={price} onChange={(e) => setPrice(Number(e.target.value))} />
-            </label>
+
+          {totalQueued > 0 && (
+            <div className="field">
+              <span className="label">Evenimente programate ({totalQueued})</span>
+              <div className="chips">
+                {queuedAnns.map((a, idx) => (
+                  <button
+                    key={`a-${idx}`}
+                    type="button"
+                    className="chip on"
+                    title="Scoate din scenariu"
+                    onClick={() => setQueuedAnns((q) => q.filter((_, i) => i !== idx))}
+                  >
+                    {describeAnnouncement(a)} ×
+                  </button>
+                ))}
+                {queuedCampaigns.map((c, idx) => (
+                  <button
+                    key={`c-${idx}`}
+                    type="button"
+                    className="chip on"
+                    title="Scoate din scenariu"
+                    onClick={() => setQueuedCampaigns((q) => q.filter((_, i) => i !== idx))}
+                  >
+                    {describeCampaign(c)} ×
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
+
           <div className="form-act">
-            <button className="btn primary" disabled={!!running || !types.length || !start} aria-busy={!!running} onClick={() => void run()}>
-              Simulează
+            <button type="button" className="btn" disabled={!!running} onClick={addDraft}>
+              + Adaugă în listă
+            </button>
+            <button className="btn primary" disabled={!canRun} aria-busy={!!running} onClick={runCurrent}>
+              {totalQueued > 1 ? `Simulează (${totalQueued} ev.)` : 'Simulează'}
             </button>
             {step && <span className="muted">{step}</span>}
           </div>
