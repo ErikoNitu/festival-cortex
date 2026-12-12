@@ -401,8 +401,21 @@ export function addOfficialBase(scene: THREE.Scene, renderer: THREE.WebGLRendere
     stagePts.push(new THREE.Vector3(px, Y + 14, pz))
   }
   const FACE: Record<string, XY> = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }
+  // A stage the map gives no facing turns to its crowd: the nearest stage zone, snapped to N/E/S/W.
+  const crowds = world.zones.filter((z) => z.kind === 'stage')
+  const towardCrowd = (c: XY): XY => {
+    let best: XY = [0, 1]
+    let bd = Infinity
+    for (const z of crowds) {
+      const dx = z.center[0] - c[0]
+      const dy = z.center[1] - c[1]
+      const d = Math.hypot(dx, dy)
+      if (d > 1 && d < bd) ((bd = d), (best = Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)]))
+    }
+    return best
+  }
   for (const b of base.bld.filter((x) => x.kind === 'stage')) {
-    const f = FACE[b.face ?? ''] ?? [0, 1]
+    const f = FACE[b.face ?? ''] ?? towardCrowd(b.c)
     const vert = f[0] !== 0
     const w = b.bb.x1 - b.bb.x0
     const d = b.bb.y1 - b.bb.y0
