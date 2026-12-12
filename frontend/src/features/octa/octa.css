@@ -413,3 +413,27 @@
 .o3d-marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .omap svg.o3d-mark { position: absolute; left: 0; top: 0; width: 120px; height: 120px; overflow: visible; pointer-events: none; cursor: auto; background: none; box-shadow: none; border: 0; outline: 0; padding: 0; border-radius: 0; } /* not the plan svg's 100% nor the app's .count chip */
 .o3d-mark .pin-shape, .o3d-mark .hit, .o3d-mark .pin-count { pointer-events: auto; cursor: pointer; }
+
+/* ---------- assistant ---------- */
+.oboard > .oassist { display: flex; flex-direction: column; padding-bottom: 0; overflow: hidden; }
+.oassist .achat { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px 0; scrollbar-color: var(--raised-2) transparent; }
+.oassist .aintro p { margin: 0 0 14px; color: var(--ink-2); }
+.oassist .asugg { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.oassist .asugg .btn { height: auto; min-height: 40px; padding: 9px 16px; white-space: normal; text-align: left; font-weight: 600; }
+.oassist .amsg { max-width: 92%; padding: 10px 14px; border-radius: 14px; line-height: 1.5; font-size: 15px; overflow-wrap: anywhere; }
+.oassist .amsg.user { align-self: flex-end; background: var(--raised); white-space: pre-wrap; }
+.oassist .amsg.assistant { align-self: flex-start; background: transparent; border: 1px solid var(--rule); }
+.oassist .amsg.error { border-color: var(--pin, #ff3b30); color: var(--ink-2); }
+.oassist .amsg.thinking { color: var(--ink-3); animation: o-pulse 1.4s ease-in-out infinite; }
+.oassist .amsg p { margin: 0 0 8px; }
+.oassist .amsg p:last-child, .oassist .amsg ul:last-child, .oassist .amsg ol:last-child { margin-bottom: 0; }
+.oassist .amsg ul, .oassist .amsg ol { margin: 0 0 8px; padding-left: 20px; }
+.oassist .amsg li { margin: 3px 0; }
+.oassist .amsg b { color: var(--ink); font-weight: 750; }
+.oassist .amsg .ah { font: 800 17px/1.2 var(--sign); letter-spacing: 0.03em; text-transform: uppercase; }
+.oassist .asrc { margin-top: 8px; color: var(--ink-3); font-size: 12px; }
+.oassist .acompose { display: flex; align-items: flex-end; gap: 8px; padding: 12px 0 16px; border-top: 1px solid var(--rule); }
+.oassist .acompose .input { resize: none; font-size: 15px; }
+.oassist .acompose .send { background: var(--accent); border-color: var(--accent); color: var(--on-ink); }
+.oassist .acompose .send:disabled { opacity: 0.35; }
+@keyframes o-pulse { 50% { opacity: 0.45; } }
