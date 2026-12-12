@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>C · Day ticket</title>
+<link rel="stylesheet" href="../frame.css" />
+<style>
+  /* Direction C, the day ticket: your festival day as one perforated ticket, read top to bottom
+     along a time spine. Alerts, your reports and Cortex's answers are written into the day at
+     the minute they happen; the now line tears across it. */
+  .app { position: absolute; inset: 44px 0 0; display: flex; flex-direction: column; }
+  .stub {
+    margin: 6px 14px 0; padding: 14px 18px 18px; background: var(--ink); color: var(--on-ink); border-radius: 18px 18px 6px 6px;
+    position: relative; display: flex; justify-content: space-between; align-items: flex-end;
+  }
+  .stub::after {
+    /* perforation */
+    content: ''; position: absolute; left: 10px; right: 10px; bottom: -5px; height: 10px;
+    background: radial-gradient(circle at 5px 5px, var(--paper) 3.2px, transparent 3.6px) 0 0 / 14px 10px repeat-x;
+  }
+  .stub .mark { font: 800 26px/0.9 var(--sign); text-transform: uppercase; letter-spacing: 0.02em; }
+  .stub .day { font: 400 30px/0.9 var(--serif); font-style: italic; }
+  .stub small { display: block; font: 450 12.5px var(--text); opacity: 0.7; margin-top: 6px; }
+
+  .day-line { flex: 1; overflow: auto; padding: 22px 18px 20px 0; }
+  .item { display: grid; grid-template-columns: 74px 22px 1fr; align-items: start; min-height: 56px; }
+  .item .t { font: 400 24px/1 var(--serif); text-align: right; padding-right: 2px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+  .spine { position: relative; align-self: stretch; }
+  .spine::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1.5px; background: var(--ink); transform: translateX(-50%); }
+  .spine i { position: absolute; left: 50%; top: 6px; width: 11px; height: 11px; border-radius: 50%; background: var(--paper); border: 1.5px solid var(--ink); transform: translateX(-50%); }
+  .spine i.sig { background: var(--signal); border-color: var(--signal); }
+  .spine i.done { border-color: var(--done); }
+  .spine i.solid { background: var(--ink); }
+  .body { padding: 0 0 20px 4px; font: 450 15px/1.4 var(--text); }
+  .body b { font-weight: 650; }
+  .body small { display: block; color: var(--ink-2); font-size: 13px; margin-top: 2px; }
+  .past .t, .past .body { opacity: 0.62; }
+
+  .now { display: grid; grid-template-columns: 74px 22px 1fr; align-items: center; margin: 2px 0 22px; }
+  .now .t { font: 800 20px/1 var(--sign); text-align: right; font-variant-numeric: tabular-nums; }
+  .now .rule { grid-column: 2 / 4; height: 2px; background: repeating-linear-gradient(90deg, var(--ink) 0 8px, transparent 8px 13px); position: relative; }
+  .now .rule::before { content: 'now'; position: absolute; right: 0; top: -20px; font: 600 12.5px var(--text); color: var(--ink-2); }
+
+  .lead .t { color: var(--ink); font-size: 30px; }
+  .lead .body .act { font: 800 40px/0.92 var(--sign); text-transform: uppercase; }
+  .lead .body .where { font: 500 16px var(--text); margin-top: 4px; }
+
+  .asked { display: none; }
+  .asked .q { font: 400 22px/1.15 var(--serif); font-style: italic; }
+  .asked .lead2 { font: 800 28px/0.95 var(--sign); text-transform: uppercase; margin-top: 8px; }
+  .asked p { margin: 6px 0 0; }
+  .asked .src { margin-top: 8px; font: 450 12.5px var(--text); color: var(--ink-2); }
+  .asked .row { display: flex; gap: 10px; margin-top: 12px; }
+  .pill { height: 44px; padding: 0 18px; border-radius: 999px; border: 1.5px solid var(--ink); background: var(--ink); color: var(--on-ink); font: 600 15px var(--text); }
+  .link { background: none; border: 0; height: 44px; font: 500 15px var(--text); text-decoration: underline; text-underline-offset: 3px; }
+
+  .ask { padding: 10px 16px 26px; background: var(--paper); box-shadow: 0 -1px 0 rgb(29 36 51 / 0.14); }
+  .field { display: flex; gap: 8px; }
+  .field input { flex: 1; height: 52px; border-radius: 999px; border: 1.5px solid var(--ink-3); background: var(--paper-2); padding: 0 20px; font: 450 16px var(--text); color: var(--ink); }
+  .field input:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px rgb(255 79 26 / 0.3); }
+  .mic { width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--ink); color: var(--on-ink); display: grid; place-items: center; }
+  .voice { font: 450 12.5px var(--text); color: var(--ink-2); margin: 8px 0 0 12px; }
+
+  [data-state='answer'] .asked { display: grid; animation: rise 340ms cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="status"><span class="tab">22:14</span><span>5G ▮▮▮</span></div>
+  <div class="app" id="app" data-state="home">
+    <div class="stub">
+      <div><div class="mark">Beach, Please!</div><small>Costinești · General access</small></div>
+      <div class="day">Day 2</div>
+    </div>
+
+    <main class="day-line">
+      <div class="item"><span class="t">21:58</span><span class="spine"><i class="sig"></i></span>
+        <div class="body"><b>Official:</b> the beach is closed for swimming after 22:00.<small>Coast Guard</small></div></div>
+      <div class="item past"><span class="t">22:08</span><span class="spine"><i class="done"></i></span>
+        <div class="body">You reported no paper in Toilets Camping.<small>Team on it. We'll tell you when it's done.</small></div></div>
+
+      <div class="item asked"><span class="t">22:14</span><span class="spine"><i class="solid"></i></span>
+        <div class="body">
+          <div class="q">„Unde găsesc apă gratuită?”</div>
+          <div class="lead2">Hydration Station, Promenade</div>
+          <p>Apă gratuită, la 4 minute de tine. Coada e scurtă acum, cam 2 minute.</p>
+          <div class="src">Organisers' information, 2026 · live status 22:12</div>
+          <div class="row"><button class="pill">Show the way</button><button class="link">Something's wrong</button></div>
+        </div></div>
+
+      <div class="now"><span class="t">22:14</span><span class="rule"></span></div>
+
+      <div class="item"><span class="t">23:05</span><span class="spine"><i></i></span>
+        <div class="body">Leave the Beach Bar<small>9 minutes' walk to the Main Stage</small></div></div>
+      <div class="item lead"><span class="t">23:30</span><span class="spine"><i class="solid"></i></span>
+        <div class="body"><div class="act">Playboi Carti</div><div class="where">Main Stage</div></div></div>
+      <div class="item"><span class="t">01:00</span><span class="spine"><i></i></span>
+        <div class="body">Future<small>Main Stage · you follow this artist</small></div></div>
+    </main>
+
+    <div class="ask">
+      <form class="field" onsubmit="event.preventDefault(); show('answer')">
+        <input aria-label="Ask the festival" placeholder="Ask the festival anything" />
+        <button class="mic" type="button" aria-label="Ask by voice"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      </form>
+      <div class="voice">Answering as Cortex · change voice</div>
+    </div>
+  </div>
+</div>
+<div class="review"><span>State:</span><button aria-pressed="true" onclick="show('home')">Home</button><button aria-pressed="false" onclick="show('answer')">Answer</button><a href="../README.md">About</a></div>
+<script>
+  function show(s) {
+    document.getElementById('app').dataset.state = s
+    document.querySelectorAll('.review button').forEach((b) => b.setAttribute('aria-pressed', String(b.textContent.toLowerCase() === s)))
+  }
+</script>
+</body>
+</html>
