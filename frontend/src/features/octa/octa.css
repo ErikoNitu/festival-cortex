@@ -412,6 +412,10 @@
 
 .o3d-marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .omap svg.o3d-mark { position: absolute; left: 0; top: 0; width: 120px; height: 120px; overflow: visible; pointer-events: none; cursor: auto; background: none; box-shadow: none; border: 0; outline: 0; padding: 0; border-radius: 0; } /* not the plan svg's 100% nor the app's .count chip */
+/* people in 3D: small, so 30 volunteers read as dots and not as clouds (beats the 2D .omark.dot .hit rules) */
+.omap svg.o3d-mark circle.o3d-person{r:3.5px;fill:#7fd6ff;stroke:rgba(0,0,0,.8);stroke-width:1.2px;opacity:1}
+.omap svg.o3d-mark circle.o3d-person.hollow{fill:rgba(0,0,0,.35);stroke:#7fd6ff}
+.omap svg.o3d-mark.sel circle.o3d-person,.omap svg.o3d-mark.hov circle.o3d-person{r:5px;fill:#fff}
 .o3d-mark .pin-shape, .o3d-mark .hit, .o3d-mark .pin-count { pointer-events: auto; cursor: pointer; }
 /* The ticket board's iframe (embed.tsx): the live map alone, a tiny legend, nothing else. */
 .octa.oembed { grid-template-rows: 1fr; }
