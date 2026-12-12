@@ -29,6 +29,13 @@ export const config = {
   /** Număr care primește alertele în privat (tichete noi, pene); gol = fără alerte. */
   alertJid: parseJidInput(process.env.ALERT_NUMBER ?? '') ?? '',
   /** Numere care pot folosi botul în privat și fără să fie în grup (`07..,07..`). */
+  /** Twin-ul (digital twin). Gol = botul nu publică și nu ascultă nimic de acolo. Ex. http://10.10.0.13:8000 */
+  twinUrl: (process.env.TWIN_URL ?? '').trim(),
+  /** Harta staff:id → telefon (în afara git-ului). Doar oamenii de aici primesc task-uri. */
+  phonesFile: process.env.PHONES_FILE ?? path.resolve(root, 'data', 'phones.local.yaml'),
+  /** Modele pentru mesajele vocale (primul = cel bun pe română). */
+  transcribeModels: (process.env.TRANSCRIBE_MODELS ?? 'mistralai/voxtral-small-24b-2507,google/gemini-2.5-flash-lite')
+    .split(',').map((m) => m.trim()).filter(Boolean),
   allowedJids: (process.env.ALLOWED_NUMBERS ?? '').split(',').map((n) => parseJidInput(n)).filter((j): j is string => !!j),
   /**
    * Cui merge alerta unui tichet, după arie: `urgenta=07..,transport=07..,artisti=07..,pr=07..`.

@@ -1,0 +1,15 @@
+{
+  "id": "01JF8Z7Q4N2W8R3T5Y6V7J8P9R",
+  "type": "task.acknowledged",
+  "version": 1,
+  "source": "gateway",
+  "entity": "task:01JF8Z7Q4N2W8R3T5Y6V7J8P9Q",
+  "time": "2027-07-10T19:11:40Z",
+  "emitted_at": "2026-12-13T10:42:11Z",
+  "scenario": "live",
+  "payload": {
+    "by": "staff:ioana-ciobanu",
+    "accepted": true,
+    "eta_min": 3
+  }
+}

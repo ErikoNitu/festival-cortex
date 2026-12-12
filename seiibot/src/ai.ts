@@ -195,3 +195,32 @@ export async function classifyArea(apiKey: string, model: string, title: string,
   if (!res.ok) throw new Error(`rutare: HTTP ${res.status}`);
   return { area: parseArea(j.choices?.[0]?.message?.content), cost: j.usage?.cost ?? 0 };
 }
+
+/** Transcrie un mesaj vocal (OpenRouter, audio ca input). Primul model e cel bun pe română; restul, rezervă. */
+export async function transcribe(apiKey: string, models: string[], audio: Buffer, format = 'ogg'): Promise<{ text: string; model: string; cost: number }> {
+  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'X-Title': 'SeiiBot' },
+    body: JSON.stringify({
+      models,
+      temperature: 0,
+      max_tokens: 600,
+      usage: { include: true },
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'Transcrie exact mesajul vocal, în limba vorbită (de obicei română). Răspunde doar cu textul transcris, fără comentarii.' },
+            { type: 'input_audio', input_audio: { data: audio.toString('base64'), format } },
+          ],
+        },
+      ],
+    }),
+    signal: AbortSignal.timeout(45_000),
+  });
+  const j = (await res.json()) as { model?: string; choices?: { message?: { content?: string } }[]; usage?: { cost?: number } };
+  if (!res.ok) throw new Error(`transcriere: HTTP ${res.status}`);
+  const text = (j.choices?.[0]?.message?.content ?? '').trim();
+  if (!text) throw new Error('transcriere: răspuns gol');
+  return { text, model: j.model ?? models[0], cost: j.usage?.cost ?? 0 };
+}

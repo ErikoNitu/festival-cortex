@@ -1,0 +1,15 @@
+{
+  "id": "01JF8Z7Q4N2W8R3T5Y6V7J8P9Q",
+  "type": "task.assigned",
+  "version": 1,
+  "source": "frontend",
+  "entity": "task:01JF8Z7Q4N2W8R3T5Y6V7J8P9Q",
+  "time": "2027-07-10T19:11:02Z",
+  "emitted_at": "2026-12-13T10:42:11Z",
+  "scenario": "live",
+  "payload": {
+    "assignee": "staff:ioana-ciobanu",
+    "incident": "incident:01JF8Z7Q4N2W8R3T5Y6V7J8P9Z",
+    "text": "Mergi la bariera stanga, main stage: persoana lesinata."
+  }
+}
