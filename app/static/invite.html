@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tichete · Invitație</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="auth">
+  <h1>Cont de manager</h1>
+  <div class="muted" id="who">Se verifică invitația…</div>
+  <form id="f" hidden>
+    <label>Numele tău <input name="name" required maxlength="100" autocomplete="name"></label>
+    <label>Parolă (minim 8 caractere) <input name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+    <label>Repetă parola <input name="password2" type="password" required autocomplete="new-password"></label>
+    <div class="error" id="err"></div>
+    <button class="primary">Creează contul</button>
+  </form>
+</div>
+<script>
+const token = new URLSearchParams(location.search).get("token") || "";
+const who = document.getElementById("who"), form = document.getElementById("f"), err = document.getElementById("err");
+
+fetch("/api/invites/lookup?token=" + encodeURIComponent(token)).then(async r => {
+  const body = await r.json();
+  if (!r.ok) { who.textContent = body.detail; return; }
+  who.textContent = "Pentru " + body.email;
+  form.hidden = false;
+});
+
+form.onsubmit = async e => {
+  e.preventDefault();
+  const f = form.elements;
+  if (f.password.value !== f.password2.value) { err.textContent = "Parolele nu coincid."; return; }
+  const r = await fetch("/api/invites/accept", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, name: f.name.value, password: f.password.value }),
+  });
+  if (r.ok) location.href = "/";
+  else err.textContent = (await r.json()).detail || "Nu a mers.";
+};
+</script>
+</body>
+</html>
