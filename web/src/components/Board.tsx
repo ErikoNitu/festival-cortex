@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Section } from '../board'
 import { hasFilters, useTally } from '../board'
 import type { Member, Ticket } from '../api'
-import { ago, cap, clock, firstName, nextAssignee, NEXT_STATUS, PRIORITIES, PRIORITY_LABEL, STATUS_LABEL } from '../lib'
+import { ackPhrase, ago, cap, clock, firstName, nextAssignee, NEXT_STATUS, PRIORITIES, PRIORITY_LABEL, STATUS_LABEL } from '../lib'
 import { openPanel, setFilters, type Filters } from '../route'
 import { advanceLabel, changeTicket, getState, useStore } from '../store'
 import { Avatar, Flap, Kbd, Nobody, Pri, useNow, WhatsApp } from './bits'
@@ -336,7 +336,10 @@ function Row({ t, now, selected, onSelect, suggestion, showQueue }: { t: Ticket;
         {t.assignee_name ? (
           <>
             <Avatar name={t.assignee_name} />
-            <span className="who-name">{t.assignee_name}</span>
+            <span className="who-name">
+              {t.assignee_name}
+              {t.status !== 'done' && ackPhrase(t) && <small className="ack">{ackPhrase(t)}</small>}
+            </span>
           </>
         ) : (
           <>

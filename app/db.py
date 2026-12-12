@@ -69,8 +69,20 @@ UPDATE tickets SET queue_id = (SELECT id FROM queues WHERE kind = 'intake') WHER
 UPDATE tickets SET queue_id = (SELECT id FROM queues WHERE name = 'General') WHERE queue_id IS NULL;
 """
 
+# v3: the ids the Octa twin knows things by (app/octa.py): every ticket is an incident, every
+# assignment a task, every volunteer a staff member; plus the assignee's acknowledgement.
+SCHEMA_V3 = """
+ALTER TABLE tickets ADD COLUMN incident_id TEXT;
+ALTER TABLE tickets ADD COLUMN task_id TEXT;
+ALTER TABLE tickets ADD COLUMN ack_at TEXT;
+ALTER TABLE tickets ADD COLUMN ack_eta_min INTEGER;
+ALTER TABLE members ADD COLUMN staff_id TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS tickets_incident ON tickets(incident_id);
+CREATE INDEX IF NOT EXISTS tickets_task ON tickets(task_id);
+"""
+
 TICKET_SELECT = """
-SELECT t.*, m.name AS assignee_name, q.name AS queue_name, u.name AS created_by_name
+SELECT t.*, m.name AS assignee_name, m.staff_id AS assignee_staff_id, q.name AS queue_name, u.name AS created_by_name
 FROM tickets t
 LEFT JOIN members m ON m.id = t.assignee_id
 LEFT JOIN queues q ON q.id = t.queue_id
@@ -78,12 +90,14 @@ LEFT JOIN users u ON u.id = t.created_by
 """
 
 
+# UTC with a Z, as the Octa contract writes time (CLAUDE.md: "Timp"). Rows written before keep
+# "+00:00"; both sort and parse the same.
 def now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def later(**delta) -> str:
-    return (datetime.now(timezone.utc) + timedelta(**delta)).isoformat(timespec="seconds")
+    return (datetime.now(timezone.utc) + timedelta(**delta)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 @contextmanager
@@ -106,6 +120,37 @@ def init() -> None:
             conn.executescript(SCHEMA_V1)
         if version < 2:
             conn.executescript("BEGIN;" + SCHEMA_V2 + "PRAGMA user_version = 2; COMMIT;")
+        if version < 3:
+            conn.executescript("BEGIN;" + SCHEMA_V3 + "PRAGMA user_version = 3; COMMIT;")
+        # Give older rows their Octa ids (cheap, idempotent).
+        for (tid,) in conn.execute("SELECT id FROM tickets WHERE incident_id IS NULL").fetchall():
+            conn.execute("UPDATE tickets SET incident_id = ? WHERE id = ?", (new_incident_id(), tid))
+        for (tid,) in conn.execute("SELECT id FROM tickets WHERE task_id IS NULL AND assignee_id IS NOT NULL").fetchall():
+            conn.execute("UPDATE tickets SET task_id = ? WHERE id = ?", (new_task_id(), tid))
+        for (mid, name) in conn.execute("SELECT id, name FROM members WHERE staff_id IS NULL").fetchall():
+            conn.execute("UPDATE members SET staff_id = ? WHERE id = ?", (unique_staff_id(conn, name), mid))
+
+
+# ---------- Octa ids ----------
+
+def new_incident_id() -> str:
+    from .octa import ulid
+    return f"incident:{ulid()}"
+
+
+def new_task_id() -> str:
+    from .octa import ulid
+    return f"task:{ulid()}"
+
+
+def unique_staff_id(conn: sqlite3.Connection, name: str) -> str:
+    """staff:<slug of the name>, as in data/people/staff.yaml; -2, -3... if taken."""
+    from .octa import slug
+    base = f"staff:{slug(name)}"
+    candidate, n = base, 2
+    while conn.execute("SELECT 1 FROM members WHERE staff_id = ?", (candidate,)).fetchone():
+        candidate, n = f"{base}-{n}", n + 1
+    return candidate
 
 
 # ---------- queues ----------
@@ -161,8 +206,9 @@ def create_ticket(conn: sqlite3.Connection, **fields) -> dict:
     cur = conn.execute(
         """
         INSERT INTO tickets (title, description, priority, category, queue_id, assignee_id,
-                             reporter_name, reporter_jid, source, created_by, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                             reporter_name, reporter_jid, source, created_by, created_at, updated_at,
+                             incident_id, task_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             fields["title"],
@@ -177,6 +223,8 @@ def create_ticket(conn: sqlite3.Connection, **fields) -> dict:
             fields.get("created_by"),
             ts,
             ts,
+            new_incident_id(),
+            new_task_id() if fields.get("assignee_id") else None,
         ),
     )
     return get_ticket(conn, cur.lastrowid)
@@ -198,6 +246,13 @@ def list_tickets(conn: sqlite3.Connection, queue_id: "int | None" = None) -> lis
 def update_ticket(conn: sqlite3.Connection, ticket_id: int, changes: dict) -> "dict | None":
     allowed = {"title", "description", "priority", "category", "status", "assignee_id", "queue_id"}
     changes = {k: v for k, v in changes.items() if k in allowed}
+    if "assignee_id" in changes:
+        current = conn.execute("SELECT assignee_id FROM tickets WHERE id = ?", (ticket_id,)).fetchone()
+        if current and current["assignee_id"] != changes["assignee_id"]:
+            # A new person means a new task, and a new acknowledgement to wait for.
+            changes["task_id"] = new_task_id() if changes["assignee_id"] else None
+            changes["ack_at"] = None
+            changes["ack_eta_min"] = None
     if changes:
         cols = ", ".join(f"{k} = ?" for k in changes)
         conn.execute(
@@ -219,3 +274,34 @@ def list_members(conn: sqlite3.Connection) -> list:
         """
     ).fetchall()
     return [dict(r) for r in rows]
+
+
+def staff_of(conn: sqlite3.Connection, member_id: "int | None") -> "str | None":
+    if not member_id:
+        return None
+    row = conn.execute("SELECT staff_id FROM members WHERE id = ?", (member_id,)).fetchone()
+    return row["staff_id"] if row else None
+
+
+def staff_by_jid(conn: sqlite3.Connection) -> dict:
+    return {r["whatsapp_jid"]: r["staff_id"] for r in conn.execute("SELECT whatsapp_jid, staff_id FROM members WHERE whatsapp_jid IS NOT NULL")}
+
+
+def acknowledge(conn: sqlite3.Connection, task_id: str, accepted: bool, eta_min: "int | None") -> "dict | None":
+    """The assignee answered the task (task.acknowledged from the twin)."""
+    row = conn.execute("SELECT id, status FROM tickets WHERE task_id = ?", (task_id,)).fetchone()
+    if not row:
+        return None
+    if accepted:
+        status = "in_progress" if row["status"] == "todo" else row["status"]
+        conn.execute(
+            "UPDATE tickets SET ack_at = ?, ack_eta_min = ?, status = ?, updated_at = ? WHERE id = ?",
+            (now(), eta_min, status, now(), row["id"]),
+        )
+    else:
+        # Declined: the ticket is nobody's again, for a manager to give to someone else.
+        conn.execute(
+            "UPDATE tickets SET assignee_id = NULL, task_id = NULL, ack_at = NULL, ack_eta_min = NULL, updated_at = ? WHERE id = ?",
+            (now(), row["id"]),
+        )
+    return get_ticket(conn, row["id"])

@@ -21,11 +21,21 @@ export function ago(iso: string, now: number): string {
   return d === 1 ? 'ieri' : `${d} zile`
 }
 
+/** Times are stored in UTC and always shown in Romania's time, wherever the browser is (Octa contract). */
+export const TZ = 'Europe/Bucharest'
+const day = (d: Date) => d.toLocaleDateString('ro-RO', { timeZone: TZ })
+
 export function clock(iso: string): string {
   const d = new Date(iso)
-  const today = new Date().toDateString() === d.toDateString()
-  const hm = d.toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' })
-  return today ? hm : `${d.toLocaleDateString('ro-RO', { day: 'numeric', month: 'short' })}, ${hm}`
+  const today = day(new Date()) === day(d)
+  const hm = d.toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit', timeZone: TZ })
+  return today ? hm : `${d.toLocaleDateString('ro-RO', { day: 'numeric', month: 'short', timeZone: TZ })}, ${hm}`
+}
+
+/** "acceptat · ETA 3 min" once the volunteer answered the task on WhatsApp. */
+export function ackPhrase(t: { ack_at?: string | null; ack_eta_min?: number | null }): string | null {
+  if (!t.ack_at) return null
+  return t.ack_eta_min != null ? `acceptat · ETA ${t.ack_eta_min} min` : 'acceptat'
 }
 
 export const initials = (name: string) =>
