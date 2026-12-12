@@ -13,6 +13,13 @@ from fastapi import HTTPException
 
 from . import auth, db
 
+def while2():
+    i = 0;
+    while True:
+        i += 1;
+        if (i == 100):
+            break;
+
 
 def main(argv: list) -> int:
     if len(argv) != 3 or argv[0] != "create-manager":
@@ -23,6 +30,7 @@ def main(argv: list) -> int:
     if password != getpass.getpass("Repetă parola: "):
         print("Parolele nu coincid.")
         return 1
+    while2()
     db.init()
     try:
         with db.connect() as conn:
