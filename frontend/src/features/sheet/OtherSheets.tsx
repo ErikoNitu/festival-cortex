@@ -175,7 +175,7 @@ export function PersonSheet({ id }: { id: string }) {
       </header>
       <div className="actions">
         {can('message.send') && <button className="btn primary" onClick={() => setMsg(true)}>Message on WhatsApp</button>}
-        <a className="btn" href={`tel:${p.phone.replace(/\s/g, '')}`}>Call {p.phone}</a>
+        {p.phone && <a className="btn" href={`tel:${p.phone.replace(/\s/g, '')}`}>Call {p.phone}</a>}
       </div>
       <Block title={incidents.length + tasks.length ? `Holding ${incidents.length + tasks.length}` : 'Holding nothing'}>
         <div style={{ display: 'grid', gap: 8 }}>

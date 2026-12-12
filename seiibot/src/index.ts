@@ -368,8 +368,9 @@ async function onMessage(msg: WAMessage): Promise<void> {
   // Twin: fiecare mesaj devine message.received; răspunsul la un task devine și task.acknowledged.
   const who = phones.entityFor(ids);
   const taskId = repliedTask(msg, who.entity);
-  if (twin) void safe('twin publish', publishMessage)(msg, chat, isGroup, who, text, transcript, Boolean(voice), taskId);
   const ack = taskId ? parseAck(text) : null;
+  // reply_to doar pe un răspuns la task; restul mesajelor sunt rapoarte sau întrebări noi.
+  if (twin) void safe('twin publish', publishMessage)(msg, chat, isGroup, who, text, transcript, Boolean(voice), ack ? taskId : undefined);
   if (twin && taskId && ack) {
     void safe('task ack', acknowledge)(msg, chat, taskId, who.entity, ack);
     return; // „ajung în 3 minute” nu e cerere de tichet sau întrebare pentru AI

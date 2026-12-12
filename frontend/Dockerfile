@@ -1,12 +1,14 @@
 # Aplicația Octa (frontend): build cu Node, servită de nginx pe portul 6767.
 #   docker build -t octa-frontend frontend && docker run -d -p 6767:6767 octa-frontend
-# Backend-ul se alege la build: --build-arg VITE_API_MODE=http (implicit „mock”, totul în browser).
+# Backend-ul se alege la build: implicit „hybrid” (demo-ul din browser + WhatsApp prin twin-ul de la /twin/);
+# --build-arg VITE_API_MODE=mock rulează totul în browser.
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
-ARG VITE_API_MODE=mock
+ARG VITE_API_MODE=hybrid
+ARG VITE_TWIN_URL=/twin/
 ARG VITE_API_URL=
 ARG VITE_WS_URL=
 RUN npm run build

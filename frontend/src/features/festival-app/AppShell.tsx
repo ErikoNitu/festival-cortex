@@ -55,6 +55,9 @@ const MODULES: Record<GuestRole, { to: string; label: string; note: string }[]> 
   ],
 }
 
+/** Maps are off on this site; the code stays (MapPage, features/now) so they can come back. */
+const MAPS = false
+
 export function FestivalApp() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || undefined}>
@@ -62,7 +65,7 @@ export function FestivalApp() {
         <Route element={<Layout />}>
           <Route index element={<SignHome />} />
           <Route path="directory" element={<Directory />} />
-          <Route path="map" element={<MapPage />} />
+          <Route path="map" element={MAPS ? <MapPage /> : <Navigate to="/directory" replace />} />
           <Route path="alerts" element={<AlertsPage />} />
           <Route path="tonight" element={<Only role="fan"><TonightPage /></Only>} />
           <Route path="lost" element={<Only role="fan"><LostPage /></Only>} />
@@ -155,7 +158,7 @@ function Directory() {
             <ArrowRight size={22} strokeWidth={2} aria-hidden="true" />
           </Link>
         </li>
-        {MODULES[home.guest.role].map((m) => (
+        {MODULES[home.guest.role].filter((m) => MAPS || !m.to.startsWith('/map')).map((m) => (
           <li key={m.to}>
             <Link to={m.to}>
               <b>{m.label}</b>
