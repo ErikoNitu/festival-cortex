@@ -2,14 +2,16 @@
 
 State: people per node (zones + `pending` + `gone`). One step = one minute. A message-passing network
 (4 rounds, GN-style) reads the state, the static zone attributes, the program (act popularity now, in the
-next 15 and 30 minutes, ended in the last 10) and the time, and outputs for every node a split of its
-people between staying and each open outgoing edge (softmax). The flow on an edge saturates smoothly at
-the edge's throughput: F = thr * tanh(share * x / thr). Then x' = x - outflow + inflow, so the number of
-people is conserved exactly, by construction, not through a loss term: the soft-constraint weakness of
-physics-informed crowd models noted in the literature (e.g. arXiv:2508.03926).
+next 15 and 30 minutes, ended in the last 10) and the time, and outputs for every open outgoing edge
+a desired fraction of the edge's throughput: d_e = thr_e * sigmoid(e_logit) * open_e. If a node's total
+desired outflow D_u exceeds its current occupancy x_u, outgoing flows are scaled proportionally by
+min(1, x_u / D_u). Then x' = x - outflow + inflow, so:
+  - total people is conserved exactly (by construction, not via a soft loss),
+  - x' >= 0 everywhere,
+  - 0 <= flow_e <= thr_e, and flow_e == 0 on closed edges.
 
-Closed edges (what-if: a walkway or a gate shut) are masked out of the softmax, and the program is an
-input, so interventions are expressed directly. Related work: NeCS (Minartz et al., Sci. Rep. 2025,
+Closed edges (what-if: a walkway or a gate shut) are masked to zero, and the program is an input, so
+interventions are expressed directly. Related work: NeCS (Minartz et al., Sci. Rep. 2025,
 arXiv:2412.01491) and KGCS "forecaster as a simulator" (Zhang et al., 2024) learn crowd simulators with
 message passing; this is the zone-level (mesoscopic) version, fast enough to run 64-member ensembles for
 data assimilation (enkf.py) in well under a second.
@@ -55,7 +57,6 @@ class WorldModel(nn.Module):
         self.upd = nn.ModuleList(mlp(2 * HIDDEN, HIDDEN) for _ in range(ROUNDS))
         self.norm = nn.ModuleList(nn.LayerNorm(HIDDEN) for _ in range(ROUNDS))
         self.edge_out = mlp(2 * HIDDEN + 4, 1)
-        self.stay_out = mlp(HIDDEN, 1)
 
     # --- features ---
     def _scale(self, total: torch.Tensor) -> torch.Tensor:
@@ -91,16 +92,13 @@ class WorldModel(nn.Module):
             agg = torch.zeros_like(h).index_add_(1, self.dst, m)
             h = norm(h + upd(torch.cat([h, agg], -1)))
         e_logit = self.edge_out(torch.cat([h[:, self.src], h[:, self.dst], ef], -1)).squeeze(-1)
-        e_logit = e_logit.masked_fill(~open_, -1e9)
-        s_logit = self.stay_out(h).squeeze(-1)  # [B, n]
-        # softmax over {stay} U {open outgoing edges} of each node
-        mx = torch.maximum(
-            s_logit, torch.full_like(s_logit, -1e9).scatter_reduce(1, self.src.expand(B, -1), e_logit, "amax")
-        )
-        ee = torch.exp(e_logit - mx[:, self.src])
-        denom = torch.exp(s_logit - mx).index_add(1, self.src, ee)
-        share = ee / denom[:, self.src]
-        flow = self.thr * torch.tanh(share * x[:, self.src] / self.thr)
+        # Soft-clamp logits to [-8, 8] so sigmoid never dies to zero gradient
+        e_logit = 8.0 * torch.tanh(e_logit / 8.0)
+        desired = self.thr * torch.sigmoid(e_logit) * open_.float()
+        tot_desired = torch.zeros_like(x).index_add(1, self.src, desired)
+        # Cap total outflow from each node at its available occupancy x (exact mass conservation & x' >= 0)
+        scale = torch.clamp(x / tot_desired.clamp(min=1e-6), max=1.0)
+        flow = desired * scale[:, self.src]
         out = torch.zeros_like(x).index_add(1, self.src, flow)
         inn = torch.zeros_like(x).index_add(1, self.dst, flow)
         return x - out + inn

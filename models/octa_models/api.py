@@ -27,6 +27,8 @@ from pydantic import BaseModel, Field
 from .bus import subscribe
 from .config import MODELS_DIR
 from .scenario import Engine, occupancy_events_to_df
+from .world import Actions as WorldActions
+from .world import WorldEngine
 
 log = logging.getLogger("octa.models.api")
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
@@ -88,6 +90,7 @@ CORS_ORIGINS = [o.strip() for o in os.environ.get("OCTA_CORS_ORIGINS", "*").spli
 
 class _Runtime:
     engine: Engine | None = None
+    world: WorldEngine | None = None
     occ_buffer: dict[str, dict[tuple[str, str], dict]] = {}
     occ_last: dict[str, float] = {}
     tasks: list[asyncio.Task] = []
@@ -190,6 +193,10 @@ async def lifespan(app: FastAPI):
     except FileNotFoundError as e:
         rt.startup_error = f"model artifacts missing ({e}); run `make -C models seed`"
         log.error(rt.startup_error)
+    try:
+        rt.world = await asyncio.to_thread(WorldEngine)
+    except Exception as e:
+        log.warning("world model failed to load: %s", e)
     if rt.engine:
         if SUBSCRIBE:
             rt.tasks.append(asyncio.create_task(_occupancy_listener()))
@@ -224,6 +231,7 @@ def health() -> dict:
         "baseline": eng.scenarios["baseline"].status if eng and "baseline" in eng.scenarios
         else None,
         "twin_outbox": len(eng.publisher.outbox) if eng else 0,
+        "world_model": bool(rt.world and rt.world.ready),
     }
 
 
@@ -367,6 +375,106 @@ def backtest_png() -> FileResponse:
     if not p.exists():
         raise HTTPException(404, "run `make -C models backtest`")
     return FileResponse(p, media_type="image/png")
+
+
+# ----------------------------------------------------------------------------- crowd world model
+
+
+class ClosedEdge(BaseModel):
+    a: str
+    b: str
+    start_min: int = Field(0, ge=0)
+    end_min: int = Field(840, ge=1)
+
+
+class ClosedGate(BaseModel):
+    zone: str
+    start_min: int = Field(0, ge=0)
+    end_min: int = Field(840, ge=1)
+
+
+class WorldSimRequest(BaseModel):
+    day: str = "2027-07-10"
+    total: int = Field(140_000, ge=1000, le=400_000)
+    closed_edges: list[ClosedEdge] = Field(default_factory=list)
+    closed_gates: list[ClosedGate] = Field(default_factory=list)
+    shift: dict[str, int] = Field(default_factory=dict)
+    stride_min: int = Field(15, ge=1, le=60)
+    compare_baseline: bool = True
+
+
+class WorldAssimilateRequest(BaseModel):
+    day: str = "2027-07-10"
+    total: int = Field(140_000, ge=1000, le=400_000)
+    t_now: int = Field(420, ge=0, le=838)
+    observations: dict[str, float] = Field(default_factory=dict)
+    horizon_min: int = Field(120, ge=5, le=480)
+    closed_edges: list[ClosedEdge] = Field(default_factory=list)
+    closed_gates: list[ClosedGate] = Field(default_factory=list)
+    shift: dict[str, int] = Field(default_factory=dict)
+    n_members: int = Field(64, ge=8, le=128)
+    stride_min: int = Field(15, ge=1, le=60)
+
+
+def _world() -> WorldEngine:
+    if rt.world is None:
+        rt.world = WorldEngine()
+    return rt.world
+
+
+def _to_world_actions(req: WorldSimRequest | WorldAssimilateRequest) -> WorldActions:
+    return WorldActions(
+        closed_edges=[(e.a, e.b, e.start_min, e.end_min) for e in req.closed_edges],
+        closed_gates=[(g.zone, g.start_min, g.end_min) for g in req.closed_gates],
+        shift=dict(req.shift),
+    )
+
+
+@app.get("/world")
+def world_info() -> dict:
+    """Crowd world model metadata: venue graph, real-data calibration, evaluation metrics."""
+    return _world().info()
+
+
+@app.post("/world/simulate")
+async def world_simulate(req: WorldSimRequest) -> dict:
+    """Counterfactual full-day crowd simulation (closed walkways/gates, shifted stages)."""
+    w = _world()
+    if not w.ready:
+        raise HTTPException(503, "world model weights not trained yet")
+    try:
+        return await asyncio.to_thread(
+            w.simulate,
+            req.day,
+            req.total,
+            _to_world_actions(req),
+            req.stride_min,
+            req.compare_baseline,
+        )
+    except (KeyError, ValueError) as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.post("/world/assimilate")
+async def world_assimilate(req: WorldAssimilateRequest) -> dict:
+    """EnKF data assimilation: update all zones from partial live counts and forecast ahead."""
+    w = _world()
+    if not w.ready:
+        raise HTTPException(503, "world model weights not trained yet")
+    try:
+        return await asyncio.to_thread(
+            w.assimilate,
+            req.day,
+            req.total,
+            req.t_now,
+            req.observations,
+            req.horizon_min,
+            _to_world_actions(req),
+            req.n_members,
+            req.stride_min,
+        )
+    except (KeyError, ValueError) as e:
+        raise HTTPException(400, str(e)) from e
 
 
 def main() -> None:
