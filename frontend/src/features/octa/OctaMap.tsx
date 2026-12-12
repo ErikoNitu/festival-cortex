@@ -192,12 +192,12 @@ function Plan2D({ world, readings, marks = [], selected, hovered, onHover, onSel
             const r = readings[z.id]
             const [x, y] = z.center
             return (
-              <g key={`l-${z.id}`} className={`olabel${r?.over ? ' over' : ''}`} transform={`translate(${x} ${y}) scale(${k})`}>
-                <text y={-8} textAnchor="middle" className="oname">
-                  {z.name}
+              <g key={`l-${z.id}`} className={`olabel${r?.over ? ' over' : r?.warn ? ' warn' : ''}`} transform={`translate(${x} ${y}) scale(${k})`}>
+                <text y={-10} textAnchor="middle" className="oname">
+                  {z.name.replace(/\s*\(.*\)/, '')}
                 </text>
                 {r && (
-                  <text y={14} textAnchor="middle" className="oval">
+                  <text y={18} textAnchor="middle" className="oval">
                     {r.text}
                   </text>
                 )}
