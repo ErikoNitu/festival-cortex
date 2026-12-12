@@ -15,7 +15,7 @@ import pino from 'pino';
 import qrcode from 'qrcode-terminal';
 import { AREAS, classifyArea, isForBot, stripMention, transcribe, triage, type Area, type Line } from './ai.js';
 import { dispatch } from './dispatch.js';
-import { openRouter, reply } from './assistant/agent.js';
+import { noteSent, openRouter, reply } from './assistant/agent.js';
 import { Directory } from './assistant/identity.js';
 import type { Who } from './assistant/tools.js';
 import { TicketsApi } from './ticketsapi.js';
@@ -175,8 +175,8 @@ function markDelivered(id: number, on: boolean): void {
 }
 
 /** Echipa din harta de telefoane (organizatorii), cu numele din comentarii. */
-function team(): { name: string; jid: string }[] {
-  return [...phones.byStaff].flatMap(([staff, jid]) => (phones.names.has(staff) ? [{ name: phones.names.get(staff)!, jid }] : []));
+function team(): { name: string; jid: string; id: string }[] {
+  return [...phones.byStaff].flatMap(([staff, jid]) => (phones.names.has(staff) ? [{ name: phones.names.get(staff)!, jid, id: staff }] : []));
 }
 
 /** `ROUTES`: număr sau `staff:<id>` -> JID ('' dacă nu se găsește). */
@@ -200,6 +200,12 @@ async function notifyOrganizers(text: string): Promise<void> {
   for (const jid of new Set(phones.byStaff.values())) await sender.send(jid, { text }).catch(() => undefined);
 }
 
+/** O sarcină trimisă cuiva: pe WhatsApp și în conversația lui cu asistentul. */
+async function send(jid: string, text: string, userId?: string): Promise<void> {
+  await sender.send(jid, { text });
+  if (userId) noteSent(userId, text);
+}
+
 async function assist(msg: WAMessage, chat: string, text: string, who: Who | null): Promise<void> {
   if (!who) {
     // O dată pe oră per chat, nu la fiecare mesaj.
@@ -214,12 +220,12 @@ async function assist(msg: WAMessage, chat: string, text: string, who: Who | nul
   await sock?.sendPresenceUpdate('composing', chat).catch(() => undefined);
   try {
     const r = await reply({
-      key: `${chat}|${who.user_id}`,
+      key: who.user_id, // aceeași conversație în care au intrat și sarcinile primite (noteSent)
       text,
       tools: {
         who,
         backend: directory.backend(),
-        hooks: { notify: async (jid, t) => void (await sender.send(jid, { text: t })), notifyOrganizers, delivered: (id) => markDelivered(id, true) },
+        hooks: { notify: async (jid, t, userId) => void (await send(jid, t, userId)), notifyOrganizers, delivered: (id) => markDelivered(id, true) },
         organizerJids: directory.organizerJids(),
         team: directory.team(),
       },
@@ -437,7 +443,7 @@ async function autoTicket(msg: WAMessage, chat: string, text: string, ids: strin
     if (!takeTurn(ids[0] || 'owner')) return; // aceeași persoană a mai cerut ceva acum câteva secunde
     if (!dispatching) return void (await fileTicket(msg, chat, clean, ids, history, true));
     const { ticket, sentTo } = await dispatch(
-      { backend: directory.backend(), notify: async (jid, body) => void (await sender.send(jid, { text: body })), coordinators, organizers, delivered: (id) => markDelivered(id, true) },
+      { backend: directory.backend(), notify: async (jid, body, userId) => void (await send(jid, body, userId)), coordinators, organizers, delivered: (id) => markDelivered(id, true) },
       t,
       { name: msg.pushName || 'cineva', jid: ids.find(isPn) ?? ids[0] ?? '', ids },
     );
@@ -512,7 +518,10 @@ async function onMessage(msg: WAMessage): Promise<void> {
     await sender.send(chat, { text: `JID: ${ids.find(isPn) ?? 'necunoscut'}\nLID: ${ids.find(isLid) ?? 'necunoscut'}` }, { quoted: msg });
   } else if (text && config.openrouterKey) {
     if (!isGroup) {
-      inOrder(chat, () => safe('asistent', assist)(msg, chat, text, person));
+      // Un răspuns dat pe un mesaj („.asta” pe sarcina primită): asistentul vede și mesajul citat.
+      const quoted = quotedText(msg.message)?.slice(0, 800);
+      const asked = quoted ? `[Răspunde la mesajul: „${quoted}”]\n${text}` : text;
+      inOrder(chat, () => safe('asistent', assist)(msg, chat, asked, person));
     } else if (isForBot(contextInfo(msg.message), ownIds())) {
       // Tichetele și datele oamenilor nu se discută în grup, unde le vede toată lumea.
       if (takeTurn(ids[0] || 'owner')) await sender.send(chat, { text: DM_ONLY }, { quoted: msg });
