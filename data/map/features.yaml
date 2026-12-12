@@ -1,6 +1,7 @@
 # Hand-authored layer of the venue map (owner: twin). Read by twin/tools/build_map.py.
-# Coordinates are pixels of the official 2026 map image (1600x1304, x right, y down) unless `ll: [lon, lat]`.
-# The image itself is not committed (copyright); see data/map/README.md.
+# Zone and sponsor outlines are WGS84 rings (`ll_ring: [[lon, lat], ...]`) derived from the official map's vector model;
+# points are `ll: [lon, lat]`, polylines `line_ll`. Pixels of the official 2026 image (1600x1304, x right, y down) only
+# remain in `georef`. Neither the image nor the vector data is committed (copyright); see data/map/README.md.
 # `source`: osm | official-map-2026 | estimate. Defaults per kind live in the builder.
 
 georef:
@@ -20,9 +21,35 @@ zones:
     ui_id: z-main
     surface: grass
     parent_of: [zone:golden-circle]
-    px: [[697, 583], [770, 612], [830, 637], [880, 652], [905, 680], [895, 712], [888, 745], [880, 775], [865, 830],
-      [850, 880], [840, 925], [805, 968], [690, 960], [565, 925], [535, 943], [525, 900], [525, 850], [532, 800],
-      [575, 790], [643, 794], [668, 722], [692, 650], [675, 612]]
+    ll_ring: [[28.641779, 43.963429], [28.641779, 43.963429], [28.641838, 43.963554], [28.641838, 43.963555],
+      [28.641838, 43.963555], [28.641838, 43.963555], [28.641838, 43.963556], [28.641838, 43.963556],
+      [28.641782, 43.963775], [28.641782, 43.963775], [28.641782, 43.963775], [28.642467, 43.964067],
+      [28.642468, 43.964067], [28.642468, 43.964067], [28.642642, 43.964086], [28.642643, 43.964086],
+      [28.642643, 43.964086], [28.642644, 43.964086], [28.642644, 43.964086], [28.642645, 43.964087],
+      [28.642645, 43.964087], [28.642646, 43.964087], [28.642646, 43.964088], [28.642647, 43.964088],
+      [28.642667, 43.964115], [28.642667, 43.964115], [28.642668, 43.964115], [28.642744, 43.964097],
+      [28.642745, 43.964097], [28.642745, 43.964096], [28.642746, 43.964096], [28.642746, 43.964096],
+      [28.642747, 43.964096], [28.643123, 43.964135], [28.643123, 43.964135], [28.643123, 43.964135],
+      [28.644078, 43.963756], [28.644078, 43.963756], [28.644078, 43.963756], [28.644059, 43.963685],
+      [28.644059, 43.963685], [28.644059, 43.963685], [28.644036, 43.963677], [28.644036, 43.963677],
+      [28.644035, 43.963676], [28.644035, 43.963676], [28.644034, 43.963676], [28.644034, 43.963675],
+      [28.644034, 43.963675], [28.644033, 43.963675], [28.644033, 43.963674], [28.643958, 43.963538],
+      [28.643958, 43.963538], [28.643958, 43.963538], [28.643958, 43.963538], [28.643943, 43.963551],
+      [28.643942, 43.963551], [28.643942, 43.963551], [28.643942, 43.963551], [28.643941, 43.963552],
+      [28.643940, 43.963552], [28.643762, 43.963604], [28.643762, 43.963604], [28.643761, 43.963604],
+      [28.643761, 43.963604], [28.643760, 43.963604], [28.643648, 43.963603], [28.643648, 43.963603],
+      [28.643647, 43.963602], [28.643647, 43.963602], [28.643646, 43.963602], [28.643646, 43.963602],
+      [28.643645, 43.963602], [28.643645, 43.963602], [28.643644, 43.963601], [28.643614, 43.963581],
+      [28.643574, 43.963553], [28.643574, 43.963553], [28.643573, 43.963553], [28.643573, 43.963552],
+      [28.643573, 43.963552], [28.643475, 43.963370], [28.643474, 43.963370], [28.643474, 43.963369],
+      [28.643474, 43.963369], [28.643474, 43.963368], [28.643477, 43.963288], [28.643477, 43.963287],
+      [28.643477, 43.963287], [28.643477, 43.963287], [28.643477, 43.963286], [28.643478, 43.963286],
+      [28.643478, 43.963285], [28.643479, 43.963285], [28.643545, 43.963235], [28.643545, 43.963234],
+      [28.643545, 43.963234], [28.643546, 43.963234], [28.643546, 43.963234], [28.643547, 43.963233],
+      [28.643692, 43.963194], [28.643741, 43.963180], [28.643742, 43.963180], [28.643742, 43.963180],
+      [28.643743, 43.963180], [28.643743, 43.963180], [28.643744, 43.963180], [28.643762, 43.963182],
+      [28.643762, 43.963182], [28.643762, 43.963182], [28.643762, 43.963182], [28.643762, 43.963182],
+      [28.643608, 43.962921], [28.643608, 43.962920], [28.643608, 43.962920], [28.641779, 43.963429]]
     aliases: [main stage, scena mare, scena principala, scena principală, bariera din stânga la main stage,
       bariera din stanga, bariera main stage, fata scenei, în fața scenei, pelusa main stage]
   - id: zone:golden-circle
@@ -30,14 +57,18 @@ zones:
     name: Golden Circle
     parent: zone:main-stage
     surface: grass
-    px: [[600, 858], [665, 806], [705, 787], [736, 783], [744, 830], [745, 872], [700, 874], [650, 866]]
+    ll_ring: [[28.642773, 43.963801], [28.643615, 43.963581], [28.643614, 43.963581], [28.643573, 43.963553],
+      [28.643474, 43.963369], [28.643477, 43.963286], [28.643546, 43.963234], [28.643692, 43.963194],
+      [28.643702, 43.963191], [28.643653, 43.963092], [28.642561, 43.963377]]
     aliases: [golden circle, pit, fosa, fosa main stage, front stage, pit main stage]
   - id: zone:vip-main
     kind: vip
     name: VIP Main Stage
     ui_id: z-vip
     surface: paving
-    px: [[582, 800], [632, 795], [638, 842], [590, 850]]
+    ll_ring: [[28.643829, 43.963187], [28.643742, 43.963180], [28.643546, 43.963234], [28.643477, 43.963286],
+      [28.643474, 43.963369], [28.643573, 43.963553], [28.643646, 43.963603], [28.643761, 43.963604],
+      [28.643942, 43.963551], [28.643999, 43.963504], [28.644006, 43.963431], [28.643896, 43.963229]]
     aliases: [vip, zona vip, vip main stage, tribuna vip]
   - id: zone:arena
     kind: stage
@@ -46,7 +77,10 @@ zones:
     ui_id: z-hangar
     surface: indoor
     covered: true
-    px: [[620, 618], [692, 650], [668, 722], [643, 794], [572, 768], [573, 750]]
+    ll_ring: [[28.645823, 43.965248], [28.645948, 43.965124], [28.646125, 43.965207], [28.646446, 43.964875],
+      [28.646278, 43.964790], [28.646307, 43.964742], [28.646258, 43.964694], [28.646257, 43.964694],
+      [28.645994, 43.964721], [28.646036, 43.964478], [28.646036, 43.964478], [28.645672, 43.964296],
+      [28.645104, 43.964889]]
     aliases: [arena, nibiru arena, hala, hala arena, scena arena, hangar, scena 2, stage 2]
   - id: zone:essence-stage
     kind: stage
@@ -54,16 +88,22 @@ zones:
     stage_order: 3
     ui_id: z-forest
     surface: paving
-    px: [[858, 895], [905, 872], [985, 880], [995, 910], [995, 960], [1005, 1040], [985, 1050], [930, 1035],
-      [870, 1010], [825, 985], [835, 940]]
+    ll_ring: [[28.641057, 43.966457], [28.642031, 43.966343], [28.642000, 43.965870], [28.641771, 43.965878],
+      [28.641688, 43.965723], [28.641123, 43.965871], [28.641124, 43.965909], [28.641002, 43.965915],
+      [28.640927, 43.966250]]
     aliases: [essence, essence stage, scena essence, scena verde, scena 3, stage 3, scena mica, scena mică]
   - id: zone:hype-stage
     kind: stage
     name: Hype Stage
     stage_order: 4
     surface: paving
-    px: [[1048, 927], [1098, 945], [1135, 982], [1130, 1052], [1110, 1098], [1062, 1103], [1012, 1078], [1010, 1040],
-      [1025, 975]]
+    ll_ring: [[28.644026, 43.963661], [28.644036, 43.963677], [28.644059, 43.963685], [28.644071, 43.963730],
+      [28.644071, 43.963730], [28.644995, 43.963730], [28.644971, 43.962889], [28.644969, 43.962889],
+      [28.644737, 43.962924], [28.644696, 43.962896], [28.644666, 43.962811], [28.644685, 43.962761],
+      [28.644958, 43.962712], [28.644965, 43.962711], [28.644964, 43.962676], [28.644879, 43.962675],
+      [28.644496, 43.962671], [28.644496, 43.962652], [28.644496, 43.962652], [28.644375, 43.962687],
+      [28.644375, 43.962687], [28.644386, 43.962684], [28.644558, 43.962671], [28.644558, 43.963121],
+      [28.644010, 43.963121], [28.644009, 43.963121]]
     usable_factor: 0.6
     aliases: [hype, hype stage, scena hype, scena 4, stage 4]
   - id: zone:beach-stage
@@ -72,38 +112,54 @@ zones:
     stage_order: 5
     surface: paving
     source: estimate
-    px: [[1288, 652], [1335, 660], [1365, 715], [1368, 765], [1382, 805], [1372, 838], [1320, 845], [1302, 810],
-      [1306, 765], [1282, 700]]
+    ll_ring: [[28.646471, 43.964672], [28.646875, 43.964562], [28.646889, 43.964445], [28.646701, 43.964126],
+      [28.646200, 43.964256], [28.646166, 43.964228], [28.646056, 43.964361], [28.645994, 43.964721]]
     aliases: [beach stage, scena plajei, scena de la plaja, scena de la plajă, scena 5, stage 5]
   - id: zone:food-court-1
     kind: food
     name: Food Court 1 (central market)
     ui_id: z-food-a
     surface: paving
-    px: [[985, 700], [1035, 680], [1095, 672], [1140, 690], [1190, 715], [1205, 760], [1200, 800], [1205, 840],
-      [1170, 845], [1145, 790], [1115, 765], [1060, 760], [1010, 745], [985, 725]]
+    ll_ring: [[28.643470, 43.965092], [28.644059, 43.964586], [28.644434, 43.964811], [28.644113, 43.965148],
+      [28.644112, 43.965149], [28.644746, 43.965172], [28.645216, 43.964945], [28.645216, 43.964945],
+      [28.645104, 43.964889], [28.645250, 43.964737], [28.645654, 43.964315], [28.645619, 43.963820],
+      [28.645183, 43.963504], [28.644991, 43.963578], [28.644991, 43.963578], [28.644995, 43.963730],
+      [28.644918, 43.963730], [28.644571, 43.963738], [28.644573, 43.963958], [28.644603, 43.963967],
+      [28.644697, 43.963994], [28.644791, 43.964044], [28.644861, 43.964112], [28.644900, 43.964192],
+      [28.644900, 43.964304], [28.644842, 43.964406], [28.644842, 43.964406], [28.644840, 43.964408],
+      [28.644730, 43.964488], [28.644586, 43.964531], [28.644430, 43.964531], [28.644427, 43.964530],
+      [28.644427, 43.964530], [28.644286, 43.964487], [28.644179, 43.964410], [28.644179, 43.964410],
+      [28.644179, 43.964410], [28.644176, 43.964408], [28.644117, 43.964304], [28.644117, 43.964191],
+      [28.644177, 43.964087], [28.644286, 43.964008], [28.644419, 43.963961], [28.644446, 43.963952],
+      [28.644446, 43.963786], [28.644122, 43.963910], [28.644122, 43.963911], [28.644122, 43.964135],
+      [28.643591, 43.964350], [28.643561, 43.964362], [28.643486, 43.964599], [28.643468, 43.965094]]
     aliases: [food court 1, piata centrala, piața centrală, zona de mâncare 1, zona de mancare 1, foodcourt 1, food court nord]
   - id: zone:food-court-2
     kind: food
     name: Food Court 2 (NE stalls)
     ui_id: z-food-b
     surface: paving
-    px: [[990, 535], [1040, 545], [1100, 568], [1150, 588], [1195, 603], [1240, 625], [1275, 648], [1270, 672],
-      [1215, 662], [1180, 662], [1115, 636], [1065, 614], [1020, 590], [990, 568]]
+    ll_ring: [[28.643154, 43.966081], [28.643253, 43.966068], [28.645626, 43.965449], [28.645648, 43.965161],
+      [28.645595, 43.965135], [28.645182, 43.965194], [28.644122, 43.965419], [28.643759, 43.965520],
+      [28.643759, 43.965520], [28.643748, 43.965532], [28.643148, 43.966052]]
     aliases: [food court 2, zona de mâncare 2, zona de mancare 2, foodcourt 2, food court sud]
   - id: zone:food-court-3
     kind: food
     name: Food Court 3 (west)
     surface: paving
     source: estimate
-    px: [[795, 550], [850, 548], [905, 590], [910, 650], [870, 660], [830, 630], [800, 600]]
+    ll_ring: [[28.642262, 43.965791], [28.642618, 43.965736], [28.642646, 43.965702], [28.642749, 43.965577],
+      [28.642847, 43.965512], [28.642847, 43.965507], [28.642874, 43.965127], [28.643060, 43.965127],
+      [28.643061, 43.965127], [28.643061, 43.965014], [28.642215, 43.965046]]
     aliases: [food court 3, zona de mâncare 3, zona de mancare 3, foodcourt 3, food court arena]
   - id: zone:bar-main
     kind: bar
     name: Main Bar
     surface: grass
     source: estimate
-    px: [[898, 740], [935, 728], [952, 770], [950, 820], [945, 868], [912, 885], [898, 830], [900, 780]]
+    ll_ring: [[28.643404, 43.964856], [28.643561, 43.964362], [28.644122, 43.964135], [28.644122, 43.963752],
+      [28.643128, 43.964133], [28.643123, 43.964135], [28.643037, 43.964126], [28.642874, 43.964113],
+      [28.642686, 43.964789]]
     aliases: [bar main, barul de la main stage, barul mare, bar principal, main bar]
   - id: zone:fun-park
     kind: leisure
@@ -111,35 +167,55 @@ zones:
     ui_id: z-market
     surface: paving
     usable_factor: 0.5
-    px: [[848, 415], [905, 412], [950, 470], [948, 500], [925, 528], [870, 515], [848, 500]]
+    ll_ring: [[28.642000, 43.966703], [28.643171, 43.966394], [28.643038, 43.966151], [28.643059, 43.966120],
+      [28.643156, 43.966093], [28.643123, 43.965938], [28.642624, 43.965735], [28.642430, 43.965765],
+      [28.642262, 43.965791], [28.642215, 43.965046], [28.642220, 43.965046], [28.642219, 43.965030],
+      [28.642260, 43.965009], [28.642788, 43.964997], [28.642843, 43.964970], [28.642886, 43.964920],
+      [28.642879, 43.964807], [28.642877, 43.964807], [28.642686, 43.964789], [28.642728, 43.964640],
+      [28.642745, 43.964572], [28.642030, 43.964321], [28.641134, 43.964145], [28.641035, 43.964147],
+      [28.640933, 43.964211], [28.640689, 43.964564], [28.640683, 43.964642], [28.640726, 43.964698],
+      [28.641150, 43.965003], [28.641918, 43.965010], [28.641958, 43.965029], [28.642032, 43.966019],
+      [28.642012, 43.966056], [28.642014, 43.966084], [28.642031, 43.966343], [28.641960, 43.966352],
+      [28.641959, 43.966352]]
     aliases: [fun park, parc de distractii, parc de distracții, roata, roata mare, ferris wheel, vanatoare, târg]
   - id: zone:sports-court
     kind: leisure
     name: Sports Courts
     surface: paving
-    px: [[912, 600], [955, 588], [1002, 598], [1010, 640], [1000, 672], [960, 672], [925, 655], [910, 630]]
+    ll_ring: [[28.643685, 43.965577], [28.643716, 43.965127], [28.642874, 43.965127], [28.642842, 43.965577]]
     aliases: [terenuri sport, teren de tenis, teren de baschet, sports courts, tenis, baschet]
   - id: zone:plaza-central
     kind: plaza
     name: Central Plaza
     surface: paving
-    px: [[1050, 785], [1110, 780], [1148, 815], [1155, 860], [1140, 905], [1090, 918], [1045, 900], [1035, 845]]
+    ll_ring: [[28.644286, 43.964008], [28.644177, 43.964087], [28.644117, 43.964191], [28.644117, 43.964304],
+      [28.644176, 43.964408], [28.644286, 43.964487], [28.644430, 43.964531], [28.644586, 43.964531],
+      [28.644730, 43.964488], [28.644840, 43.964408], [28.644900, 43.964304], [28.644900, 43.964192],
+      [28.644861, 43.964112], [28.644791, 43.964044], [28.644697, 43.963994], [28.644573, 43.963958],
+      [28.644571, 43.963730], [28.644446, 43.963730], [28.644446, 43.963952]]
     aliases: [plaza, piata centrala rotonda, piațeta centrală, central plaza, fantana, fântâna]
   - id: zone:gate-north
     kind: gate
     name: North Gate (General Access Parcare)
     ui_id: z-entrance
     surface: paving
-    px: [[668, 390], [715, 372], [790, 385], [838, 410], [836, 440], [805, 475], [765, 495], [720, 490], [690, 460],
-      [672, 420]]
+    ll_ring: [[28.641029, 43.966843], [28.641026, 43.966862], [28.640967, 43.966879], [28.641458, 43.966845],
+      [28.641459, 43.966845], [28.642249, 43.966637], [28.642249, 43.966637], [28.642000, 43.966703],
+      [28.641964, 43.966396], [28.641959, 43.966352], [28.641959, 43.966352], [28.641126, 43.966456],
+      [28.641080, 43.966494], [28.641266, 43.966780], [28.641257, 43.966797], [28.641202, 43.966810],
+      [28.640809, 43.966711], [28.640738, 43.966768]]
     aliases: [poarta nord, gate north, intrarea dinspre gară, intrarea dinspre gara, intrarea de la gară, intrarea nord,
       intrarea principala, intrarea principală, general access parcare, fast lane, poarta principala]
   - id: zone:gate-beach
     kind: gate
     name: Beach Gate (General Access Faleza)
     surface: paving
-    px: [[1112, 1062], [1170, 1075], [1180, 1130], [1215, 1150], [1225, 1195], [1185, 1228], [1105, 1212],
-      [1088, 1150]]
+    ll_ring: [[28.645055, 43.962677], [28.645045, 43.962697], [28.644685, 43.962761], [28.644666, 43.962811],
+      [28.644696, 43.962896], [28.644737, 43.962924], [28.645152, 43.962862], [28.645173, 43.962822],
+      [28.645148, 43.962736], [28.645087, 43.962683], [28.645151, 43.962671], [28.645203, 43.962627],
+      [28.645014, 43.962337], [28.645538, 43.962191], [28.645391, 43.961943], [28.644757, 43.962227],
+      [28.644776, 43.962291], [28.644548, 43.962354], [28.644686, 43.962589], [28.644496, 43.962652],
+      [28.644496, 43.962671]]
     aliases: [poarta plajă, poarta plaja, gate beach, intrarea de la plajă, intrarea dinspre mare, beach gate,
       general access faleza, poarta faleza, poarta sud, gate south, intrarea sud]
   - id: zone:gate-camping
@@ -147,59 +223,68 @@ zones:
     name: Camping Gate
     surface: paving
     source: estimate
-    px: [[930, 425], [985, 438], [1010, 470], [985, 490], [940, 470]]
+    ll_ring: [[28.646335, 43.965708], [28.646951, 43.965551], [28.646800, 43.965278], [28.646899, 43.965240],
+      [28.646881, 43.965176], [28.646765, 43.965200], [28.646701, 43.965115], [28.646247, 43.965082],
+      [28.646165, 43.965423]]
     aliases: [poarta camping, gate camping, intrarea din camping, intrarea camping]
   - id: zone:camping
     kind: camping
     name: Camping
     ui_id: z-camping
     surface: grass
-    px: [[775, 265], [805, 252], [1105, 332], [1112, 350], [1065, 452], [1040, 445], [970, 415], [900, 387],
-      [850, 362], [780, 335]]
+    ll_ring: [[28.642059, 43.968269], [28.642338, 43.968796], [28.648691, 43.967182], [28.648411, 43.966679]]
     aliases: [camping, cortul, corturi, zona de camping, tents, campsite, campingul]
   - id: zone:parking
     kind: parking
     name: Parking
     ui_id: z-parking
     surface: gravel
-    px: [[200, 88], [228, 70], [250, 8], [385, 0], [675, 118], [655, 205], [648, 235], [512, 232], [520, 285],
-      [450, 262], [390, 250], [330, 235], [250, 200], [190, 165]]
+    ll_ring: [[28.637576, 43.969646], [28.638757, 43.971924], [28.639861, 43.971768], [28.639450, 43.970800],
+      [28.641243, 43.970442], [28.641027, 43.970052], [28.640271, 43.970076], [28.639761, 43.969041]]
     aliases: [parcare, parcarea, parking, parcare mașini, parcare masini, car park]
   - id: zone:bus-terminal
     kind: transport
     name: Bus Terminal
     surface: gravel
-    px: [[512, 232], [560, 236], [648, 235], [655, 300], [650, 340], [605, 340], [560, 300], [520, 270]]
+    ll_ring: [[28.639462, 43.969080], [28.641520, 43.968461], [28.640646, 43.967055]]
     aliases: [autobuze, statia de autobuz, stația de autobuz, bus terminal, navete, autogara, autogară]
   - id: zone:beach
     kind: beach
     name: Beach
     ui_id: z-beach
     surface: sand
-    px: [[1420, 690], [1500, 660], [1512, 700], [1470, 750], [1430, 805], [1395, 860], [1355, 930], [1320, 1000],
-      [1275, 1075], [1240, 1140], [1215, 1190], [1200, 1150], [1205, 1100], [1225, 1020], [1245, 950], [1262, 885],
-      [1330, 862], [1395, 820]]
+    ll_ring: [[28.645087, 43.962683], [28.645148, 43.962736], [28.645150, 43.962743], [28.645150, 43.962743],
+      [28.645149, 43.962738], [28.645271, 43.962738], [28.645428, 43.962996], [28.645428, 43.962996],
+      [28.645572, 43.963235], [28.645574, 43.963240], [28.646167, 43.964228], [28.646169, 43.964230],
+      [28.646200, 43.964256], [28.646207, 43.964254], [28.646701, 43.964126], [28.646782, 43.964264],
+      [28.646782, 43.964264], [28.646814, 43.964252], [28.646865, 43.964203], [28.646871, 43.964141],
+      [28.646823, 43.964063], [28.646753, 43.964025], [28.646665, 43.964022], [28.646259, 43.964114],
+      [28.645303, 43.962523], [28.645235, 43.962471], [28.645167, 43.962459], [28.645100, 43.962470],
+      [28.645101, 43.962471], [28.645203, 43.962627], [28.645151, 43.962671], [28.645088, 43.962682],
+      [28.645087, 43.962683]]
     aliases: [plaja, plajă, beach, marea, litoral, malul marii]
   - id: zone:backstage-main
     kind: backstage
     name: Backstage Main Stage
     ui_id: z-backstage
     surface: grass
-    px: [[575, 925], [690, 962], [805, 972], [800, 992], [700, 990], [600, 975], [560, 955]]
+    ll_ring: [[28.641856, 43.963408], [28.641856, 43.963408], [28.643383, 43.962983], [28.643943, 43.962814],
+      [28.643943, 43.962814], [28.643958, 43.962749], [28.641827, 43.963367]]
     aliases: [backstage, culise, zona artiști, zona artisti, artist area, backstage main, backstage main stage]
   - id: zone:backstage-south
     kind: backstage
     name: Backstage South
     surface: paving
     source: estimate
-    px: [[868, 1052], [950, 1068], [1008, 1085], [1012, 1130], [960, 1130], [900, 1100], [860, 1075]]
+    ll_ring: [[28.644558, 43.963121], [28.644558, 43.962671], [28.644386, 43.962684], [28.644116, 43.962755],
+      [28.644077, 43.962715], [28.643958, 43.962749], [28.643872, 43.963121]]
     aliases: [backstage sud, culise sud, backstage hype, backstage essence]
   - id: zone:medical-1
     kind: medical
     name: Medical Centre 1 (main)
     surface: paving
     covered: true
-    px: [[648, 530], [697, 550], [672, 615], [625, 597]]
+    ll_ring: [[28.640583, 43.965949], [28.640988, 43.965843], [28.640796, 43.965465], [28.640392, 43.965571]]
     aliases: [medical 1, punctul medical 1, punct medical main stage, cortul medical, first aid 1, salvarea,
       centrul medical, punctul medical principal]
   - id: zone:medical-2
@@ -207,45 +292,66 @@ zones:
     name: Medical 2 (mobile hospital SE)
     surface: paving
     source: estimate
-    px: [[978, 965], [1010, 972], [1005, 1005], [975, 998]]
+    ll_ring: [[28.644976, 43.963076], [28.645476, 43.963076], [28.645271, 43.962738], [28.645149, 43.962738],
+      [28.645150, 43.962743], [28.645173, 43.962822], [28.645152, 43.962862], [28.644983, 43.962887],
+      [28.644971, 43.962889], [28.644976, 43.963074]]
     aliases: [medical 2, punctul medical 2, punct medical sud, first aid 2, spital mobil, spitalul mobil]
   - id: zone:path-west
     kind: path
     name: West Promenade
     surface: paving
-    width_m: 55
-    line_px: [[690, 430], [655, 500], [600, 600], [555, 700], [520, 800], [510, 900], [540, 980], [600, 1030]]
+    ll_ring: [[28.639762, 43.964349], [28.639751, 43.964367], [28.640479, 43.965534], [28.640392, 43.965571],
+      [28.640796, 43.965465], [28.640988, 43.965843], [28.640586, 43.965948], [28.640723, 43.965925],
+      [28.641092, 43.966513], [28.641171, 43.966634], [28.641168, 43.966629], [28.641080, 43.966494],
+      [28.641126, 43.966456], [28.641140, 43.966454], [28.641268, 43.966433], [28.641268, 43.966433],
+      [28.641057, 43.966457], [28.640927, 43.966250], [28.641002, 43.965915], [28.641124, 43.965909],
+      [28.641124, 43.965909], [28.641124, 43.965909], [28.641123, 43.965871], [28.641688, 43.965723],
+      [28.641770, 43.965878], [28.641771, 43.965878], [28.641899, 43.965874], [28.641938, 43.965847],
+      [28.642014, 43.965771], [28.641958, 43.965029], [28.641918, 43.965010], [28.641918, 43.965010],
+      [28.641150, 43.965003], [28.640726, 43.964698], [28.640683, 43.964642], [28.640689, 43.964564],
+      [28.640933, 43.964211], [28.641035, 43.964147], [28.641134, 43.964145], [28.642030, 43.964321],
+      [28.642745, 43.964572], [28.642728, 43.964640], [28.642728, 43.964640], [28.642851, 43.964194],
+      [28.642624, 43.964135], [28.642010, 43.963872], [28.641782, 43.963775], [28.641838, 43.963556],
+      [28.641838, 43.963555], [28.641838, 43.963555], [28.641779, 43.963429], [28.641856, 43.963408],
+      [28.641827, 43.963367], [28.642791, 43.963087], [28.643958, 43.962749], [28.643958, 43.962749],
+      [28.641773, 43.963382], [28.640123, 43.963808], [28.640131, 43.963858], [28.639577, 43.964018]]
     aliases: [aleea de la cale ferata, aleea vest, promenada vest, west path, aleea de langa calea ferata]
   - id: zone:path-central
     kind: path
     name: Central Promenade
     surface: paving
-    width_m: 85
-    line_px: [[770, 470], [800, 545], [880, 600], [950, 690], [1030, 790], [1050, 860]]
+    ll_ring: [[28.643148, 43.966052], [28.643748, 43.965532], [28.644434, 43.964811], [28.644059, 43.964586],
+      [28.643430, 43.965127], [28.643430, 43.965127], [28.643716, 43.965127], [28.643685, 43.965577],
+      [28.642842, 43.965577], [28.642847, 43.965512], [28.642847, 43.965512], [28.642749, 43.965577],
+      [28.642618, 43.965736], [28.642624, 43.965735], [28.643123, 43.965938], [28.643147, 43.966051]]
     aliases: [aleea centrală, aleea centrala, aleea principală, aleea principala, central path, main path]
   - id: zone:path-beach
     kind: path
     name: Beach Promenade (Faleza)
     surface: paving
-    width_m: 40
-    line_px: [[1340, 840], [1295, 872], [1233, 900], [1206, 1000], [1180, 1090], [1165, 1150]]
+    ll_ring: [[28.645940, 43.964231], [28.645996, 43.964288], [28.646084, 43.964327], [28.646111, 43.964295],
+      [28.646166, 43.964228], [28.645589, 43.963281], [28.645572, 43.963235], [28.645428, 43.962996],
+      [28.645428, 43.962996], [28.645476, 43.963076], [28.645237, 43.963076], [28.645235, 43.963076]]
     aliases: [faleza, aleea de la plajă, aleea plajei, promenada, beach path, boardwalk]
 
 sponsors:
   - {id: sponsor:energy-drink-1, name: Energy Drink Stand, zone: zone:gate-north, brand_category: energy-drink,
-     box: [748, 470, 38, 30], capacity_override: null,
+     ll_ring: [[28.641655, 43.966520], [28.641655, 43.966610], [28.641455, 43.966610], [28.641455, 43.966520]],
+     
      aliases: [standul energy drink, energy drink, stand energy]}
   - {id: sponsor:telecom-1, name: Telecom Lounge, zone: zone:path-central, brand_category: telecom,
-     box: [905, 600, 40, 30],
+     ll_ring: [[28.643876, 43.965292], [28.643876, 43.965347], [28.643776, 43.965347], [28.643776, 43.965292]],
      aliases: [standul telecom, telecom, stand telecom]}
-  - {id: sponsor:beer-1, name: Beer Garden, zone: zone:bar-main, brand_category: beer, box: [932, 832, 40, 34],
+  - {id: sponsor:beer-1, name: Beer Garden, zone: zone:bar-main, brand_category: beer, ll_ring: [[28.642950, 43.964654], [28.643010, 43.964777], [28.643049, 43.964810], [28.643138, 43.964787], [28.643055, 43.964624]],
      aliases: [standul de bere, beer stand, stand bere, beer garden]}
-  - {id: sponsor:bank-1, name: Bank Activation, zone: zone:food-court-1, brand_category: bank, box: [1030, 745, 40, 28],
+  - {id: sponsor:bank-1, name: Bank Activation, zone: zone:food-court-1, brand_category: bank, ll_ring: [[28.645360, 43.964287], [28.645360, 43.964377], [28.645161, 43.964377], [28.645161, 43.964287]],
      aliases: [standul băncii, standul bancii, bank stand, stand banca]}
   - {id: sponsor:retail-1, name: Retail Pop-up, zone: zone:plaza-central, brand_category: retail,
-     box: [1112, 845, 40, 30], aliases: [retail pop-up, magazin pop-up, standul retail]}
+     ll_ring: [[28.644310, 43.964118], [28.644436, 43.964085], [28.644620, 43.964450], [28.644495, 43.964483]],
+     aliases: [retail pop-up, magazin pop-up, standul retail]}
   - {id: sponsor:soft-drink-1, name: Soft Drink Lounge, zone: zone:beach-stage, brand_category: soft-drink,
-     box: [1235, 735, 44, 30], aliases: [soft drink, standul de suc, stand suc]}
+     ll_ring: [[28.646556, 43.964358], [28.646556, 43.964448], [28.646356, 43.964448], [28.646356, 43.964358]],
+     aliases: [soft drink, standul de suc, stand suc]}
 
 # --- assets ---------------------------------------------------------------------------------------------
 # Without `px`/`ll`/`osm`, `n` points are placed deterministically inside `zone` (source: estimate).
@@ -254,31 +360,31 @@ assets:
   # gates: lanes x throughput_per_lane_h (default 400); fast lanes scan faster
   - {kind: gate, id: gate-north-main, name: General Access Parcare, zone: zone:gate-north, osm: parcare,
      lanes: 30, scanners: 30, fast_lane: false, direction: entry, source: osm}
-  - {kind: gate, id: gate-north-fast, name: Fast Lane North, zone: zone:gate-north, px: [735, 402], lanes: 6,
+  - {kind: gate, id: gate-north-fast, name: Fast Lane North, zone: zone:gate-north, ll: [28.642142, 43.966320], lanes: 6,
      scanners: 6, throughput_per_lane_h: 600, fast_lane: true, direction: entry}
-  - {kind: gate, id: gate-north-exit, name: North Exit, zone: zone:gate-north, px: [760, 440], lanes: 10,
+  - {kind: gate, id: gate-north-exit, name: North Exit, zone: zone:gate-north, ll: [28.641405, 43.966619], lanes: 10,
      scanners: 0, fast_lane: false, direction: exit, source: estimate}
   - {kind: gate, id: gate-beach-main, name: General Access Faleza, zone: zone:gate-beach, osm: faleza,
      lanes: 20, scanners: 20, fast_lane: false, direction: both, source: osm}
-  - {kind: gate, id: gate-beach-fast, name: Fast Lane Beach, zone: zone:gate-beach, px: [1138, 1150], lanes: 4,
+  - {kind: gate, id: gate-beach-fast, name: Fast Lane Beach, zone: zone:gate-beach, ll: [28.644919, 43.962811], lanes: 4,
      scanners: 4, throughput_per_lane_h: 600, fast_lane: true, direction: entry}
-  - {kind: gate, id: gate-camping-main, name: Camping Gate, zone: zone:gate-camping, px: [955, 458], lanes: 8,
+  - {kind: gate, id: gate-camping-main, name: Camping Gate, zone: zone:gate-camping, ll: [28.646511, 43.965350], lanes: 8,
      scanners: 8, fast_lane: false, direction: both, source: estimate}
 
   # stages
-  - {kind: stage_structure, id: stage-main, name: Main Stage, zone: zone:main-stage, px: [715, 896], width_m: 80,
+  - {kind: stage_structure, id: stage-main, name: Main Stage, zone: zone:main-stage, ll: [28.643082, 43.963184], width_m: 80,
      depth_m: 30, pa_kw: 600, screens: 3}
-  - {kind: stage_structure, id: stage-arena, name: Arena Stage, zone: zone:arena, px: [622, 765], width_m: 40,
+  - {kind: stage_structure, id: stage-arena, name: Arena Stage, zone: zone:arena, ll: [28.646189, 43.964992], width_m: 40,
      depth_m: 18, pa_kw: 300, screens: 2, source: estimate}
-  - {kind: stage_structure, id: stage-essence, name: Essence Stage, zone: zone:essence-stage, px: [930, 1022],
+  - {kind: stage_structure, id: stage-essence, name: Essence Stage, zone: zone:essence-stage, ll: [28.641431, 43.965847],
      width_m: 45, depth_m: 20, pa_kw: 250, screens: 1}
-  - {kind: stage_structure, id: stage-hype, name: Hype Stage, zone: zone:hype-stage, px: [1060, 1040], width_m: 50,
+  - {kind: stage_structure, id: stage-hype, name: Hype Stage, zone: zone:hype-stage, ll: [28.644516, 43.963206], width_m: 50,
      depth_m: 25, pa_kw: 350, screens: 2}
-  - {kind: stage_structure, id: stage-beach, name: Beach Stage, zone: zone:beach-stage, px: [1322, 698], width_m: 30,
+  - {kind: stage_structure, id: stage-beach, name: Beach Stage, zone: zone:beach-stage, ll: [28.646456, 43.964403], width_m: 30,
      depth_m: 15, pa_kw: 150, screens: 1}
-  - {kind: screen, id: screen-main-left, name: Main Stage screen left, zone: zone:main-stage, px: [650, 880], size_m2: 90}
-  - {kind: screen, id: screen-main-right, name: Main Stage screen right, zone: zone:main-stage, px: [775, 905], size_m2: 90}
-  - {kind: screen, id: screen-main-center, name: Main Stage screen centre, zone: zone:main-stage, px: [705, 875], size_m2: 150}
+  - {kind: screen, id: screen-main-left, name: Main Stage screen left, zone: zone:main-stage, ll: [28.643286, 43.963169], size_m2: 90}
+  - {kind: screen, id: screen-main-right, name: Main Stage screen right, zone: zone:main-stage, ll: [28.642911, 43.963267], size_m2: 90}
+  - {kind: screen, id: screen-main-center, name: Main Stage screen centre, zone: zone:main-stage, ll: [28.643099, 43.963218], size_m2: 150}
   - {kind: screen, id: screen-arena, name: Arena screen, zone: zone:arena, n: 2, size_m2: 60}
   - {kind: screen, id: screen-hype, name: Hype screen, zone: zone:hype-stage, n: 2, size_m2: 60}
   - {kind: screen, id: screen-essence, name: Essence screen, zone: zone:essence-stage, n: 1, size_m2: 40}
@@ -338,16 +444,16 @@ assets:
   - {kind: water_point, id: water-medical, name: Water Point, zone: zone:medical-1, n: 1, taps: 4}
 
   # medical: 4 advanced points + 2 mobile hospitals + first-aid points
-  - {kind: medical_point, id: med-1-advanced, name: Advanced Medical Point 1, zone: zone:medical-1, px: [655, 575],
+  - {kind: medical_point, id: med-1-advanced, name: Advanced Medical Point 1, zone: zone:medical-1, ll: [28.640690, 43.965707],
      level: advanced, beds: 24, staff_min: 12}
   - {kind: medical_point, id: med-main-stage-advanced, name: Advanced Medical Point Main Stage,
-     zone: zone:main-stage, px: [790, 800], level: advanced, beds: 12, staff_min: 8, source: estimate}
+     zone: zone:main-stage, ll: [28.642421, 43.963709], level: advanced, beds: 12, staff_min: 8, source: estimate}
   - {kind: medical_point, id: med-hype-advanced, name: Advanced Medical Point Hype, zone: zone:essence-stage,
-     px: [1010, 1000], level: advanced, beds: 12, staff_min: 8, source: estimate}
+     ll: [28.641739, 43.965948], level: advanced, beds: 12, staff_min: 8, source: estimate}
   - {kind: medical_point, id: med-beach-advanced, name: Advanced Medical Point Beach, zone: zone:beach-stage,
-     px: [1285, 770], level: advanced, beds: 12, staff_min: 8, source: estimate}
+     ll: [28.646269, 43.964493], level: advanced, beds: 12, staff_min: 8, source: estimate}
   - {kind: medical_point, id: med-2-mobile-hospital, name: Mobile Hospital South-East, zone: zone:medical-2,
-     px: [1175, 1012], level: mobile-hospital, beds: 40, staff_min: 20, source: estimate}
+     ll: [28.645196, 43.962981], level: mobile-hospital, beds: 40, staff_min: 20, source: estimate}
   - {kind: medical_point, id: med-camping-mobile-hospital, name: Mobile Hospital Camping, zone: zone:camping,
      level: mobile-hospital, beds: 30, staff_min: 14, n: 1}
   - {kind: medical_point, id: med-fa-main, name: First Aid, zone: zone:main-stage, n: 2, level: first-aid, beds: 2, staff_min: 2}
@@ -363,7 +469,7 @@ assets:
   - {kind: medical_point, id: med-fa-beach, name: First Aid Beach, zone: zone:beach, n: 1, level: first-aid, beds: 2, staff_min: 2}
 
   # security / CCTV / dispatch
-  - {kind: video_dispatch, id: video-dispatch, name: Central Video Dispatch, zone: zone:backstage-main, px: [680, 985],
+  - {kind: video_dispatch, id: video-dispatch, name: Central Video Dispatch, zone: zone:backstage-main, ll: [28.642591, 43.963175],
      source: estimate}
   - {kind: security_post, id: sec-gate-north, name: Security Post North Gate, zone: zone:gate-north, n: 2}
   - {kind: security_post, id: sec-gate-beach, name: Security Post Beach Gate, zone: zone:gate-beach, n: 2}
@@ -444,11 +550,11 @@ assets:
 
   # safety
   - {kind: emergency_exit, id: exit-perimeter, name: Emergency Exit, perimeter_n: 14}
-  - {kind: ambulance_access, id: amb-medical-1, name: Ambulance Access Medical 1, zone: zone:medical-1, px: [665, 500], source: estimate}
-  - {kind: ambulance_access, id: amb-gate-north, name: Ambulance Access North, zone: zone:gate-north, px: [715, 430], source: estimate}
-  - {kind: ambulance_access, id: amb-gate-beach, name: Ambulance Access Beach, zone: zone:gate-beach, px: [1170, 1190], source: estimate}
-  - {kind: ambulance_access, id: amb-main-stage, name: Ambulance Access Main Stage, zone: zone:backstage-main, px: [815, 990], source: estimate}
-  - {kind: ambulance_access, id: amb-camping, name: Ambulance Access Camping, zone: zone:gate-camping, px: [975, 450], source: estimate}
+  - {kind: ambulance_access, id: amb-medical-1, name: Ambulance Access Medical 1, zone: zone:medical-1, ll: [28.640690, 43.965707], source: estimate}
+  - {kind: ambulance_access, id: amb-gate-north, name: Ambulance Access North, zone: zone:gate-north, ll: [28.641680, 43.966520], source: estimate}
+  - {kind: ambulance_access, id: amb-gate-beach, name: Ambulance Access Beach, zone: zone:gate-beach, ll: [28.644922, 43.962381], source: estimate}
+  - {kind: ambulance_access, id: amb-main-stage, name: Ambulance Access Main Stage, zone: zone:backstage-main, ll: [28.642778, 43.963103], source: estimate}
+  - {kind: ambulance_access, id: amb-camping, name: Ambulance Access Camping, zone: zone:gate-camping, ll: [28.646611, 43.965404], source: estimate}
   - {kind: fire_point, id: fire-main, name: Fire Point, zone: zone:main-stage, n: 3, extinguishers: 6}
   - {kind: fire_point, id: fire-arena, name: Fire Point, zone: zone:arena, n: 2, extinguishers: 6}
   - {kind: fire_point, id: fire-fc, name: Fire Point, zone: zone:food-court-1, n: 3, extinguishers: 6}
@@ -457,10 +563,10 @@ assets:
   - {kind: fire_point, id: fire-camping, name: Fire Point, zone: zone:camping, n: 6, extinguishers: 6}
   - {kind: fire_point, id: fire-backstage, name: Fire Point, zone: zone:backstage-main, n: 2, extinguishers: 6}
   - {kind: fire_point, id: fire-parking, name: Fire Point, zone: zone:parking, n: 2, extinguishers: 6}
-  - {kind: helipad, id: helipad, name: Helipad, zone: zone:parking, px: [430, 200]}
+  - {kind: helipad, id: helipad, name: Helipad, zone: zone:parking, ll: [28.639214, 43.970621]}
   - {kind: level_crossing, id: level-crossing, name: Railway Level Crossing, zone: zone:gate-north, osm: level_crossing, hazard: railway, source: osm}
-  - {kind: bus_bay, id: bus-bays-a, name: Bus Bays A, zone: zone:bus-terminal, px: [570, 262], bays: 12}
-  - {kind: bus_bay, id: bus-bays-b, name: Bus Bays B, zone: zone:bus-terminal, px: [590, 305], bays: 8}
+  - {kind: bus_bay, id: bus-bays-a, name: Bus Bays A, zone: zone:bus-terminal, ll: [28.640659, 43.967983], bays: 12}
+  - {kind: bus_bay, id: bus-bays-b, name: Bus Bays B, zone: zone:bus-terminal, ll: [28.640559, 43.967532], bays: 8}
 
   # fences (LineString). Perimeter follows the OSM venue outline.
   - {kind: fence, id: fence-perimeter, name: Perimeter Fence, fence_type: perimeter, zone: zone:path-west, ring_of: osm_outline, source: osm}
@@ -470,16 +576,16 @@ assets:
   - {kind: fence, id: fence-medical-1, name: Medical Fence, fence_type: heras, zone: zone:medical-1, ring_of: zone:medical-1}
   - {kind: fence, id: fence-golden, name: Golden Circle Barrier, fence_type: crowd-barrier, zone: zone:golden-circle, ring_of: zone:golden-circle}
   - {kind: fence, id: fence-front-main, name: Main Stage Front Barrier, fence_type: front-of-stage, zone: zone:main-stage,
-     line_px: [[650, 858], [700, 866], [745, 888], [790, 892]], source: estimate}
+     line_ll: [[28.643722, 43.963496], [28.643417, 43.963576], [28.643170, 43.963640], [28.642865, 43.963719]], source: estimate}
   - {kind: fence, id: fence-front-hype, name: Hype Stage Front Barrier, fence_type: front-of-stage, zone: zone:hype-stage,
-     line_px: [[1000, 950], [1075, 925], [1130, 960]], source: estimate}
+     line_ll: [[28.644221, 43.963730], [28.644203, 43.963121]], source: estimate}
   - {kind: fence, id: fence-front-essence, name: Essence Front Barrier, fence_type: front-of-stage, zone: zone:essence-stage,
-     line_px: [[865, 960], [900, 1005], [990, 1000]], source: estimate}
+     line_ll: [[28.640997, 43.965936], [28.641754, 43.965847]], source: estimate}
   - {kind: fence, id: fence-front-beach, name: Beach Stage Front Barrier, fence_type: front-of-stage, zone: zone:beach-stage,
-     line_px: [[1215, 740], [1300, 760], [1345, 745]], source: estimate}
+     line_ll: [[28.646883, 43.964493], [28.646004, 43.964660]], source: estimate}
   - {kind: fence, id: fence-front-arena, name: Arena Front Barrier, fence_type: front-of-stage, zone: zone:arena,
-     line_px: [[582, 740], [640, 760], [662, 790]], source: estimate}
+     line_ll: [[28.646196, 43.964668], [28.646054, 43.964816], [28.645913, 43.964964], [28.645771, 43.965112]], source: estimate}
   - {kind: fence, id: fence-main-lawn, name: Main Stage Lawn Barrier, fence_type: crowd-barrier, zone: zone:main-stage,
-     line_px: [[755, 700], [795, 765], [815, 840]], source: estimate}
+     line_ll: [[28.643718, 43.963106], [28.641818, 43.963634]], source: estimate}
   - {kind: fence, id: fence-hype-side, name: Hype Crowd Barrier, fence_type: crowd-barrier, zone: zone:hype-stage,
-     line_px: [[1130, 960], [1135, 1075], [1075, 1112]], source: estimate}
+     line_ll: [[28.644753, 43.963730], [28.644729, 43.962918]], source: estimate}

@@ -19,38 +19,44 @@ entry throughput >= 25,000 people/h, everything inside a 2 km box). It prints a 
   - `osm/surroundings.json`: Overpass extract of bbox 43.958,28.630,43.972,28.652 (railway and coastline clipped to
     the box, the railway crossing node, the OSM "Beach Please Camping" polygon and two parking polygons).
     Used for the level crossing asset and the `context` layer.
-- Official 2026 map image (https://www.beach-please.ro/, same site is used for 2027). Used for tracing only; the image is
-  copyrighted and not committed. Zone polygons, sponsor boxes and asset positions are authored as pixel coordinates in
-  `features.yaml` and converted with the fitted transform below.
+- Official 2026 map, vector model (https://www.beach-please.ro/ interactive map; the festival's copyright, not committed):
+  real WGS84 polygons for surfaces (grass, alleys, plazas, sand), buildings (stages, bars, vendors, gates) and props.
+  `twin/tools/extract_official_map.py` extracts it into `data/map/local/nibiru-official.geojson` (gitignored; run the
+  extractor to regenerate it). Zone and sponsor outlines in `features.yaml` (`ll_ring`) were cut from it: each zone is the
+  union of the official surfaces/buildings that make it up, clipped by a hand-drawn mask where the map has no explicit
+  boundary, neighbours subtracted in priority order, simplified to ~1 m. Points (`ll`) and polylines (`line_ll`) of the
+  stage structures, gates, medical points and barriers sit on the matching official building or inside their zone.
+  The generating script is a one-off and is not kept; edit `features.yaml` rings directly, or re-derive from the extract.
 - Facts (scale, staff, medical, CCTV, dates): beach-please.ro and Wikipedia (https://en.wikipedia.org/wiki/Beach,_Please!),
   as summarised in `docs/twin-venue-spec.md`.
 
 ## Georeference
 
-Similarity transform (rotation + uniform scale + shift, y flipped) fitted by least squares from three control points
-in `features.yaml` (the two OSM entrances and the railway level crossing, the last with weight 0.3 because the
-illustration draws the railway about 60 m from where OSM has it). Entrance pixels were refined by maximising the overlap
-of the OSM pedestrian network with the path-coloured pixels of the image (score 0.29 to 0.58), so the OSM alleys fall
-on the drawn alleys. Scale is 0.70 m per pixel. Residuals: Parcare 6 m, Faleza 0.2 m, crossing 20 m, rms 12 m.
-Inside the venue expect roughly 10-15 m of positional error; outside it (parking, camping, beach) 20-60 m, because the
-illustration compresses distances there (the OSM coastline is about 200 m further east than the sea in the image).
+Zones, sponsors and most assets are already in WGS84 (official vector map, see above), so no transform applies to them.
+The fitted similarity transform in `features.yaml` (`georef`, 0.70 m per pixel, rms 12 m) is only kept for any remaining
+`px` entries (none today). The OSM parts (venue outline, entrances, walking network, railway) and the official vector agree
+to a few metres inside the venue; the official ground covers about 178,000 m2 of the 204,000 m2 OSM venue polygon.
 
 ## What is estimated
 
 Every feature has `source`: `osm`, `official-map-2026` or `estimate`.
 
-- Zones: all polygons are traced by hand from the image (not surveyed). `estimate`: beach-stage name and extent,
+- Zones: outlines come from the official vector map (not surveyed). Which official area each zone stands for is a
+  judgement: Main Stage = Nibiru Arena (A, legend) field with its stage Scena 02 and the pit in front (Golden Circle), Arena =
+  Central Stage (B) in the NE with its plaza, Essence = Beraria (Scena 01), Hype = Hype Play,
+  Fun Park = rides area plus the planets (convex hull of the planet props), the rest of the lawn goes to path-west, Food Court 1 = the vendor oval, Plaza = the round plaza with Kent/Mina Square,
+  paths = bands of promenade, Beach = the sand strip on the sea side. `estimate`: beach-stage name and extent,
   food-court-3, bar-main, gate-camping, backstage-south, medical-2, and the small vip-main platform.
-  Camping and parking come from the image, not from OSM: the OSM "Beach Please Camping" polygon is a 55 x 500 m strip
+  Camping, parking and the bus terminal are the official "Camping", "Parking 1" (Parking 2 is left out: one ring per zone) and "Bus Stop" areas, not OSM: the OSM "Beach Please Camping" polygon is a 55 x 500 m strip
   about 140 m north of the venue and the OSM parking polygons are 600+ m north-west, neither matching the official layout
   (both are kept in `context.osm_polygons`).
 - `area_m2` is planar (local equirectangular). `usable_m2` removes a fraction per kind for structures, trees and
   furniture (builder `KIND_DEFAULTS`). `capacity = round(usable_m2 * density_limit)` with the spec densities
   (standing 2.5, golden circle 3.0, food/bar/plaza 1.5, paths 1.2, camping 0.15). Parent zones exclude their children's
   area (main-stage minus golden-circle). Parking uses `spaces` (25 m2 each) x 2.5 people per car.
-  No capacity is declared, so none carries `capacity_source`. The arena comes out near 13,000, far below the ~30,000
-  the frontend declared: its footprint is only about 6,600 m2.
-- Assets: positions taken from the image where it shows them (stage structures, medical centre, helipad, bus bays,
+  No capacity is declared, so none carries `capacity_source`. Main stage (Arena field, 14,500 m2 with the pit) comes out near 21,500 plus 10,200 for the golden circle.
+  A zone is one ring without holes, so the plaza carries a narrow channel out of the food-court-1 oval.
+- Assets: positions taken from the official map where it shows them (stage structures, medical centre, helipad, bus bays,
   gates, fast lanes), otherwise placed deterministically inside their zone (Halton sequence). Counts are plausible
   for ~110k/day, not sourced: 100 CCTV, 4 advanced medical points + 2 mobile hospitals + 13 first-aid points, 68 entry
   lanes (29,200 people/h), about 1,180 toilet units, 12 MVA of generators. Emergency exits are spaced evenly along

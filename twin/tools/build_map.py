@@ -69,6 +69,7 @@ ASSET_CONTROL = {
     "perimeter_n",
     "ring_of",
     "line_px",
+    "line_ll",
 }
 
 
@@ -246,7 +247,9 @@ def build():
     # --- zones ---
     zones = {}
     for z in feats["zones"]:
-        if "line_px" in z:
+        if "ll_ring" in z:  # WGS84 ring from the official vector map (see data/map/README.md)
+            ring = [tuple(q) for q in z["ll_ring"]]
+        elif "line_px" in z:
             ring = buffer_line([px(p) for p in z["line_px"]], z["width_m"])
         else:
             ring = [px(p) for p in z["px"]]
@@ -301,16 +304,19 @@ def build():
     # --- sponsors ---
     sponsors = {}
     for s in feats["sponsors"]:
-        cx, cy, w, h = s["box"]
-        ring = [
-            px(q)
-            for q in [
-                (cx - w / 2, cy - h / 2),
-                (cx + w / 2, cy - h / 2),
-                (cx + w / 2, cy + h / 2),
-                (cx - w / 2, cy + h / 2),
+        if "ll_ring" in s:
+            ring = [tuple(q) for q in s["ll_ring"]]
+        else:
+            cx, cy, w, h = s["box"]
+            ring = [
+                px(q)
+                for q in [
+                    (cx - w / 2, cy - h / 2),
+                    (cx + w / 2, cy - h / 2),
+                    (cx + w / 2, cy + h / 2),
+                    (cx - w / 2, cy + h / 2),
+                ]
             ]
-        ]
         if signed_area(ring) < 0:
             ring.reverse()
         dens, frac, surface = KIND_DEFAULTS["sponsor"]
@@ -368,7 +374,9 @@ def build():
         zone = a.get("zone")
         assert zone is None or zone in zones, (a["id"], zone)
         attrs = {k: v for k, v in a.items() if k not in ASSET_CONTROL}
-        src = a.get("source", "official-map-2026" if ("px" in a or "ll" in a) else "estimate")
+        src = a.get(
+            "source", "official-map-2026" if ("px" in a or "ll" in a or "line_ll" in a) else "estimate"
+        )
         geom_pts, line = [], None
         if kind == "fence":
             if a.get("ring_of") == "osm_outline":
@@ -376,6 +384,8 @@ def build():
             elif "ring_of" in a:
                 r = zones[a["ring_of"]]["ring"]
                 line = r + [r[0]]
+            elif "line_ll" in a:
+                line = [tuple(q) for q in a["line_ll"]]
             else:
                 line = [px(q) for q in a["line_px"]]
         elif kind == "emergency_exit":
@@ -434,9 +444,9 @@ def build():
             adj[j].append((i, m))
         return adj
 
-    def anchor(eid, pt, ring=None, thr=40.0):
-        cands = [i for i, n in enumerate(nodes) if ring and in_poly(n, ring) and i < n_osm]
-        best = min(cands or range(n_osm), key=lambda i: dist_m(nodes[i], pt))
+    def anchor(eid, pt, ring=None, thr=40.0, skip=None):  # skip: a parent's node (child must not share it)
+        cands = [i for i, n in enumerate(nodes) if ring and in_poly(n, ring) and i < n_osm and i != skip]
+        best = min(cands or [i for i in range(n_osm) if i != skip], key=lambda i: dist_m(nodes[i], pt))
         d = dist_m(nodes[best], pt)
         if d > thr and not cands:  # off-network: straight estimated connector from the zone's own point
             nodes.append(pt)
@@ -448,7 +458,7 @@ def build():
 
     n_osm = len(nodes)
     for zid, z in zones.items():
-        anchor(zid, z["pole"], z["ring"])
+        anchor(zid, z["pole"], z["ring"], skip=anchors.get(z["spec"].get("parent")))
     for sid, s in sponsors.items():
         anchor(sid, s["pole"], s["ring"], thr=25.0)
     for pid, p in asset_props.items():
