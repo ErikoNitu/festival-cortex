@@ -1,0 +1,24 @@
+[Unit]
+Description=Tichete (FastAPI) pentru SeiiBot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tickets
+Group=tickets
+WorkingDirectory=/opt/tickets
+# Doar loopback: o vede cloudflared din același CT (tunel propriu), nimic din rețea/Tailscale.
+# Placa nu are login: public o deschidem doar prin Cloudflare Tunnel + Cloudflare Access.
+ExecStart=/opt/tickets/.venv/bin/uvicorn app.main:app --env-file /opt/tickets/.env --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=5
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/tickets/data
+
+[Install]
+WantedBy=multi-user.target
