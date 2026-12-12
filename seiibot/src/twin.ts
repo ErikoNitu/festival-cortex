@@ -45,10 +45,18 @@ export class Phones {
   /** contact:<hash> -> jid, pentru cei care ne-au scris (doar în memorie), ca dispeceratul să le poată răspunde. */
   readonly contacts = new Map<string, string>();
 
-  static load(file: string): Phones {
-    const p = new Phones();
+  /** Un fișier care lipsește sau nu se poate citi dă o hartă goală (`error`), nu oprește botul. */
+  static load(file: string): Phones & { error?: string } {
+    const p: Phones & { error?: string } = new Phones();
     if (!file || !fs.existsSync(file)) return p;
-    for (const raw of fs.readFileSync(file, 'utf8').split('\n')) {
+    let text: string;
+    try {
+      text = fs.readFileSync(file, 'utf8');
+    } catch (err) {
+      p.error = (err as Error).message;
+      return p;
+    }
+    for (const raw of text.split('\n')) {
       const line = raw.replace(/#.*/, '').trim();
       const m = /^(staff:[^:\s]+)\s*:\s*["']?([^"']+?)["']?$/.exec(line);
       const jid = m && parseJidInput(m[2]);
