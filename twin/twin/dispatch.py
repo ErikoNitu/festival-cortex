@@ -92,16 +92,24 @@ def setup(app: FastAPI) -> None:
             return occ.payload.get("people", 0) / usable[z] if occ and usable.get(z) else 0.0
 
         rho_inc = density(zone) if zone else 0.0
+        # intra-zone approach leg: every candidate also crosses the incident zone to reach the spot,
+        # modelled as half the zone's side (0.5 * sqrt(usable m2)), walked at the incident zone's crowd speed.
+        leg = 0.5 * math.sqrt(usable.get(zone) or 0)
+        leg_s = leg / walking_speed(rho_inc)
         load, out = active_load(), []
         for s in world.staff:
             st = store.latest(s["id"], "staff.status", "live")
             if st is None or not st.payload.get("available") or cat not in s.get("authority", []):
                 continue
             where = st.payload.get("zone") or s.get("home_zone")
-            d = dist.get(where, float("inf"))
+            d = dist.get(where, float("inf")) + leg
             n = load[s["id"]]
             dm = round(d) if d != float("inf") else None
-            eta = None if dm is None else round(d / walking_speed((density(where) + rho_inc) / 2) / 60, 1)
+            eta = (
+                None
+                if dm is None
+                else round(((d - leg) / walking_speed((density(where) + rho_inc) / 2) + leg_s) / 60, 1)
+            )
             out.append(
                 {
                     "id": s["id"],

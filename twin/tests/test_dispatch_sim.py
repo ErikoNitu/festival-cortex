@@ -37,8 +37,12 @@ def test_dispatch_medics_first_by_distance(client):
     ids = [c["id"] for c in r["candidates"]]
     assert ids[:2] == [medics[1], medics[0]]
     assert paza not in ids  # paza lacks medical authority or ranks after medics
+    usable = next(z for z in client.app.state.world.zones if z["id"] == inc_zone)["usable_m2"]
     want = distances(client.app.state.world.walk_graph, inc_zone)["zone:medical-1"]
-    assert r["candidates"][0]["distance_m"] == round(want) and r["candidates"][0]["eta_min"] > 0
+    assert (
+        r["candidates"][0]["distance_m"] == round(want + 0.5 * usable**0.5)
+        and r["candidates"][0]["eta_min"] > 0
+    )
     assert "ETA" in r["candidates"][0]["reason"]
     assert client.get("/dispatch/candidates", params={"incident": "incident:nope"}).status_code == 404
 

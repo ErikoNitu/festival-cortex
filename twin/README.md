@@ -18,7 +18,7 @@ Plug-ins (`flow.py`, `gates.py`, `dispatch.py`, `livesim.py`): each exposes `set
 - `GET /dispatch/candidates?incident=incident:...` -> `{incident, zone, category, candidates[{id,name,role,zone,distance_m,eta_min,load,available,reason}]}`
   (404 if no `incident.reported`). Candidates: staff whose latest live `staff.status` is available and whose `authority`
   includes the category; sorted by (primary role for category first, Dijkstra distance over the map `walk_graph` from zone anchors, active task load); top 5.
-  `eta_min` = distance / Weidmann walking speed (crowd density = mean of latest live `zone.occupancy` over usable m2 of the
+  `eta_min` = distance / Weidmann walking speed (+ an intra-zone approach leg of 0.5*sqrt(usable m2 of the incident zone) m at that zone's speed; crowd density = mean of latest live `zone.occupancy` over usable m2 of the
   staff's and the incident's zone; free speed 1.34 m/s below 0.2 p/m2, floor 0.3 m/s).
 - `POST /sim/play {"scenario": "saturday-headliner", "speed": 60}`, `POST /sim/stop`, `GET /sim/status` -> `{running, scenario, speed, sim_time}`.
   Replays `data/scenarios/<name>.yaml`: `zone.occupancy` (interpolated, extra `sim_time` field) and `staff.status`. Never publishes incidents.
