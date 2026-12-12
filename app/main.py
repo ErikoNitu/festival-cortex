@@ -399,6 +399,10 @@ class TicketIn(BaseModel):
     project_id: Optional[int] = None
     label_ids: List[int] = []
     due_date: Optional[date] = None
+    # Set by SeiiBot for tickets made on WhatsApp: who asked for it (its permission checks use reporter_jid).
+    reporter_name: str = Field("", max_length=100)
+    reporter_jid: str = Field("", max_length=100)
+    source: Literal["web", "whatsapp"] = "web"
 
 
 class TicketPatch(BaseModel):
