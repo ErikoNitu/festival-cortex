@@ -195,6 +195,7 @@ function MapPane({
   const points = layers.filter((l) => l.kind === 'points' && (live ? l.live : !l.live))
   const [on, setOn] = useState<Record<string, boolean>>({
     'incident.reported': true,
+    'staff.status': true,
   })
   // Forecast point layers (gate queues, sponsor traffic…): whatever the registry lists as points.
   const [pointEnvs, setPointEnvs] = useState<Record<string, Envelope[]>>({})
