@@ -160,8 +160,9 @@ def record_from_task(d: dict, matcher: ZoneMatcher) -> FieldRecord:
     dur = d.get("duration_min")
     if dur is None:
         dur = _duration(created, resolved)
+    zone = zone or matcher.match(text)
     return FieldRecord("api", str(d.get("id") or f"{created}-{zone}-{text[:20]}"),
-                       classify(text, d.get("category", "")), zone or matcher.match(text),
+                       classify(text, d.get("category", "")), zone,
                        str(d.get("priority", "medium")), str(created), resolved,
                        None if dur is None else float(dur))
 

@@ -14,6 +14,10 @@ payload:
   quantity_p90: { type: number, required: false }
   lead_time_days: { type: integer, required: false }
   rationale: { type: string, required: true }
+  department: { type: string, required: false }            # producție, logistică, tehnic, securitate, medical
+  category: { type: string, required: false }              # închiriere, consumabile, servicii
+  label: { type: string, required: false }                 # nume lizibil: "cabluri de alimentare"
+  loss_breakdown: { type: object, required: false }        # {base_price_eur, rush_price_eur, rush_logistics_eur, stockout_risk_eur}; suma = cost_late_eur
 display:
   layer: table
   value: quantity

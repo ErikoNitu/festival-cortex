@@ -220,7 +220,13 @@ def _procurement_history(peaks: dict, zones, seed: int) -> list[dict]:
             rule = proc.ITEM_RULES[item]
             actual = proc._round_up(need[item], rule["round_to"])
             plan_base = prev_need[item] if prev_need else need[item] * 0.85
-            under = rng.uniform(0.45, 0.65) if item == "item:fences" else rng.uniform(0.85, 1.0)
+            if item == "item:fences":
+                under = rng.uniform(0.45, 0.65)
+            elif proc.LATE_COSTS.get(item, {}).get("category") == "consumabile":
+                # consumables are planned by gut feeling and topped up in the last days
+                under = rng.uniform(0.55, 0.80)
+            else:
+                under = rng.uniform(0.85, 1.0)
             planned = proc._round_up(plan_base * under, rule["round_to"])
             days_before = int(rng.integers(95, 150))
             mult = float(proc.price_multiplier(days_before, rule["flat_days"],

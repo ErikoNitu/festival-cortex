@@ -292,6 +292,18 @@ def feedback() -> dict:
     return st.summary() | {"minutes_per_task": round(st.mean_minutes(), 1)}
 
 
+@app.get("/budget/{scenario_id}")
+def get_budget(scenario_id: str = "baseline") -> dict:
+    """Pre-event budget proposal for the general director (also published as budget.proposal)."""
+    eng = _engine()
+    st = eng.scenarios.get(scenario_id)
+    if st is None or st.budget is None:
+        raise HTTPException(404, f"no budget for {scenario_id} yet")
+    from .scenario import _jsonable
+
+    return {"scenario_id": scenario_id, **_jsonable(st.budget)}
+
+
 @app.get("/backtest")
 def backtest() -> dict:
     p = REPORTS / "backtest_2026.json"

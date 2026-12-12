@@ -8,15 +8,24 @@
   "emitted_at": "2026-12-12T10:42:11Z",
   "scenario": "baseline",
   "payload": {
-    "quantity": 290.0,
+    "quantity": 300.0,
     "unit": "m",
     "order_by": "2027-04-30",
-    "cost_now_eur": 16405.0,
-    "cost_late_eur": 23148.0,
-    "cost_at_order_by_eur": 13746.0,
-    "savings_eur": 9402.0,
+    "cost_now_eur": 16941.0,
+    "cost_late_eur": 25563.0,
+    "cost_at_order_by_eur": 14067.0,
+    "savings_eur": 11496.0,
     "quantity_p90": 520.0,
     "lead_time_days": 14,
-    "rationale": "Necesar estimat 262 m (p90 514); comandă 290 m până pe 30 aprilie: prețul e stabil până cu 68 zile înainte de festival, iar până atunci incertitudinea scade cu 40%. Cumpărat în ultima săptămână (preț de urgență x2.3) ar costa 23.148 EUR, adică 9.402 EUR în plus. Peste cei 1010 m de bariere deja în planul hărții."
+    "rationale": "Necesar estimat 262 m (p90 514); comandă 300 m până pe 30 aprilie: prețul e stabil până cu 68 zile înainte de festival, iar până atunci incertitudinea scade cu 40%. Cumpărat în ultima săptămână (preț de urgență x2.3, transport urgent, risc de stoc epuizat) ar costa 25.563 EUR, adică 11.496 EUR în plus. Peste cei 1010 m de bariere deja în planul hărții.",
+    "department": "producție",
+    "category": "închiriere",
+    "label": "garduri",
+    "loss_breakdown": {
+      "base_price_eur": 10080.0,
+      "rush_price_eur": 13068.0,
+      "rush_logistics_eur": 1200.0,
+      "stockout_risk_eur": 1215.0
+    }
   }
 }
