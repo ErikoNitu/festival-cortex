@@ -117,8 +117,8 @@ export function Report() {
           <li>Selly, despre ediția 2025: ~16 mil. € cost total și ~1,6 mil. € profit.</li>
           <li>2024: firmele celor doi organizatori, împreună, aproape 10 mil. € (Urban Nights ~37 mil. lei).</li>
           <li>
-            Modelul nostru e prea sus: are 20,5 mil. € doar din bilete pentru 2025 (239k bilete, față de ~150k reale), deci supraestimează cu 20–30% sau
-            mai mult. Se poate recalibra.
+            Modelul de vânzări e recalibrat pe aceste cifre: 2025 iese ~119k bilete, ~16,7 mil. € brut din bilete (~140 €/bilet, 77% abonamente);
+            prognoza 2027: ~162k bilete, ~23 mil. €. Înainte avea 239k bilete la 86 €/bilet.
           </li>
           <li>Nibiru Real Estate SRL, 2025: cifră de afaceri ~1,5 mil. lei, pierdere ~2,2 mil. lei, datorii peste 93 mil. lei, 8 angajați.</li>
           <li>Nibiru: investiție peste 50 mil. €; Global Records majoritar, Selly ~15%, a intrat și Iulian Stanciu.</li>
