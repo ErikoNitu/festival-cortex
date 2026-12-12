@@ -1623,33 +1623,6 @@ details[open] > summary {
   color: var(--ink);
   opacity: 0.85;
 }
-.brain-label {
-  position: absolute;
-  left: 0;
-  top: 0;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 0.145);
-  background: rgb(22 24 22 / 0.86);
-  color: var(--ink);
-  font: 600 12.5px/1 var(--text);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 150ms, color 150ms, opacity 200ms;
-}
-.brain-label::after {
-  /* 44px touch target around a 30px label */
-  content: '';
-  position: absolute;
-  inset: -9px -4px;
-}
-.brain-label.on,
-.brain-label:hover {
-  background: var(--ink);
-  color: var(--on-ink);
-  border-color: var(--ink);
-}
 .brain-decide {
   position: absolute;
   transform: translate(-50%, calc(-100% - 22px));

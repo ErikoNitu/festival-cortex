@@ -491,3 +491,34 @@ textarea.input { resize: vertical; line-height: 1.45; }
 .who-name .ack, .assignee .ack { display: block; color: var(--ink-2); font-size: 12.5px; font-weight: 550; }
 .assignee .ack { display: inline; }
 .staff-id { display: block; color: var(--ink-3); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+
+/* ---------- way back to the main site ---------- */
+.brand-wrap { display: flex; flex-direction: column; gap: 8px; }
+.home-link { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; color: var(--ink-3); font: 700 12px var(--text); letter-spacing: 0.06em; text-transform: uppercase; text-decoration: none; }
+.home-link:hover { color: var(--ink); }
+
+/* ---------- messages (WhatsApp, through the twin) ---------- */
+.msg-error { margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; background: var(--raised); color: var(--ink); font-weight: 600; }
+.msg-note { padding: 0; }
+.msg-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--rule); background: none; text-align: left; }
+.msg-row:hover { background: rgb(255 255 255 / 0.03); }
+.msg-who { display: flex; flex-direction: column; min-width: 0; }
+.msg-who b { font-weight: 650; }
+.msg-last { overflow: hidden; color: var(--ink-2); font-size: 14px; white-space: nowrap; text-overflow: ellipsis; }
+.msg-row.waiting .msg-who b::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 8px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+.msg-when { color: var(--ink-3); font-size: 13px; }
+.msg-sub { margin: 28px 0 10px; color: var(--ink-2); font: 700 12px var(--text); letter-spacing: 0.06em; text-transform: uppercase; }
+.msg-start { display: flex; flex-wrap: wrap; gap: 8px; }
+.msg-thread { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 8px 32px 20px; }
+.msg-head { display: flex; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--rule); }
+.msg-name { margin: 0; font: 800 28px/1 var(--sign); text-transform: uppercase; }
+.msg-sub-line { color: var(--ink-3); font-size: 13px; }
+.bubbles { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 16px 0; }
+.bubble { max-width: 80%; padding: 9px 13px 6px; border-radius: 16px; background: var(--raised); overflow-wrap: anywhere; }
+.bubble.in { align-self: flex-start; border-bottom-left-radius: 6px; }
+.bubble.out { align-self: flex-end; border-bottom-right-radius: 6px; background: var(--raised-2); }
+.bubble-by { margin-bottom: 2px; color: var(--ink-3); font-size: 12px; font-weight: 650; }
+.bubble-at { margin-top: 2px; color: var(--ink-3); font-size: 11px; text-align: right; }
+.composer { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.icon-send { width: 44px; height: 44px; padding: 0; justify-content: center; }
+@media (max-width: 640px) { .msg-thread { padding: 8px 18px 16px; } }

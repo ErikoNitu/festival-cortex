@@ -247,3 +247,91 @@ def start_listener(handle: Callable[[dict], None]) -> None:
                 delay = min(delay * 2, 60)
 
     threading.Thread(target=lambda: asyncio.run(run()), daemon=True, name="twin-listener").start()
+
+
+# ---------- messages: the WhatsApp conversations the twin has seen ----------
+
+# The team reachable on WhatsApp: staff:* ids SeiiBot has a phone for (its phone map lives only on its
+# server). Used to name conversations and to start one with someone who hasn't written yet.
+TEAM = {
+    "staff:selly": "Alex Micu",
+    "staff:ruxandra-vlad": "Matei Mihut",
+    "staff:carina-niculescu-3": "Eriko",
+    "staff:sinziana-ciobanu": "Ioan Urs",
+    "staff:ana-pop": "Octavian Stanescu",
+    "staff:stefan-albu": "Paul Burca",
+}
+MESSAGE_TYPES = ("message.received", "outbound.message")
+ENTITY_RE = re.compile(r"^(staff|contact):[a-z0-9][a-z0-9-]{0,80}$")
+
+
+HEADERS = {"User-Agent": "tickets-app"}  # a public twin behind a CDN refuses Python's default agent
+
+
+def _get(path: str) -> dict:
+    with urllib.request.urlopen(urllib.request.Request(f"{twin_url()}{path}", headers=HEADERS), timeout=5) as res:
+        return json.loads(res.read())
+
+
+def post_now(events: list) -> None:
+    """Publish and wait: for a message a person is sending, a failure must reach them."""
+    req = urllib.request.Request(
+        f"{twin_url()}/events",
+        data=json.dumps(events).encode(),
+        headers={"Content-Type": "application/json", **HEADERS},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=5) as res:
+        if res.status >= 300:
+            raise RuntimeError(f"twin answered {res.status}")
+
+
+def to_message(env: dict) -> Optional[dict]:
+    """One twin event as a chat line; None for what isn't a private conversation."""
+    p = env.get("payload") or {}
+    if env.get("type") == "message.received":
+        # Group chatter becomes tickets (SeiiBot /api/intake); the conversations are the private chats.
+        if str(p.get("chat_id") or "").endswith("@g.us"):
+            return None
+        text = str(p.get("transcript") or p.get("text") or "").strip()
+        if not text:
+            return None
+        return {
+            "id": env.get("id"), "entity": env.get("entity"), "direction": "in", "time": env.get("time"),
+            "text": text, "kind": "voice" if p.get("kind") == "audio" else "text",
+            "sender_name": str(p.get("sender_name") or ""),
+        }
+    if env.get("type") == "outbound.message":
+        text = str(p.get("text") or "").strip()
+        if not text:
+            return None
+        return {
+            "id": env.get("id"), "entity": env.get("entity"), "direction": "out", "time": env.get("time"),
+            "text": text, "kind": "text", "author": str(p.get("author") or ""),
+        }
+    return None
+
+
+_cache: dict = {"at": 0.0, "since": "", "messages": []}
+
+
+def messages_since(since: str) -> list:
+    """Every private message in or out since `since`, oldest first. Cached for a few seconds:
+    each open sidebar asks every few seconds, and the twin needs one request per conversation."""
+    if _cache["since"][:15] == since[:15] and time.monotonic() - _cache["at"] < 3:
+        return _cache["messages"]
+    from urllib.parse import quote
+
+    batch = _get(f"/state/batch?types={','.join(MESSAGE_TYPES)}&scenario={SCENARIO}")
+    out = []
+    for ent, layers in (batch.get("entities") or {}).items():
+        if not ENTITY_RE.match(ent):
+            continue
+        for type_ in layers:
+            if type_ not in MESSAGE_TYPES:
+                continue
+            series = _get(f"/timeseries?entity={quote(ent)}&type={type_}&scenario={SCENARIO}&from={quote(since)}")
+            out += [m for m in map(to_message, series.get("points") or []) if m]
+    out.sort(key=lambda m: m["time"] or "")
+    _cache.update(at=time.monotonic(), since=since, messages=out)
+    return out
