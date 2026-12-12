@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import type { Needs, Triage } from './ai.js';
 import { parseJidInput } from './jid.js';
 import { personalData } from './assistant/privacy.js';
@@ -168,18 +169,39 @@ export const ACK_MIN: Record<string, number> = { urgent: 3, high: 5, medium: 10,
 export const MAX_TRIES = 2;
 
 type Where = Pick<Triage, 'location' | 'area'> & { needs?: Needs; zone?: string | null };
-type Watch = { ticket: Ticket; t: Where; from: string[]; tried: number[]; timer?: ReturnType<typeof setTimeout> };
+type Watch = { ticket: Ticket; t: Where; from: string[]; tried: number[]; due?: number; timer?: ReturnType<typeof setTimeout> };
 export type FollowupDeps = Omit<DispatchDeps, 'watch'> & { ackMs?(priority: string): number; log?(msg: string, err?: unknown): void };
 
 /**
  * Taskurile trimise unui voluntar, până confirmă. Dacă nu confirmă la timp sau spune „nu pot”, taskul trece la
  * următorul cel mai potrivit; după MAX_TRIES, la coordonatori (cu cine a fost încercat).
- * shortcut: cronometrele stau în memorie, un restart le pierde; trecem în aplicația de tichete dacă devine o problemă.
+ * Cu `file`, cele deschise se păstrează pe disc: după un restart (deploy) cronometrele pornesc de unde au rămas.
  */
 export class Followups {
   private open = new Map<number, Watch>();
 
-  constructor(private readonly deps: FollowupDeps) {}
+  constructor(
+    private readonly deps: FollowupDeps,
+    private readonly file?: string,
+  ) {
+    if (!file || !fs.existsSync(file)) return;
+    try {
+      for (const w of JSON.parse(fs.readFileSync(file, 'utf8')) as Watch[]) this.arm(w, Math.max(5_000, (w.due ?? 0) - Date.now()));
+    } catch (err) {
+      deps.log?.('followups: fișierul nu se poate citi, pornesc gol', err);
+    }
+  }
+
+  private save(): void {
+    if (!this.file) return;
+    const list = [...this.open.values()].map(({ timer: _t, ...w }) => w);
+    try {
+      fs.writeFileSync(`${this.file}.tmp`, JSON.stringify(list));
+      fs.renameSync(`${this.file}.tmp`, this.file);
+    } catch (err) {
+      this.deps.log?.('followups: nu pot salva', err);
+    }
+  }
 
   watch(ticket: Ticket, member: Member, t: Where, from: string[]): void {
     const w = this.open.get(ticket.id) ?? { ticket, t, from, tried: [] };
@@ -191,6 +213,7 @@ export class Followups {
   done(ticketId: number): void {
     clearTimeout(this.open.get(ticketId)?.timer);
     this.open.delete(ticketId);
+    this.save();
   }
 
   /** Voluntarul a spus „nu pot”: trecem acum la următorul. */
@@ -206,10 +229,11 @@ export class Followups {
     return [...this.open.keys()];
   }
 
-  private arm(w: Watch) {
+  private arm(w: Watch, ms = this.deps.ackMs?.(w.ticket.priority) ?? (ACK_MIN[w.ticket.priority] ?? 10) * 60_000) {
     clearTimeout(w.timer);
     this.open.set(w.ticket.id, w);
-    const ms = this.deps.ackMs?.(w.ticket.priority) ?? (ACK_MIN[w.ticket.priority] ?? 10) * 60_000;
+    w.due = Date.now() + ms;
+    this.save();
     w.timer = setTimeout(() => void this.expire(w).catch((err) => this.deps.log?.('followup eșuat', err)), ms);
     w.timer.unref?.();
   }
@@ -220,6 +244,7 @@ export class Followups {
     // Confirmat, închis sau dat de un coordonator altcuiva: nu ne mai amestecăm.
     if (!now || (now.status !== 'todo' && now.status !== 'backlog' && now.status !== 'open') || now.assignee_id !== last) {
       this.open.delete(w.ticket.id);
+      this.save();
       return;
     }
     await this.next(w, 'timeout');
@@ -245,6 +270,7 @@ export class Followups {
       return;
     }
     this.open.delete(w.ticket.id);
+    this.save();
     await deps.backend.update(w.ticket.id, { assignee_id: null }).catch(() => undefined);
     const names = w.tried.map((id) => members.find((m) => m.id === id)?.name ?? `#${id}`).join(', ');
     const text = [
