@@ -1,0 +1,3 @@
+# Line endings each OS needs to run the start scripts
+*.cmd text eol=crlf
+*.sh text eol=lf
