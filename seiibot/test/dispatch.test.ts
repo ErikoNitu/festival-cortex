@@ -141,20 +141,25 @@ function followWorld(file?: string) {
 }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-test('followups: fără „preiau” la timp -> următorul voluntar; după 2 încercări -> coordonatorii', async () => {
+test('followups: fără „preiau” -> următorul, apoi în cerc până preia cineva; coordonatorii află o dată', async () => {
   const w = followWorld();
   w.f.watch(w.ticket, w.members[0], { location: '', area: 'altele' }, SENDER);
-  await wait(40);
+  await wait(30);
   assert.equal(w.ticket.assignee_id, 2); // Bogdan (0 tichete) înaintea Elenei (2)
   assert.match(w.sent[0].text, /n-am primit confirmare/);
   assert.equal(w.sent[0].jid, '40700000001@s.whatsapp.net');
   assert.equal(w.sent[1].jid, '40700000002@s.whatsapp.net');
   assert.match(w.sent[1].text, /Sarcină nouă.*#WA-12/);
-  await wait(40);
-  assert.equal(w.ticket.assignee_id, null);
-  const coord = w.sent.filter((s) => ORGS.some((o) => o.jid === s.jid));
-  assert.equal(coord.length, 2);
-  assert.match(coord[0].text, /niciun voluntar n-a preluat taskul \(încercat: Ana Pop, Bogdan Ionescu\)/);
+  await wait(30);
+  assert.equal(w.ticket.assignee_id, 5); // Elena, nu înapoi la coordonatori
+  const coord = () => w.sent.filter((s) => ORGS.some((o) => o.jid === s.jid));
+  assert.equal(coord().length, 2); // anunțați o dată (2 coordonatori)
+  assert.match(coord()[0].text, /n-au confirmat încă \(Ana Pop, Bogdan Ionescu\)/);
+  await wait(30);
+  assert.notEqual(w.ticket.assignee_id, null); // toți încercați: o ia de la capăt
+  assert.notEqual(w.ticket.assignee_id, 5);
+  assert.equal(coord().length, 2);
+  w.f.done(12);
   assert.deepEqual(w.f.pending(), []);
 });
 

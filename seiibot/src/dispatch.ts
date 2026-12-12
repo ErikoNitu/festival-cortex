@@ -165,16 +165,17 @@ export async function dispatch(
 
 /** Cât așteptăm „preiau” înainte să dăm taskul altcuiva, după prioritate. */
 export const ACK_MIN: Record<string, number> = { urgent: 3, high: 5, medium: 10, low: 20 };
-/** După atâția voluntari care n-au confirmat, taskul merge la coordonatori. */
+/** După atâția voluntari care n-au confirmat, coordonatorii sunt anunțați (taskul merge mai departe). */
 export const MAX_TRIES = 2;
 
 type Where = Pick<Triage, 'location' | 'area'> & { needs?: Needs; zone?: string | null };
-type Watch = { ticket: Ticket; t: Where; from: string[]; tried: number[]; due?: number; timer?: ReturnType<typeof setTimeout> };
+type Watch = { ticket: Ticket; t: Where; from: string[]; tried: number[]; warned?: boolean; due?: number; timer?: ReturnType<typeof setTimeout> };
 export type FollowupDeps = Omit<DispatchDeps, 'watch'> & { ackMs?(priority: string): number; log?(msg: string, err?: unknown): void };
 
 /**
  * Taskurile trimise unui voluntar, până confirmă. Dacă nu confirmă la timp sau spune „nu pot”, taskul trece la
- * următorul cel mai potrivit; după MAX_TRIES, la coordonatori (cu cine a fost încercat).
+ * următorul cel mai potrivit, în cerc, până preia cineva; după MAX_TRIES coordonatorii sunt anunțați o dată.
+ * La coordonatori ajunge (neasignat) doar dacă nu mai e nimeni liber care să poată.
  * Cu `file`, cele deschise se păstrează pe disc: după un restart (deploy) cronometrele pornesc de unde au rămas.
  */
 export class Followups {
@@ -260,8 +261,21 @@ export class Followups {
     }
     const where = w.t.zone ?? w.t.location;
     const near = where && deps.near ? await deps.near(where).catch(() => undefined) : undefined;
-    const left = members.filter((m) => !w.tried.includes(m.id) && Boolean(m.active) && waJid(m) && !w.from.includes(waJid(m)!));
-    const pick = w.tried.length < MAX_TRIES ? rank(left, near, w.t.needs)[0] : undefined;
+    const free = members.filter((m) => Boolean(m.active) && waJid(m) && !w.from.includes(waJid(m)!));
+    let left = free.filter((m) => !w.tried.includes(m.id));
+    // Toți au fost încercați: o luăm de la capăt (fără cel care tocmai n-a răspuns), până preia cineva.
+    if (!rank(left, near, w.t.needs).length) {
+      w.tried = w.tried.slice(-1);
+      left = free.filter((m) => !w.tried.includes(m.id));
+    }
+    const pick = rank(left, near, w.t.needs)[0];
+    // După MAX_TRIES fără răspuns, coordonatorii află (o dată), dar taskul merge mai departe.
+    if (pick && w.tried.length >= MAX_TRIES && !w.warned) {
+      w.warned = true;
+      const names = w.tried.map((id) => members.find((m) => m.id === id)?.name ?? `#${id}`).join(', ');
+      const text = `⏳ *#${w.ticket.key} ${w.ticket.title}*: n-au confirmat încă (${names}). Îl dau mai departe până preia cineva; ca să-l dai tu cuiva: „asignează #${w.ticket.key}”.`;
+      for (const jid of new Set(deps.coordinators(w.t.area))) await deps.notify(jid, text).catch(() => undefined);
+    }
     if (pick) {
       const updated = await deps.backend.update(w.ticket.id, { assignee_id: pick.id });
       w.ticket = updated;
@@ -274,7 +288,7 @@ export class Followups {
     await deps.backend.update(w.ticket.id, { assignee_id: null }).catch(() => undefined);
     const names = w.tried.map((id) => members.find((m) => m.id === id)?.name ?? `#${id}`).join(', ');
     const text = [
-      `🚨 *#${w.ticket.key} ${w.ticket.title}*: niciun voluntar n-a preluat taskul (încercat: ${names}).`,
+      `🚨 *#${w.ticket.key} ${w.ticket.title}*: niciun voluntar liber nu poate prelua taskul (încercat: ${names}).`,
       `Ca să-l dai cuiva, scrie-mi aici: „asignează #${w.ticket.key}”.`,
     ].join('\n');
     for (const jid of new Set(deps.coordinators(w.t.area))) await deps.notify(jid, text).catch(() => undefined);
