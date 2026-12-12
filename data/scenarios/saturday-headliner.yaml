@@ -1,0 +1,308 @@
+name: saturday-headliner
+start: 2027-07-10T17:00:00Z
+end: 2027-07-10T21:00:00Z
+tick_minutes: 5
+occupancy:
+  - time: 2027-07-10T17:00:00Z
+    zones:
+      "zone:main-stage": 14000
+      "zone:stage-2": 5000
+      "zone:stage-3": 3000
+      "zone:gate-north": 2600
+      "zone:gate-south": 2200
+      "zone:gate-beach": 1500
+      "zone:food-court-1": 900
+      "zone:food-court-2": 800
+      "zone:bar-main": 700
+      "zone:camping": 11000
+      "zone:backstage": 220
+      "zone:medical-1": 40
+      "zone:medical-2": 20
+      "zone:path-central": 1800
+      "zone:path-beach": 1400
+      "sponsor:energy-drink-1": 150
+      "sponsor:telecom-1": 100
+      "sponsor:beer-1": 200
+      "sponsor:bank-1": 70
+  - time: 2027-07-10T17:30:00Z
+    zones:
+      "zone:main-stage": 17500
+      "zone:stage-2": 5500
+      "zone:stage-3": 3500
+      "zone:gate-north": 3200
+      "zone:gate-south": 2800
+      "zone:gate-beach": 1900
+      "zone:food-court-1": 1100
+      "zone:food-court-2": 1000
+      "zone:bar-main": 900
+      "zone:camping": 10200
+      "zone:backstage": 260
+      "zone:medical-1": 50
+      "zone:medical-2": 25
+      "zone:path-central": 2200
+      "zone:path-beach": 1700
+      "sponsor:energy-drink-1": 200
+      "sponsor:telecom-1": 140
+      "sponsor:beer-1": 280
+      "sponsor:bank-1": 90
+  - time: 2027-07-10T18:00:00Z
+    zones:
+      "zone:main-stage": 22500
+      "zone:stage-2": 5200
+      "zone:stage-3": 3300
+      "zone:gate-north": 2400
+      "zone:gate-south": 2100
+      "zone:gate-beach": 1400
+      "zone:food-court-1": 1300
+      "zone:food-court-2": 1200
+      "zone:bar-main": 1100
+      "zone:camping": 9500
+      "zone:backstage": 300
+      "zone:medical-1": 70
+      "zone:medical-2": 30
+      "zone:path-central": 2400
+      "zone:path-beach": 1800
+      "sponsor:energy-drink-1": 260
+      "sponsor:telecom-1": 180
+      "sponsor:beer-1": 350
+      "sponsor:bank-1": 110
+  - time: 2027-07-10T18:30:00Z
+    zones:
+      "zone:main-stage": 28500
+      "zone:stage-2": 3500
+      "zone:stage-3": 2500
+      "zone:gate-north": 1500
+      "zone:gate-south": 1300
+      "zone:gate-beach": 800
+      "zone:food-court-1": 800
+      "zone:food-court-2": 700
+      "zone:bar-main": 1050
+      "zone:camping": 8300
+      "zone:backstage": 340
+      "zone:medical-1": 95
+      "zone:medical-2": 35
+      "zone:path-central": 1700
+      "zone:path-beach": 1500
+      "sponsor:energy-drink-1": 300
+      "sponsor:telecom-1": 170
+      "sponsor:beer-1": 390
+      "sponsor:bank-1": 90
+  - time: 2027-07-10T19:00:00Z
+    zones:
+      "zone:main-stage": 30000
+      "zone:stage-2": 2500
+      "zone:stage-3": 1800
+      "zone:gate-north": 900
+      "zone:gate-south": 800
+      "zone:gate-beach": 500
+      "zone:food-court-1": 500
+      "zone:food-court-2": 450
+      "zone:bar-main": 900
+      "zone:camping": 7600
+      "zone:backstage": 360
+      "zone:medical-1": 120
+      "zone:medical-2": 40
+      "zone:path-central": 1200
+      "zone:path-beach": 1100
+      "sponsor:energy-drink-1": 260
+      "sponsor:telecom-1": 130
+      "sponsor:beer-1": 360
+      "sponsor:bank-1": 60
+  - time: 2027-07-10T19:30:00Z
+    zones:
+      "zone:main-stage": 30500
+      "zone:stage-2": 2300
+      "zone:stage-3": 1700
+      "zone:gate-north": 700
+      "zone:gate-south": 600
+      "zone:gate-beach": 400
+      "zone:food-court-1": 450
+      "zone:food-court-2": 400
+      "zone:bar-main": 850
+      "zone:camping": 7400
+      "zone:backstage": 350
+      "zone:medical-1": 125
+      "zone:medical-2": 38
+      "zone:path-central": 1100
+      "zone:path-beach": 1000
+      "sponsor:energy-drink-1": 230
+      "sponsor:telecom-1": 120
+      "sponsor:beer-1": 340
+      "sponsor:bank-1": 55
+  - time: 2027-07-10T20:00:00Z
+    zones:
+      "zone:main-stage": 29500
+      "zone:stage-2": 2600
+      "zone:stage-3": 2000
+      "zone:gate-north": 900
+      "zone:gate-south": 800
+      "zone:gate-beach": 500
+      "zone:food-court-1": 700
+      "zone:food-court-2": 650
+      "zone:bar-main": 950
+      "zone:camping": 7700
+      "zone:backstage": 330
+      "zone:medical-1": 110
+      "zone:medical-2": 36
+      "zone:path-central": 1500
+      "zone:path-beach": 1300
+      "sponsor:energy-drink-1": 260
+      "sponsor:telecom-1": 150
+      "sponsor:beer-1": 380
+      "sponsor:bank-1": 70
+  - time: 2027-07-10T20:30:00Z
+    zones:
+      "zone:main-stage": 18000
+      "zone:stage-2": 5500
+      "zone:stage-3": 3800
+      "zone:gate-north": 2600
+      "zone:gate-south": 2300
+      "zone:gate-beach": 1600
+      "zone:food-court-1": 1400
+      "zone:food-court-2": 1300
+      "zone:bar-main": 700
+      "zone:camping": 9000
+      "zone:backstage": 260
+      "zone:medical-1": 80
+      "zone:medical-2": 30
+      "zone:path-central": 2800
+      "zone:path-beach": 2100
+      "sponsor:energy-drink-1": 330
+      "sponsor:telecom-1": 210
+      "sponsor:beer-1": 300
+      "sponsor:bank-1": 110
+  - time: 2027-07-10T21:00:00Z
+    zones:
+      "zone:main-stage": 9000
+      "zone:stage-2": 6500
+      "zone:stage-3": 4200
+      "zone:gate-north": 3400
+      "zone:gate-south": 3000
+      "zone:gate-beach": 2200
+      "zone:food-court-1": 1200
+      "zone:food-court-2": 1100
+      "zone:bar-main": 500
+      "zone:camping": 10000
+      "zone:backstage": 200
+      "zone:medical-1": 60
+      "zone:medical-2": 25
+      "zone:path-central": 2600
+      "zone:path-beach": 1900
+      "sponsor:energy-drink-1": 250
+      "sponsor:telecom-1": 180
+      "sponsor:beer-1": 230
+      "sponsor:bank-1": 100
+staff:
+  - time: 2027-07-10T17:20:00Z
+    id: staff:ana-pop
+    available: false
+    zone: zone:medical-1
+    note: "la masă, pauză"
+  - time: 2027-07-10T17:30:00Z
+    id: staff:stefan-albu
+    available: true
+    zone: zone:main-stage
+    note: "la bariera"
+  - time: 2027-07-10T17:35:00Z
+    id: staff:andrei-preda
+    available: true
+    zone: zone:medical-1
+    note: "la post"
+  - time: 2027-07-10T17:45:00Z
+    id: staff:marius-iancu
+    available: false
+    zone: zone:backstage
+    note: "pregătește scena headliner"
+  - time: 2027-07-10T17:45:00Z
+    id: staff:mihai-paun
+    available: false
+    zone: zone:medical-2
+    note: "preia un caz minor lângă Stage 2"
+  - time: 2027-07-10T18:00:00Z
+    id: staff:bogdan-anghel
+    available: false
+    zone: zone:gate-north
+    note: "control fluxuri la intrare"
+  - time: 2027-07-10T18:05:00Z
+    id: staff:maria-diaconu
+    available: true
+    zone: zone:medical-1
+    note: "la post"
+  - time: 2027-07-10T18:15:00Z
+    id: staff:alina-stan
+    available: false
+    zone: zone:main-stage
+    note: "reține o persoană agitată"
+  - time: 2027-07-10T18:25:00Z
+    id: staff:ioana-ciobanu
+    available: false
+    zone: zone:main-stage
+    note: "intervenție de rutină la bariera dreaptă"
+  - time: 2027-07-10T18:40:00Z
+    id: staff:ana-pop
+    available: true
+    zone: zone:main-stage
+    note: "revenit lângă main stage"
+  - time: 2027-07-10T18:50:00Z
+    id: staff:ioana-ciobanu
+    available: true
+    zone: zone:main-stage
+    note: "liber, la bariera main stage"
+  - time: 2027-07-10T18:55:00Z
+    id: staff:maria-diaconu
+    available: true
+    zone: zone:main-stage
+    note: "mutat lângă main stage"
+  - time: 2027-07-10T19:00:00Z
+    id: staff:marius-iancu
+    available: true
+    zone: zone:backstage
+    note: "liber"
+  - time: 2027-07-10T19:00:00Z
+    id: staff:mihai-paun
+    available: true
+    zone: zone:medical-2
+    note: "liber"
+  - time: 2027-07-10T19:20:00Z
+    id: staff:alina-stan
+    available: true
+    zone: zone:main-stage
+    note: "liber"
+  - time: 2027-07-10T19:30:00Z
+    id: staff:andrei-preda
+    available: false
+    zone: zone:main-stage
+    note: "preia incident"
+  - time: 2027-07-10T19:45:00Z
+    id: staff:bogdan-anghel
+    available: true
+    zone: zone:gate-north
+    note: "liber"
+  - time: 2027-07-10T20:05:00Z
+    id: staff:teodora-dobre
+    available: false
+    zone: zone:gate-south
+    note: "coordonează ieșirea"
+  - time: 2027-07-10T20:10:00Z
+    id: staff:maria-diaconu
+    available: false
+    zone: zone:main-stage
+    note: "preia al doilea caz"
+  - time: 2027-07-10T20:40:00Z
+    id: staff:ioana-ciobanu
+    available: true
+    zone: zone:medical-1
+    note: "liber, la punctul medical"
+  - time: 2027-07-10T20:45:00Z
+    id: staff:teodora-dobre
+    available: true
+    zone: zone:gate-south
+    note: "liber"
+  - time: 2027-07-10T20:50:00Z
+    id: staff:andrei-preda
+    available: true
+    zone: zone:medical-1
+    note: "liber"
+notes:
+  - "incident at 2027-07-10T19:10:00Z near zone:main-stage comes via WhatsApp, not from this file"
+  - "headliner Solaris 18:30Z-20:00Z; main-stage depășește capacitatea (25000) între ~18:30 și 20:00"

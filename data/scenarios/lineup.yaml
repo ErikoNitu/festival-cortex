@@ -1,0 +1,74 @@
+# Program fictiv, ore UTC. Sâmbătă seara: headliner pe main stage.
+slots:
+  - {day: 2027-07-08, stage: zone:main-stage, artist: "Nova Dusk", start: 2027-07-08T13:00:00Z, end: 2027-07-08T15:00:00Z, popularity: 0.4}
+  - {day: 2027-07-08, stage: zone:main-stage, artist: "Ilinca", start: 2027-07-08T15:00:00Z, end: 2027-07-08T17:00:00Z, popularity: 0.55}
+  - {day: 2027-07-08, stage: zone:main-stage, artist: "Cobalt Tide", start: 2027-07-08T17:00:00Z, end: 2027-07-08T19:00:00Z, popularity: 0.7}
+  - {day: 2027-07-08, stage: zone:main-stage, artist: "Rareș K", start: 2027-07-08T19:00:00Z, end: 2027-07-08T21:00:00Z, popularity: 0.65}
+  - {day: 2027-07-08, stage: zone:main-stage, artist: "Midnight Pier", start: 2027-07-08T21:00:00Z, end: 2027-07-08T23:00:00Z, popularity: 0.85}
+  - {day: 2027-07-08, stage: zone:main-stage, artist: "Luna Sparks", start: 2027-07-08T23:00:00Z, end: 2027-07-09T01:00:00Z, popularity: 0.8}
+  - {day: 2027-07-08, stage: zone:stage-2, artist: "Sundown Club", start: 2027-07-08T13:00:00Z, end: 2027-07-08T15:00:00Z, popularity: 0.45}
+  - {day: 2027-07-08, stage: zone:stage-2, artist: "Echo Verde", start: 2027-07-08T15:00:00Z, end: 2027-07-08T17:00:00Z, popularity: 0.6}
+  - {day: 2027-07-08, stage: zone:stage-2, artist: "Zorilă", start: 2027-07-08T17:00:00Z, end: 2027-07-08T19:00:00Z, popularity: 0.65}
+  - {day: 2027-07-08, stage: zone:stage-2, artist: "Pulse Harbor", start: 2027-07-08T19:00:00Z, end: 2027-07-08T21:00:00Z, popularity: 0.7}
+  - {day: 2027-07-08, stage: zone:stage-2, artist: "Vântul Nopții", start: 2027-07-08T21:00:00Z, end: 2027-07-08T23:00:00Z, popularity: 0.8}
+  - {day: 2027-07-08, stage: zone:stage-2, artist: "DJ Marlo", start: 2027-07-08T23:00:00Z, end: 2027-07-09T01:00:00Z, popularity: 0.75}
+  - {day: 2027-07-08, stage: zone:stage-3, artist: "Delta Mirage", start: 2027-07-08T13:00:00Z, end: 2027-07-08T15:00:00Z, popularity: 0.4}
+  - {day: 2027-07-08, stage: zone:stage-3, artist: "Moonwalk 77 (live)", start: 2027-07-08T15:00:00Z, end: 2027-07-08T17:00:00Z, popularity: 0.5}
+  - {day: 2027-07-08, stage: zone:stage-3, artist: "Big Sur Kids", start: 2027-07-08T17:00:00Z, end: 2027-07-08T19:00:00Z, popularity: 0.6}
+  - {day: 2027-07-08, stage: zone:stage-3, artist: "Ada Lune (live)", start: 2027-07-08T19:00:00Z, end: 2027-07-08T21:00:00Z, popularity: 0.55}
+  - {day: 2027-07-08, stage: zone:stage-3, artist: "The Salt Brothers", start: 2027-07-08T21:00:00Z, end: 2027-07-08T23:00:00Z, popularity: 0.7}
+  - {day: 2027-07-08, stage: zone:stage-3, artist: "Kaya Beats (live)", start: 2027-07-08T23:00:00Z, end: 2027-07-09T01:00:00Z, popularity: 0.65}
+  - {day: 2027-07-09, stage: zone:main-stage, artist: "Vântul Nopții", start: 2027-07-09T13:00:00Z, end: 2027-07-09T15:00:00Z, popularity: 0.4}
+  - {day: 2027-07-09, stage: zone:main-stage, artist: "DJ Marlo", start: 2027-07-09T15:00:00Z, end: 2027-07-09T17:00:00Z, popularity: 0.55}
+  - {day: 2027-07-09, stage: zone:main-stage, artist: "Sundown Club", start: 2027-07-09T17:00:00Z, end: 2027-07-09T19:00:00Z, popularity: 0.7}
+  - {day: 2027-07-09, stage: zone:main-stage, artist: "Echo Verde", start: 2027-07-09T19:00:00Z, end: 2027-07-09T21:00:00Z, popularity: 0.65}
+  - {day: 2027-07-09, stage: zone:main-stage, artist: "Zorilă", start: 2027-07-09T21:00:00Z, end: 2027-07-09T23:00:00Z, popularity: 0.85}
+  - {day: 2027-07-09, stage: zone:main-stage, artist: "Pulse Harbor", start: 2027-07-09T23:00:00Z, end: 2027-07-10T01:00:00Z, popularity: 0.8}
+  - {day: 2027-07-09, stage: zone:stage-2, artist: "The Salt Brothers", start: 2027-07-09T13:00:00Z, end: 2027-07-09T15:00:00Z, popularity: 0.45}
+  - {day: 2027-07-09, stage: zone:stage-2, artist: "Kaya Beats", start: 2027-07-09T15:00:00Z, end: 2027-07-09T17:00:00Z, popularity: 0.6}
+  - {day: 2027-07-09, stage: zone:stage-2, artist: "Delta Mirage", start: 2027-07-09T17:00:00Z, end: 2027-07-09T19:00:00Z, popularity: 0.65}
+  - {day: 2027-07-09, stage: zone:stage-2, artist: "Moonwalk 77", start: 2027-07-09T19:00:00Z, end: 2027-07-09T21:00:00Z, popularity: 0.7}
+  - {day: 2027-07-09, stage: zone:stage-2, artist: "Big Sur Kids", start: 2027-07-09T21:00:00Z, end: 2027-07-09T23:00:00Z, popularity: 0.8}
+  - {day: 2027-07-09, stage: zone:stage-2, artist: "Ada Lune", start: 2027-07-09T23:00:00Z, end: 2027-07-10T01:00:00Z, popularity: 0.75}
+  - {day: 2027-07-09, stage: zone:stage-3, artist: "Ocean Drive Orchestra", start: 2027-07-09T13:00:00Z, end: 2027-07-09T15:00:00Z, popularity: 0.4}
+  - {day: 2027-07-09, stage: zone:stage-3, artist: "Skyline Pilots (live)", start: 2027-07-09T15:00:00Z, end: 2027-07-09T17:00:00Z, popularity: 0.5}
+  - {day: 2027-07-09, stage: zone:stage-3, artist: "Aurora Static", start: 2027-07-09T17:00:00Z, end: 2027-07-09T19:00:00Z, popularity: 0.6}
+  - {day: 2027-07-09, stage: zone:stage-3, artist: "Tara (live)", start: 2027-07-09T19:00:00Z, end: 2027-07-09T21:00:00Z, popularity: 0.55}
+  - {day: 2027-07-09, stage: zone:stage-3, artist: "Neon Delta", start: 2027-07-09T21:00:00Z, end: 2027-07-09T23:00:00Z, popularity: 0.7}
+  - {day: 2027-07-09, stage: zone:stage-3, artist: "Vlad Waves (live)", start: 2027-07-09T23:00:00Z, end: 2027-07-10T01:00:00Z, popularity: 0.65}
+  - {day: 2027-07-10, stage: zone:main-stage, artist: "Big Sur Kids", start: 2027-07-10T13:00:00Z, end: 2027-07-10T15:00:00Z, popularity: 0.4}
+  - {day: 2027-07-10, stage: zone:main-stage, artist: "Ada Lune", start: 2027-07-10T15:00:00Z, end: 2027-07-10T17:00:00Z, popularity: 0.55}
+  - {day: 2027-07-10, stage: zone:main-stage, artist: "The Salt Brothers", start: 2027-07-10T17:00:00Z, end: 2027-07-10T18:30:00Z, popularity: 0.7}
+  - {day: 2027-07-10, stage: zone:main-stage, artist: "Solaris (headliner)", start: 2027-07-10T18:30:00Z, end: 2027-07-10T20:00:00Z, popularity: 1.0}
+  - {day: 2027-07-10, stage: zone:main-stage, artist: "Delta Mirage", start: 2027-07-10T20:00:00Z, end: 2027-07-10T23:00:00Z, popularity: 0.85}
+  - {day: 2027-07-10, stage: zone:main-stage, artist: "Moonwalk 77", start: 2027-07-10T23:00:00Z, end: 2027-07-11T01:00:00Z, popularity: 0.8}
+  - {day: 2027-07-10, stage: zone:stage-2, artist: "Neon Delta", start: 2027-07-10T13:00:00Z, end: 2027-07-10T15:00:00Z, popularity: 0.45}
+  - {day: 2027-07-10, stage: zone:stage-2, artist: "Vlad Waves", start: 2027-07-10T15:00:00Z, end: 2027-07-10T17:00:00Z, popularity: 0.6}
+  - {day: 2027-07-10, stage: zone:stage-2, artist: "Ocean Drive Orchestra", start: 2027-07-10T17:00:00Z, end: 2027-07-10T19:00:00Z, popularity: 0.65}
+  - {day: 2027-07-10, stage: zone:stage-2, artist: "Skyline Pilots", start: 2027-07-10T19:00:00Z, end: 2027-07-10T21:00:00Z, popularity: 0.7}
+  - {day: 2027-07-10, stage: zone:stage-2, artist: "Aurora Static", start: 2027-07-10T21:00:00Z, end: 2027-07-10T23:00:00Z, popularity: 0.8}
+  - {day: 2027-07-10, stage: zone:stage-2, artist: "Tara", start: 2027-07-10T23:00:00Z, end: 2027-07-11T01:00:00Z, popularity: 0.75}
+  - {day: 2027-07-10, stage: zone:stage-3, artist: "Midnight Pier", start: 2027-07-10T13:00:00Z, end: 2027-07-10T15:00:00Z, popularity: 0.4}
+  - {day: 2027-07-10, stage: zone:stage-3, artist: "Luna Sparks (live)", start: 2027-07-10T15:00:00Z, end: 2027-07-10T17:00:00Z, popularity: 0.5}
+  - {day: 2027-07-10, stage: zone:stage-3, artist: "Nova Dusk", start: 2027-07-10T17:00:00Z, end: 2027-07-10T19:00:00Z, popularity: 0.6}
+  - {day: 2027-07-10, stage: zone:stage-3, artist: "Ilinca (live)", start: 2027-07-10T19:00:00Z, end: 2027-07-10T21:00:00Z, popularity: 0.55}
+  - {day: 2027-07-10, stage: zone:stage-3, artist: "Cobalt Tide", start: 2027-07-10T21:00:00Z, end: 2027-07-10T23:00:00Z, popularity: 0.7}
+  - {day: 2027-07-10, stage: zone:stage-3, artist: "Rareș K (live)", start: 2027-07-10T23:00:00Z, end: 2027-07-11T01:00:00Z, popularity: 0.65}
+  - {day: 2027-07-11, stage: zone:main-stage, artist: "Aurora Static", start: 2027-07-11T13:00:00Z, end: 2027-07-11T15:00:00Z, popularity: 0.4}
+  - {day: 2027-07-11, stage: zone:main-stage, artist: "Tara", start: 2027-07-11T15:00:00Z, end: 2027-07-11T17:00:00Z, popularity: 0.55}
+  - {day: 2027-07-11, stage: zone:main-stage, artist: "Neon Delta", start: 2027-07-11T17:00:00Z, end: 2027-07-11T19:00:00Z, popularity: 0.7}
+  - {day: 2027-07-11, stage: zone:main-stage, artist: "Vlad Waves", start: 2027-07-11T19:00:00Z, end: 2027-07-11T21:00:00Z, popularity: 0.65}
+  - {day: 2027-07-11, stage: zone:main-stage, artist: "Ocean Drive Orchestra", start: 2027-07-11T21:00:00Z, end: 2027-07-11T23:00:00Z, popularity: 0.85}
+  - {day: 2027-07-11, stage: zone:main-stage, artist: "Skyline Pilots", start: 2027-07-11T23:00:00Z, end: 2027-07-12T01:00:00Z, popularity: 0.8}
+  - {day: 2027-07-11, stage: zone:stage-2, artist: "Cobalt Tide", start: 2027-07-11T13:00:00Z, end: 2027-07-11T15:00:00Z, popularity: 0.45}
+  - {day: 2027-07-11, stage: zone:stage-2, artist: "Rareș K", start: 2027-07-11T15:00:00Z, end: 2027-07-11T17:00:00Z, popularity: 0.6}
+  - {day: 2027-07-11, stage: zone:stage-2, artist: "Midnight Pier", start: 2027-07-11T17:00:00Z, end: 2027-07-11T19:00:00Z, popularity: 0.65}
+  - {day: 2027-07-11, stage: zone:stage-2, artist: "Luna Sparks", start: 2027-07-11T19:00:00Z, end: 2027-07-11T21:00:00Z, popularity: 0.7}
+  - {day: 2027-07-11, stage: zone:stage-2, artist: "Nova Dusk", start: 2027-07-11T21:00:00Z, end: 2027-07-11T23:00:00Z, popularity: 0.8}
+  - {day: 2027-07-11, stage: zone:stage-2, artist: "Ilinca", start: 2027-07-11T23:00:00Z, end: 2027-07-12T01:00:00Z, popularity: 0.75}
+  - {day: 2027-07-11, stage: zone:stage-3, artist: "Zorilă", start: 2027-07-11T13:00:00Z, end: 2027-07-11T15:00:00Z, popularity: 0.4}
+  - {day: 2027-07-11, stage: zone:stage-3, artist: "Pulse Harbor (live)", start: 2027-07-11T15:00:00Z, end: 2027-07-11T17:00:00Z, popularity: 0.5}
+  - {day: 2027-07-11, stage: zone:stage-3, artist: "Vântul Nopții", start: 2027-07-11T17:00:00Z, end: 2027-07-11T19:00:00Z, popularity: 0.6}
+  - {day: 2027-07-11, stage: zone:stage-3, artist: "DJ Marlo (live)", start: 2027-07-11T19:00:00Z, end: 2027-07-11T21:00:00Z, popularity: 0.55}
+  - {day: 2027-07-11, stage: zone:stage-3, artist: "Sundown Club", start: 2027-07-11T21:00:00Z, end: 2027-07-11T23:00:00Z, popularity: 0.7}
+  - {day: 2027-07-11, stage: zone:stage-3, artist: "Echo Verde (live)", start: 2027-07-11T23:00:00Z, end: 2027-07-12T01:00:00Z, popularity: 0.65}

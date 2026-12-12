@@ -1,0 +1,502 @@
+# Angajați și voluntari Beach, Please! 2027 (ore în UTC; România = UTC+3)
+staff:
+  - id: staff:selly
+    name: Selly Marinescu
+    role: coordonator
+    authority: [medical, security, crowd, fire, technical, lost-person, info, other]
+    home_zone: zone:main-stage
+    shift:
+      - {start: "2027-07-08T11:00:00Z", end: "2027-07-08T19:00:00Z"}
+      - {start: "2027-07-09T11:00:00Z", end: "2027-07-09T19:00:00Z"}
+      - {start: "2027-07-10T11:00:00Z", end: "2027-07-10T19:00:00Z"}
+      - {start: "2027-07-11T11:00:00Z", end: "2027-07-11T19:00:00Z"}
+  - id: staff:catalin-ardeleanu
+    name: Cătălin Ardeleanu
+    role: coordonator
+    authority: [medical, security, crowd, fire, technical, lost-person, info, other]
+    home_zone: zone:path-central
+    shift:
+      - {start: "2027-07-08T13:00:00Z", end: "2027-07-08T22:00:00Z"}
+      - {start: "2027-07-09T13:00:00Z", end: "2027-07-09T22:00:00Z"}
+      - {start: "2027-07-10T13:00:00Z", end: "2027-07-10T22:00:00Z"}
+      - {start: "2027-07-11T13:00:00Z", end: "2027-07-11T22:00:00Z"}
+  - id: staff:ruxandra-vlad
+    name: Ruxandra Vlad
+    role: coordonator
+    authority: [medical, security, crowd, fire, technical, lost-person, info, other]
+    home_zone: zone:backstage
+    shift:
+      - {start: "2027-07-08T17:00:00Z", end: "2027-07-09T01:30:00Z"}
+      - {start: "2027-07-09T17:00:00Z", end: "2027-07-10T01:30:00Z"}
+      - {start: "2027-07-10T17:00:00Z", end: "2027-07-11T01:30:00Z"}
+      - {start: "2027-07-11T17:00:00Z", end: "2027-07-12T01:30:00Z"}
+  - id: staff:horia-pascu
+    name: Horia Pascu
+    role: coordonator
+    authority: [medical, security, crowd, fire, technical, lost-person, info, other]
+    home_zone: zone:gate-north
+    shift:
+      - {start: "2027-07-08T11:00:00Z", end: "2027-07-08T19:00:00Z"}
+      - {start: "2027-07-09T11:00:00Z", end: "2027-07-09T19:00:00Z"}
+      - {start: "2027-07-10T11:00:00Z", end: "2027-07-10T19:00:00Z"}
+      - {start: "2027-07-11T11:00:00Z", end: "2027-07-11T19:00:00Z"}
+  - id: staff:ana-pop
+    name: Ana Pop
+    role: medic
+    authority: [medical]
+    home_zone: zone:medical-1
+    shift:
+      - {start: "2027-07-08T13:00:00Z", end: "2027-07-08T22:00:00Z"}
+      - {start: "2027-07-09T13:00:00Z", end: "2027-07-09T22:00:00Z"}
+      - {start: "2027-07-10T13:00:00Z", end: "2027-07-10T22:00:00Z"}
+      - {start: "2027-07-11T13:00:00Z", end: "2027-07-11T22:00:00Z"}
+  - id: staff:andrei-preda
+    name: Andrei Preda
+    role: medic
+    authority: [medical]
+    home_zone: zone:medical-1
+    shift:
+      - {start: "2027-07-08T13:00:00Z", end: "2027-07-08T22:00:00Z"}
+      - {start: "2027-07-09T13:00:00Z", end: "2027-07-09T22:00:00Z"}
+      - {start: "2027-07-10T13:00:00Z", end: "2027-07-10T22:00:00Z"}
+      - {start: "2027-07-11T13:00:00Z", end: "2027-07-11T22:00:00Z"}
+  - id: staff:maria-diaconu
+    name: Maria Diaconu
+    role: medic
+    authority: [medical]
+    home_zone: zone:medical-1
+    shift:
+      - {start: "2027-07-08T13:00:00Z", end: "2027-07-08T22:00:00Z"}
+      - {start: "2027-07-09T13:00:00Z", end: "2027-07-09T22:00:00Z"}
+      - {start: "2027-07-10T13:00:00Z", end: "2027-07-10T22:00:00Z"}
+      - {start: "2027-07-11T13:00:00Z", end: "2027-07-11T22:00:00Z"}
+  - id: staff:ioana-ciobanu
+    name: Ioana Ciobanu
+    role: medic
+    authority: [medical]
+    home_zone: zone:main-stage
+    shift:
+      - {start: "2027-07-08T13:00:00Z", end: "2027-07-08T22:00:00Z"}
+      - {start: "2027-07-09T13:00:00Z", end: "2027-07-09T22:00:00Z"}
+      - {start: "2027-07-10T13:00:00Z", end: "2027-07-10T22:00:00Z"}
+      - {start: "2027-07-11T13:00:00Z", end: "2027-07-11T22:00:00Z"}
+  - id: staff:mihai-paun
+    name: Mihai Păun
+    role: medic
+    authority: [medical]
+    home_zone: zone:medical-2
+    shift:
+      - {start: "2027-07-08T17:00:00Z", end: "2027-07-09T01:30:00Z"}
+      - {start: "2027-07-09T17:00:00Z", end: "2027-07-10T01:30:00Z"}
+      - {start: "2027-07-10T17:00:00Z", end: "2027-07-11T01:30:00Z"}
+      - {start: "2027-07-11T17:00:00Z", end: "2027-07-12T01:30:00Z"}
+  - id: staff:elena-stan
+    name: Elena Stan
+    role: medic
+    authority: [medical]
+    home_zone: zone:medical-2
+    shift:
+      - {start: "2027-07-08T11:00:00Z", end: "2027-07-08T19:00:00Z"}
+      - {start: "2027-07-09T11:00:00Z", end: "2027-07-09T19:00:00Z"}
+      - {start: "2027-07-10T11:00:00Z", end: "2027-07-10T19:00:00Z"}
+      - {start: "2027-07-11T11:00:00Z", end: "2027-07-11T19:00:00Z"}
+  - id: staff:vlad-gheorghe
+    name: Vlad Gheorghe
+    role: medic
+    authority: [medical]
+    home_zone: zone:camping
+    shift:
+      - {start: "2027-07-08T13:00:00Z", end: "2027-07-08T22:00:00Z"}
+      - {start: "2027-07-09T13:00:00Z", end: "2027-07-09T22:00:00Z"}
+      - {start: "2027-07-10T13:00:00Z", end: "2027-07-10T22:00:00Z"}
+      - {start: "2027-07-11T13:00:00Z", end: "2027-07-11T22:00:00Z"}
+  - id: staff:cristina-voicu
+    name: Cristina Voicu
+    role: medic
+    authority: [medical]
+    home_zone: zone:gate-north
+    shift:
+      - {start: "2027-07-08T17:00:00Z", end: "2027-07-09T01:30:00Z"}
+      - {start: "2027-07-09T17:00:00Z", end: "2027-07-10T01:30:00Z"}
+      - {start: "2027-07-10T17:00:00Z", end: "2027-07-11T01:30:00Z"}
+      - {start: "2027-07-11T17:00:00Z", end: "2027-07-12T01:30:00Z"}
+  - id: staff:radu-matei
+    name: Radu Matei
+    role: medic
+    authority: [medical]
+    home_zone: zone:food-court-1
+    shift:
+      - {start: "2027-07-08T11:00:00Z", end: "2027-07-08T19:00:00Z"}
+      - {start: "2027-07-09T11:00:00Z", end: "2027-07-09T19:00:00Z"}
+      - {start: "2027-07-10T11:00:00Z", end: "2027-07-10T19:00:00Z"}
+      - {start: "2027-07-11T11:00:00Z", end: "2027-07-11T19:00:00Z"}
+  - id: staff:daria-moldovan
+    name: Daria Moldovan
+    role: medic
+    authority: [medical]
+    home_zone: zone:stage-3
+    shift:
+      - {start: "2027-07-08T13:00:00Z", end: "2027-07-08T22:00:00Z"}
+      - {start: "2027-07-09T13:00:00Z", end: "2027-07-09T22:00:00Z"}
+      - {start: "2027-07-10T13:00:00Z", end: "2027-07-10T22:00:00Z"}
+      - {start: "2027-07-11T13:00:00Z", end: "2027-07-11T22:00:00Z"}
+  - id: staff:stefan-albu
+    name: Stefan Albu
+    role: paza
+    authority: [security, crowd, fire, lost-person]
+    home_zone: zone:main-stage
+    shift:
+      - {start: "2027-07-08T17:00:00Z", end: "2027-07-09T01:30:00Z"}
+      - {start: "2027-07-09T17:00:00Z", end: "2027-07-10T01:30:00Z"}
+      - {start: "2027-07-10T17:00:00Z", end: "2027-07-11T01:30:00Z"}
+      - {start: "2027-07-11T17:00:00Z", end: "2027-07-12T01:30:00Z"}
+  - id: staff:alina-stan
+    name: Alina Stan
+    role: paza
+    authority: [security, crowd, fire, lost-person]
+    home_zone: zone:main-stage
+    shift:
+      - {start: "2027-07-08T11:00:00Z", end: "2027-07-08T19:00:00Z"}
+      - {start: "2027-07-09T11:00:00Z", end: "2027-07-09T19:00:00Z"}
+      - {start: "2027-07-10T11:00:00Z", end: "2027-07-10T19:00:00Z"}
+      - {start: "2027-07-11T11:00:00Z", end: "2027-07-11T19:00:00Z"}
+  - id: staff:bogdan-anghel
+    name: Bogdan Anghel
+    role: paza
+    authority: [security, crowd, fire, lost-person]
+    home_zone: zone:gate-north
+    shift:
+      - {start: "2027-07-08T13:00:00Z", end: "2027-07-08T22:00:00Z"}
+      - {start: "2027-07-09T13:00:00Z", end: "2027-07-09T22:00:00Z"}
+      - {start: "2027-07-10T13:00:00Z", end: "2027-07-10T22:00:00Z"}
+      - {start: "2027-07-11T13:00:00Z", end: "2027-07-11T22:00:00Z"}
+  - id: staff:teodora-dobre
+    name: Teodora Dobre
+    role: paza
+    authority: [security, crowd, fire, lost-person]
+    home_zone: zone:gate-north
+    shift:
+      - {start: "2027-07-08T17:00:00Z", end: "2027-07-09T01:30:00Z"}
+      - {start: "2027-07-09T17:00:00Z", end: "2027-07-10T01:30:00Z"}
+      - {start: "2027-07-10T17:00:00Z", end: "2027-07-11T01:30:00Z"}
+      - {start: "2027-07-11T17:00:00Z", end: "2027-07-12T01:30:00Z"}
+  - id: staff:razvan-dumitru
+    name: Razvan Dumitru
+    role: paza
+    authority: [security, crowd, fire, lost-person]
+    home_zone: zone:gate-south
+    shift:
+      - {start: "2027-07-08T11:00:00Z", end: "2027-07-08T19:00:00Z"}
+      - {start: "2027-07-09T11:00:00Z", end: "2027-07-09T19:00:00Z"}
+      - {start: "2027-07-10T11:00:00Z", end: "2027-07-10T19:00:00Z"}
+      - {start: "2027-07-11T11:00:00Z", end: "2027-07-11T19:00:00Z"}
+  - id: staff:stefania-radu
+    name: Ștefania Radu
+    role: paza
+    authority: [security, crowd, fire, lost-person]
+    home_zone: zone:gate-beach
+    shift:
+      - {start: "2027-07-08T13:00:00Z", end: "2027-07-08T22:00:00Z"}
+      - {start: "2027-07-09T13:00:00Z", end: "2027-07-09T22:00:00Z"}
+      - {start: "2027-07-10T13:00:00Z", end: "2027-07-10T22:00:00Z"}
+      - {start: "2027-07-11T13:00:00Z", end: "2027-07-11T22:00:00Z"}
+  - id: staff:claudiu-nistor
+    name: Claudiu Nistor
+    role: paza
+    authority: [security, crowd, fire, lost-person]
+    home_zone: zone:camping
+    shift:
+      - {start: "2027-07-08T17:00:00Z", end: "2027-07-09T01:30:00Z"}
+      - {start: "2027-07-09T17:00:00Z", end: "2027-07-10T01:30:00Z"}
+      - {start: "2027-07-10T17:00:00Z", end: "2027-07-11T01:30:00Z"}
+      - {start: "2027-07-11T17:00:00Z", end: "2027-07-12T01:30:00Z"}
+  - id: staff:oana-zamfir
+    name: Oana Zamfir
+    role: paza
+    authority: [security, crowd, fire, lost-person]
+    home_zone: zone:camping
+    shift:
+      - {start: "2027-07-08T11:00:00Z", end: "2027-07-08T19:00:00Z"}
+      - {start: "2027-07-09T11:00:00Z", end: "2027-07-09T19:00:00Z"}
+      - {start: "2027-07-10T11:00:00Z", end: "2027-07-10T19:00:00Z"}
+      - {start: "2027-07-11T11:00:00Z", end: "2027-07-11T19:00:00Z"}
+  - id: staff:dragos-gheorghe
+    name: Dragoș Gheorghe
+    role: paza
+    authority: [security, crowd, fire, lost-person]
+    home_zone: zone:stage-2
+    shift:
+      - {start: "2027-07-08T13:00:00Z", end: "2027-07-08T22:00:00Z"}
+      - {start: "2027-07-09T13:00:00Z", end: "2027-07-09T22:00:00Z"}
+      - {start: "2027-07-10T13:00:00Z", end: "2027-07-10T22:00:00Z"}
+      - {start: "2027-07-11T13:00:00Z", end: "2027-07-11T22:00:00Z"}
+  - id: staff:larisa-tudor
+    name: Larisa Tudor
+    role: paza
+    authority: [security, crowd, fire, lost-person]
+    home_zone: zone:stage-3
+    shift:
+      - {start: "2027-07-08T17:00:00Z", end: "2027-07-09T01:30:00Z"}
+      - {start: "2027-07-09T17:00:00Z", end: "2027-07-10T01:30:00Z"}
+      - {start: "2027-07-10T17:00:00Z", end: "2027-07-11T01:30:00Z"}
+      - {start: "2027-07-11T17:00:00Z", end: "2027-07-12T01:30:00Z"}
+  - id: staff:sorin-radu
+    name: Sorin Radu
+    role: paza
+    authority: [security, crowd, fire, lost-person]
+    home_zone: zone:path-central
+    shift:
+      - {start: "2027-07-08T11:00:00Z", end: "2027-07-08T19:00:00Z"}
+      - {start: "2027-07-09T11:00:00Z", end: "2027-07-09T19:00:00Z"}
+      - {start: "2027-07-10T11:00:00Z", end: "2027-07-10T19:00:00Z"}
+      - {start: "2027-07-11T11:00:00Z", end: "2027-07-11T19:00:00Z"}
+  - id: staff:georgiana-coman
+    name: Georgiana Coman
+    role: paza
+    authority: [security, crowd, fire, lost-person]
+    home_zone: zone:path-beach
+    shift:
+      - {start: "2027-07-08T13:00:00Z", end: "2027-07-08T22:00:00Z"}
+      - {start: "2027-07-09T13:00:00Z", end: "2027-07-09T22:00:00Z"}
+      - {start: "2027-07-10T13:00:00Z", end: "2027-07-10T22:00:00Z"}
+      - {start: "2027-07-11T13:00:00Z", end: "2027-07-11T22:00:00Z"}
+  - id: staff:lucian-nistor
+    name: Lucian Nistor
+    role: paza
+    authority: [security, crowd, fire, lost-person]
+    home_zone: zone:bar-main
+    shift:
+      - {start: "2027-07-08T17:00:00Z", end: "2027-07-09T01:30:00Z"}
+      - {start: "2027-07-09T17:00:00Z", end: "2027-07-10T01:30:00Z"}
+      - {start: "2027-07-10T17:00:00Z", end: "2027-07-11T01:30:00Z"}
+      - {start: "2027-07-11T17:00:00Z", end: "2027-07-12T01:30:00Z"}
+  - id: staff:adela-stan
+    name: Adela Stan
+    role: paza
+    authority: [security, crowd, fire, lost-person]
+    home_zone: zone:food-court-1
+    shift:
+      - {start: "2027-07-08T11:00:00Z", end: "2027-07-08T19:00:00Z"}
+      - {start: "2027-07-09T11:00:00Z", end: "2027-07-09T19:00:00Z"}
+      - {start: "2027-07-10T11:00:00Z", end: "2027-07-10T19:00:00Z"}
+      - {start: "2027-07-11T11:00:00Z", end: "2027-07-11T19:00:00Z"}
+  - id: staff:marius-iancu
+    name: Marius Iancu
+    role: logistica
+    authority: [technical, fire, other]
+    home_zone: zone:backstage
+    shift:
+      - {start: "2027-07-08T13:00:00Z", end: "2027-07-08T22:00:00Z"}
+      - {start: "2027-07-09T13:00:00Z", end: "2027-07-09T22:00:00Z"}
+      - {start: "2027-07-10T13:00:00Z", end: "2027-07-10T22:00:00Z"}
+      - {start: "2027-07-11T13:00:00Z", end: "2027-07-11T22:00:00Z"}
+  - id: staff:bianca-constantin
+    name: Bianca Constantin
+    role: logistica
+    authority: [technical, fire, other]
+    home_zone: zone:main-stage
+    shift:
+      - {start: "2027-07-08T17:00:00Z", end: "2027-07-09T01:30:00Z"}
+      - {start: "2027-07-09T17:00:00Z", end: "2027-07-10T01:30:00Z"}
+      - {start: "2027-07-10T17:00:00Z", end: "2027-07-11T01:30:00Z"}
+      - {start: "2027-07-11T17:00:00Z", end: "2027-07-12T01:30:00Z"}
+  - id: staff:paul-barbu
+    name: Paul Barbu
+    role: logistica
+    authority: [technical, fire, other]
+    home_zone: zone:food-court-1
+    shift:
+      - {start: "2027-07-08T11:00:00Z", end: "2027-07-08T19:00:00Z"}
+      - {start: "2027-07-09T11:00:00Z", end: "2027-07-09T19:00:00Z"}
+      - {start: "2027-07-10T11:00:00Z", end: "2027-07-10T19:00:00Z"}
+      - {start: "2027-07-11T11:00:00Z", end: "2027-07-11T19:00:00Z"}
+  - id: staff:raluca-tanase
+    name: Raluca Tănase
+    role: logistica
+    authority: [technical, fire, other]
+    home_zone: zone:food-court-2
+    shift:
+      - {start: "2027-07-08T13:00:00Z", end: "2027-07-08T22:00:00Z"}
+      - {start: "2027-07-09T13:00:00Z", end: "2027-07-09T22:00:00Z"}
+      - {start: "2027-07-10T13:00:00Z", end: "2027-07-10T22:00:00Z"}
+      - {start: "2027-07-11T13:00:00Z", end: "2027-07-11T22:00:00Z"}
+  - id: staff:cosmin-tanase
+    name: Cosmin Tănase
+    role: logistica
+    authority: [technical, fire, other]
+    home_zone: zone:stage-2
+    shift:
+      - {start: "2027-07-08T17:00:00Z", end: "2027-07-09T01:30:00Z"}
+      - {start: "2027-07-09T17:00:00Z", end: "2027-07-10T01:30:00Z"}
+      - {start: "2027-07-10T17:00:00Z", end: "2027-07-11T01:30:00Z"}
+      - {start: "2027-07-11T17:00:00Z", end: "2027-07-12T01:30:00Z"}
+  - id: staff:denisa-albu
+    name: Denisa Albu
+    role: logistica
+    authority: [technical, fire, other]
+    home_zone: zone:camping
+    shift:
+      - {start: "2027-07-08T11:00:00Z", end: "2027-07-08T19:00:00Z"}
+      - {start: "2027-07-09T11:00:00Z", end: "2027-07-09T19:00:00Z"}
+      - {start: "2027-07-10T11:00:00Z", end: "2027-07-10T19:00:00Z"}
+      - {start: "2027-07-11T11:00:00Z", end: "2027-07-11T19:00:00Z"}
+  - id: staff:tudor-stan
+    name: Tudor Stan
+    role: logistica
+    authority: [technical, fire, other]
+    home_zone: zone:path-central
+    shift:
+      - {start: "2027-07-08T13:00:00Z", end: "2027-07-08T22:00:00Z"}
+      - {start: "2027-07-09T13:00:00Z", end: "2027-07-09T22:00:00Z"}
+      - {start: "2027-07-10T13:00:00Z", end: "2027-07-10T22:00:00Z"}
+      - {start: "2027-07-11T13:00:00Z", end: "2027-07-11T22:00:00Z"}
+  - id: staff:irina-iancu
+    name: Irina Iancu
+    role: logistica
+    authority: [technical, fire, other]
+    home_zone: zone:gate-south
+    shift:
+      - {start: "2027-07-08T17:00:00Z", end: "2027-07-09T01:30:00Z"}
+      - {start: "2027-07-09T17:00:00Z", end: "2027-07-10T01:30:00Z"}
+      - {start: "2027-07-10T17:00:00Z", end: "2027-07-11T01:30:00Z"}
+      - {start: "2027-07-11T17:00:00Z", end: "2027-07-12T01:30:00Z"}
+  - id: staff:nicu-albu
+    name: Nicu Albu
+    role: logistica
+    authority: [technical, fire, other]
+    home_zone: zone:bar-main
+    shift:
+      - {start: "2027-07-08T11:00:00Z", end: "2027-07-08T19:00:00Z"}
+      - {start: "2027-07-09T11:00:00Z", end: "2027-07-09T19:00:00Z"}
+      - {start: "2027-07-10T11:00:00Z", end: "2027-07-10T19:00:00Z"}
+      - {start: "2027-07-11T11:00:00Z", end: "2027-07-11T19:00:00Z"}
+  - id: staff:sinziana-ciobanu
+    name: Sînziana Ciobanu
+    role: artist-relations
+    authority: [other]
+    home_zone: zone:backstage
+    shift:
+      - {start: "2027-07-08T13:00:00Z", end: "2027-07-08T22:00:00Z"}
+      - {start: "2027-07-09T13:00:00Z", end: "2027-07-09T22:00:00Z"}
+      - {start: "2027-07-10T13:00:00Z", end: "2027-07-10T22:00:00Z"}
+      - {start: "2027-07-11T13:00:00Z", end: "2027-07-11T22:00:00Z"}
+  - id: staff:alex-stan
+    name: Alex Stan
+    role: artist-relations
+    authority: [other]
+    home_zone: zone:backstage
+    shift:
+      - {start: "2027-07-08T17:00:00Z", end: "2027-07-09T01:30:00Z"}
+      - {start: "2027-07-09T17:00:00Z", end: "2027-07-10T01:30:00Z"}
+      - {start: "2027-07-10T17:00:00Z", end: "2027-07-11T01:30:00Z"}
+      - {start: "2027-07-11T17:00:00Z", end: "2027-07-12T01:30:00Z"}
+  - id: staff:carmen-barbu
+    name: Carmen Barbu
+    role: artist-relations
+    authority: [other]
+    home_zone: zone:stage-2
+    shift:
+      - {start: "2027-07-08T11:00:00Z", end: "2027-07-08T19:00:00Z"}
+      - {start: "2027-07-09T11:00:00Z", end: "2027-07-09T19:00:00Z"}
+      - {start: "2027-07-10T11:00:00Z", end: "2027-07-10T19:00:00Z"}
+      - {start: "2027-07-11T11:00:00Z", end: "2027-07-11T19:00:00Z"}
+  - id: staff:ovidiu-dumitru
+    name: Ovidiu Dumitru
+    role: artist-relations
+    authority: [other]
+    home_zone: zone:stage-3
+    shift:
+      - {start: "2027-07-08T13:00:00Z", end: "2027-07-08T22:00:00Z"}
+      - {start: "2027-07-09T13:00:00Z", end: "2027-07-09T22:00:00Z"}
+      - {start: "2027-07-10T13:00:00Z", end: "2027-07-10T22:00:00Z"}
+      - {start: "2027-07-11T13:00:00Z", end: "2027-07-11T22:00:00Z"}
+  - id: staff:diana-coman
+    name: Diana Coman
+    role: voluntar-info
+    authority: [info, lost-person, crowd]
+    home_zone: zone:gate-north
+    shift:
+      - {start: "2027-07-08T17:00:00Z", end: "2027-07-09T01:30:00Z"}
+      - {start: "2027-07-09T17:00:00Z", end: "2027-07-10T01:30:00Z"}
+      - {start: "2027-07-10T17:00:00Z", end: "2027-07-11T01:30:00Z"}
+      - {start: "2027-07-11T17:00:00Z", end: "2027-07-12T01:30:00Z"}
+  - id: staff:sebastian-marin
+    name: Sebastian Marin
+    role: voluntar-info
+    authority: [info, lost-person, crowd]
+    home_zone: zone:gate-south
+    shift:
+      - {start: "2027-07-08T11:00:00Z", end: "2027-07-08T19:00:00Z"}
+      - {start: "2027-07-09T11:00:00Z", end: "2027-07-09T19:00:00Z"}
+      - {start: "2027-07-10T11:00:00Z", end: "2027-07-10T19:00:00Z"}
+      - {start: "2027-07-11T11:00:00Z", end: "2027-07-11T19:00:00Z"}
+  - id: staff:monica-cristea
+    name: Monica Cristea
+    role: voluntar-info
+    authority: [info, lost-person, crowd]
+    home_zone: zone:gate-beach
+    shift:
+      - {start: "2027-07-08T13:00:00Z", end: "2027-07-08T22:00:00Z"}
+      - {start: "2027-07-09T13:00:00Z", end: "2027-07-09T22:00:00Z"}
+      - {start: "2027-07-10T13:00:00Z", end: "2027-07-10T22:00:00Z"}
+      - {start: "2027-07-11T13:00:00Z", end: "2027-07-11T22:00:00Z"}
+  - id: staff:costin-zamfir
+    name: Costin Zamfir
+    role: voluntar-info
+    authority: [info, lost-person, crowd]
+    home_zone: zone:camping
+    shift:
+      - {start: "2027-07-08T17:00:00Z", end: "2027-07-09T01:30:00Z"}
+      - {start: "2027-07-09T17:00:00Z", end: "2027-07-10T01:30:00Z"}
+      - {start: "2027-07-10T17:00:00Z", end: "2027-07-11T01:30:00Z"}
+      - {start: "2027-07-11T17:00:00Z", end: "2027-07-12T01:30:00Z"}
+  - id: staff:vasile-diaconu
+    name: Vasile Diaconu
+    role: voluntar-info
+    authority: [info, lost-person, crowd]
+    home_zone: zone:food-court-1
+    shift:
+      - {start: "2027-07-08T11:00:00Z", end: "2027-07-08T19:00:00Z"}
+      - {start: "2027-07-09T11:00:00Z", end: "2027-07-09T19:00:00Z"}
+      - {start: "2027-07-10T11:00:00Z", end: "2027-07-10T19:00:00Z"}
+      - {start: "2027-07-11T11:00:00Z", end: "2027-07-11T19:00:00Z"}
+  - id: staff:roxana-voicu
+    name: Roxana Voicu
+    role: voluntar-info
+    authority: [info, lost-person, crowd]
+    home_zone: zone:food-court-2
+    shift:
+      - {start: "2027-07-08T13:00:00Z", end: "2027-07-08T22:00:00Z"}
+      - {start: "2027-07-09T13:00:00Z", end: "2027-07-09T22:00:00Z"}
+      - {start: "2027-07-10T13:00:00Z", end: "2027-07-10T22:00:00Z"}
+      - {start: "2027-07-11T13:00:00Z", end: "2027-07-11T22:00:00Z"}
+  - id: staff:gabriel-constantin
+    name: Gabriel Constantin
+    role: voluntar-info
+    authority: [info, lost-person, crowd]
+    home_zone: zone:path-central
+    shift:
+      - {start: "2027-07-08T17:00:00Z", end: "2027-07-09T01:30:00Z"}
+      - {start: "2027-07-09T17:00:00Z", end: "2027-07-10T01:30:00Z"}
+      - {start: "2027-07-10T17:00:00Z", end: "2027-07-11T01:30:00Z"}
+      - {start: "2027-07-11T17:00:00Z", end: "2027-07-12T01:30:00Z"}
+  - id: staff:anca-iancu
+    name: Anca Iancu
+    role: voluntar-info
+    authority: [info, lost-person, crowd]
+    home_zone: zone:path-beach
+    shift:
+      - {start: "2027-07-08T11:00:00Z", end: "2027-07-08T19:00:00Z"}
+      - {start: "2027-07-09T11:00:00Z", end: "2027-07-09T19:00:00Z"}
+      - {start: "2027-07-10T11:00:00Z", end: "2027-07-10T19:00:00Z"}
+      - {start: "2027-07-11T11:00:00Z", end: "2027-07-11T19:00:00Z"}
+  - id: staff:emil-lungu
+    name: Emil Lungu
+    role: voluntar-info
+    authority: [info, lost-person, crowd]
+    home_zone: zone:medical-1
+    shift:
+      - {start: "2027-07-08T13:00:00Z", end: "2027-07-08T22:00:00Z"}
+      - {start: "2027-07-09T13:00:00Z", end: "2027-07-09T22:00:00Z"}
+      - {start: "2027-07-10T13:00:00Z", end: "2027-07-10T22:00:00Z"}
+      - {start: "2027-07-11T13:00:00Z", end: "2027-07-11T22:00:00Z"}
