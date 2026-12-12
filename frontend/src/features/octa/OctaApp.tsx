@@ -306,14 +306,14 @@ function MapPane({
                 <span className="label">Pe zone (din registrul twin-ului)</span>
                 {heatmaps.map((l) => (
                   <label key={l.type} className="oradio">
-                    <input type="radio" name="olayer" checked={l.type === layer.type} onChange={() => setRoute({ layer: l.type })} /> {l.name}
+                    <input type="radio" name="olayer" checked={l.type === layer.type} onChange={() => setRoute({ layer: l.type })} /> <span className="oltext" title={l.name}>{l.name}</span>
                     {l.unit && <small className="muted"> {l.unit === 'people' ? 'oameni' : l.unit}</small>}
                   </label>
                 ))}
                 {points.length > 0 && <span className="label">Puncte</span>}
                 {points.map((l) => (
                   <label key={l.type} className="oradio">
-                    <input type="checkbox" checked={!!on[l.type]} onChange={(e) => setOn((o) => ({ ...o, [l.type]: e.target.checked }))} /> {l.name}
+                    <input type="checkbox" checked={!!on[l.type]} onChange={(e) => setOn((o) => ({ ...o, [l.type]: e.target.checked }))} /> <span className="oltext" title={l.name}>{l.name}</span>
                   </label>
                 ))}
               </div>
