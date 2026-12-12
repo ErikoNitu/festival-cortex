@@ -256,6 +256,11 @@ function MapPane({
     [layer, envs, zones],
   )
   const readings = useMemo(() => Object.fromEntries(zones.map((z) => [z.id, read(layer, envs[z.id], max)])), [zones, envs, layer, max])
+  // People to walk in on the 3D map: only when the layer counts people (occupancy, forecast occupancy).
+  const people = useMemo(
+    () => (layer?.type.includes('occupancy') ? Object.fromEntries(Object.entries(readings).flatMap(([id, r]) => (r ? [[id, r.raw]] : []))) : undefined),
+    [layer, readings],
+  )
 
   const marks: Mark[] = live && on['incident.reported'] ? pinMarks(world, incidents, fresh) : []
   if (live && on['staff.status']) {
@@ -306,6 +311,7 @@ function MapPane({
       <OctaMap
         world={world}
         readings={readings}
+        people={people}
         marks={marks}
         selected={route.sel || undefined}
         hovered={hovered ?? undefined}
