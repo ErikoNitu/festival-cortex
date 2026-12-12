@@ -13,7 +13,11 @@ import makeWASocket, {
 import type { WAMessage, WASocket } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import qrcode from 'qrcode-terminal';
-import { AREAS, ask, buildMessages, classifyArea, classifyTicket, isForBot, stripMention, transcribe, type Area, type Line } from './ai.js';
+import { AREAS, classifyArea, classifyTicket, isForBot, stripMention, transcribe, type Area, type Line } from './ai.js';
+import { openRouter, reply } from './assistant/agent.js';
+import { Directory } from './assistant/identity.js';
+import type { Who } from './assistant/tools.js';
+import { TicketsApi } from './ticketsapi.js';
 import { config } from './config.js';
 import { isLid, isPn, normJid } from './jid.js';
 import { Sender } from './sender.js';
@@ -118,25 +122,77 @@ function budgetLeft(): boolean {
   return spent.usd < config.aiDailyUsd;
 }
 
-/** `history` = istoricul chatului fără mesajul curent, luat înainte de orice await. */
-async function answer(msg: WAMessage, chat: string, text: string, who: string, isGroup: boolean, history: Line[]): Promise<void> {
-  if (!takeTurn(who)) return; // ignorat în tăcere, fără spam
-  if (!budgetLeft()) {
-    await sender.send(chat, { text: 'Am atins limita zilnică de AI, revin mâine 🙏' }, { quoted: msg });
+// Asistentul de tichete (prompt/assistant.md, Code Mode). Rolul vine din număr: echipa = organizer, voluntarii din aplicație = volunteer.
+const directory = new Directory(
+  config.ticketsBotEmail && config.ticketsBotPassword ? new TicketsApi(config.ticketsUrl, config.ticketsBotEmail, config.ticketsBotPassword) : undefined,
+  () => phones,
+);
+const NOT_REGISTERED = 'Nu te găsesc printre organizatori sau voluntari. Vorbește cu coordonatorul tău ca să te adauge.';
+const DM_ONLY = 'Pentru tichete scrie-mi în privat.';
+// Mesajele aceluiași om se tratează pe rând (un „da” vine după întrebarea „Confirmi?”, nu în paralel cu ea).
+const queues = new Map<string, Promise<void>>();
+const RATE = { windowMs: 10 * 60_000, max: 30 };
+const rate = new Map<string, number[]>();
+const unregistered = new Map<string, number>();
+
+function inOrder(key: string, job: () => Promise<void>): void {
+  const next = (queues.get(key) ?? Promise.resolve()).then(job, job);
+  queues.set(key, next);
+  void next.finally(() => queues.get(key) === next && queues.delete(key));
+}
+
+function allowed(key: string): boolean {
+  const now = Date.now();
+  const recent = (rate.get(key) ?? []).filter((t) => now - t < RATE.windowMs);
+  if (recent.length >= RATE.max) return false;
+  recent.push(now);
+  rate.set(key, recent);
+  return true;
+}
+
+/** Cu grup de alerte, tichetele noi le anunță deja TicketFeed; fără el, scriem fiecărui om din echipă. */
+async function notifyOrganizers(text: string): Promise<void> {
+  if (config.alertJid) {
+    if (!text.startsWith('🆕')) await sender.send(config.alertJid, { text });
     return;
   }
+  for (const jid of new Set(phones.byStaff.values())) await sender.send(jid, { text }).catch(() => undefined);
+}
 
-  const prompt = buildMessages(history, msg.pushName || 'cineva', stripMention(text, ownIds()), isGroup);
+async function assist(msg: WAMessage, chat: string, text: string, who: Who | null): Promise<void> {
+  if (!who) {
+    // O dată pe oră per chat, nu la fiecare mesaj.
+    if (Date.now() - (unregistered.get(chat) ?? 0) > 3_600_000) {
+      unregistered.set(chat, Date.now());
+      await sender.send(chat, { text: NOT_REGISTERED });
+    }
+    return;
+  }
+  if (!allowed(who.user_id)) return; // peste 30 de mesaje în 10 minute: ignorat în tăcere
+  if (!budgetLeft()) return void (await sender.send(chat, { text: 'Am atins limita zilnică de AI. Pentru urgențe sună la 112 și anunță coordonatorul prin stație.' }));
   await sock?.sendPresenceUpdate('composing', chat).catch(() => undefined);
   try {
-    const r = await ask(config.openrouterKey, config.aiModels, prompt);
+    const r = await reply({
+      key: `${chat}|${who.user_id}`,
+      text,
+      tools: {
+        who,
+        backend: directory.backend(),
+        hooks: { notify: async (jid, t) => void (await sender.send(jid, { text: t })), notifyOrganizers },
+        organizerJids: directory.organizerJids(),
+      },
+      complete: openRouter(config.openrouterKey, config.aiModels),
+      others: await directory.hiddenFrom(who),
+    });
     spent.usd += r.cost;
-    log.info({ model: r.model, cost: r.cost, spentToday: spent.usd }, 'răspuns AI');
+    // Fără textul mesajelor în log: doar rolul, pașii, costul și dacă filtrul a oprit ceva.
+    log.info({ role: who.role, steps: r.steps, cost: r.cost, blocked: r.blocked, spentToday: spent.usd }, 'răspuns asistent');
+    if (r.blocked) log.warn({ role: who.role, reason: r.blocked }, 'răspuns oprit de filtrul de confidențialitate');
     remember(chat, { name: 'SeiiBot', text: r.text, bot: true });
-    await sender.send(chat, { text: r.text }, isGroup ? { quoted: msg } : undefined);
+    await sender.send(chat, { text: r.text });
   } catch (err) {
-    log.warn({ err }, 'AI eșuat');
-    await sender.send(chat, { text: 'Nu pot răspunde acum, încearcă puțin mai târziu.' }, { quoted: msg });
+    log.warn({ err: (err as Error).message }, 'asistent eșuat');
+    await sender.send(chat, { text: 'Nu pot răspunde acum, încearcă din nou peste puțin.' });
   } finally {
     await sock?.sendPresenceUpdate('paused', chat).catch(() => undefined);
   }
@@ -317,7 +373,8 @@ if (twin) {
 const AUTO_TICKET_P = 0.8;
 
 /** Mesaj text obișnuit: dacă pare o cerere/problemă face tichet; altfel, dacă botul e întrebat, răspunde cu AI. */
-async function onText(msg: WAMessage, chat: string, text: string, ids: string[], isGroup: boolean, addressed: boolean, history: Line[]) {
+/** Grup, mesaj care nu e pentru bot: dacă cere ceva concret, devine tichet. */
+async function autoTicket(msg: WAMessage, chat: string, text: string, ids: string[], history: Line[]) {
   const clean = stripMention(text, ownIds());
   if (config.autoTickets && config.ticketsToken && clean.length >= 12 && budgetLeft()) {
     try {
@@ -332,7 +389,6 @@ async function onText(msg: WAMessage, chat: string, text: string, ids: string[],
       log.warn({ err: (err as Error).message }, 'clasificare eșuată'); // continuăm ca mesaj normal
     }
   }
-  if (addressed) await answer(msg, chat, text, ids[0] || 'owner', isGroup, history);
 }
 
 // shortcut: comenzi inline; mutăm în src/commands/ când apar mai multe.
@@ -348,8 +404,11 @@ async function onMessage(msg: WAMessage): Promise<void> {
     .filter(Boolean);
   if (!isGroup) {
     // fromMe în privat = cineva scrie de pe telefonul botului altcuiva: nu ne băgăm în conversația aia.
-    if (msg.key.fromMe || !(isPn(chat) || isLid(chat)) || !(await isMember(ids))) return;
+    if (msg.key.fromMe || !(isPn(chat) || isLid(chat))) return;
   }
+  // Organizator (harta de telefoane) sau voluntar (aplicația de tichete); în privat, ceilalți doar dacă sunt în grup.
+  const person = isGroup ? null : await directory.identify(ids).catch((err) => (log.warn({ err: (err as Error).message }, 'identificare eșuată'), null));
+  if (!isGroup && !person && !(await isMember(ids))) return;
 
   // Mesaj vocal: îl transcriem și îl tratăm mai departe ca text (tichete, AI, twin).
   const voice = normalizeMessageContent(msg.message)?.audioMessage;
@@ -391,9 +450,14 @@ async function onMessage(msg: WAMessage): Promise<void> {
   } else if (command === '/whoami') {
     await sender.send(chat, { text: `JID: ${ids.find(isPn) ?? 'necunoscut'}\nLID: ${ids.find(isLid) ?? 'necunoscut'}` }, { quoted: msg });
   } else if (text && config.openrouterKey) {
-    // În privat botul e mereu „întrebat”; în grup doar la tag sau reply.
-    const addressed = !isGroup || isForBot(contextInfo(msg.message), ownIds());
-    void safe('mesaj', onText)(msg, chat, text, ids, isGroup, addressed, historyOf(chat).slice(0, -1)); // nu blocăm restul
+    if (!isGroup) {
+      inOrder(chat, () => safe('asistent', assist)(msg, chat, text, person));
+    } else if (isForBot(contextInfo(msg.message), ownIds())) {
+      // Tichetele și datele oamenilor nu se discută în grup, unde le vede toată lumea.
+      if (takeTurn(ids[0] || 'owner')) await sender.send(chat, { text: DM_ONLY }, { quoted: msg });
+    } else {
+      void safe('tichet automat', autoTicket)(msg, chat, text, ids, historyOf(chat).slice(0, -1)); // nu blocăm restul
+    }
   }
 }
 

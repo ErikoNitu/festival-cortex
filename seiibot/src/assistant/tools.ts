@@ -1,0 +1,271 @@
+import { parseJidInput } from '../jid.js';
+import type { Fns } from './sandbox.js';
+import { personalData } from './privacy.js';
+
+/**
+ * Uneltele asistentului. Rulează pe host (nu în sandbox) și impun aici, în cod, regulile din prompt:
+ * modelul poate cere orice, dar primește doar ce are voie rolul omului din blocul de context.
+ */
+
+export type Role = 'organizer' | 'volunteer';
+/** Cine scrie. `jid` e numărul (PN); `memberId` există doar la voluntari (id-ul din aplicația de tichete). */
+export type Who = { user_id: string; name: string; role: Role; jid: string; memberId?: number };
+
+export type Ticket = {
+  id: number;
+  key: string;
+  title: string;
+  description: string;
+  priority: string;
+  status: string;
+  assignee_id: number | null;
+  reporter_jid: string;
+  reporter_name: string;
+  due_date: string | null;
+};
+export type Member = { id: number; name: string; whatsapp_jid: string | null; active: number | boolean; open_tickets?: number };
+type Queue = { id: number; kind: string };
+
+/** Ce poate face asistentul în aplicația de tichete (în producție: TicketsApi; în teste: un fals). */
+export interface Backend {
+  tickets(): Promise<Ticket[]>;
+  members(): Promise<Member[]>;
+  queues(): Promise<Queue[]>;
+  create(body: Record<string, unknown>): Promise<Ticket>;
+  update(id: number, patch: Record<string, unknown>): Promise<Ticket>;
+}
+
+export type Hooks = {
+  /** Trimite pe WhatsApp un mesaj scris de bot (nu de model). */
+  notify(jid: string, text: string): Promise<void>;
+  /** Anunț pentru coordonatori (grupul de alerte sau, fără el, fiecare om din echipă). */
+  notifyOrganizers(text: string): Promise<void>;
+};
+
+export type ToolContext = {
+  who: Who;
+  backend: Backend;
+  hooks: Hooks;
+  /** Cheile tichetelor (WA-12) la care omul a răspuns „da” după „Confirmi? da/nu”. */
+  confirmed: Set<string>;
+  /** JID-urile coordonatorilor (pentru anunțuri). */
+  organizerJids: Set<string>;
+};
+
+const PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const;
+const PRIORITY_RO: Record<string, string> = { low: 'mică', medium: 'normală', high: 'mare', urgent: 'urgentă' };
+const STATUS: Record<string, string> = { backlog: 'open', todo: 'open', in_progress: 'in_progress', done: 'done', canceled: 'canceled' };
+const LOCATION = /\n\nLocație: (.+)$/;
+
+export const TOOL_TYPES = `type Priority = "low" | "medium" | "high" | "urgent";
+type Ticket = {
+  ref: string;          // e.g. "#WA-12": always show it together with the title
+  title: string;
+  status: "open" | "in_progress" | "done" | "canceled";
+  priority: Priority;
+  location: string;
+  deadline: string | null;   // YYYY-MM-DD
+  assigned: boolean;
+  created_by_you: boolean;
+  assigned_to_you: boolean;
+};
+type Volunteer = { id: string; name: string; open_tickets: number };
+
+declare const festival: {
+  /** Volunteers: never pass assignee_id (the ticket goes to the organizers' queue). */
+  create_ticket(args: { title: string; description: string; location: string; priority: Priority; assignee_id?: string; deadline?: string }): Promise<Ticket>;
+  /** Organizers only. */
+  assign_ticket(args: { ticket_id: string; assignee_id: string }): Promise<Ticket>;
+  /** Needs the user's "da" to "#<ref> <title>. Confirmi? da/nu" in this turn. */
+  mark_done(args: { ticket_id: string; note?: string }): Promise<Ticket>;
+  /** Only tickets the user created. Needs the user's "da" to "#<ref> <title>. Confirmi? da/nu" in this turn. */
+  cancel_ticket(args: { ticket_id: string }): Promise<Ticket>;
+  list_my_tickets(): Promise<Ticket[]>;
+  /** Organizers only, to choose an assignee. location/role are accepted but not filtered on yet. */
+  find_available_volunteers(args?: { location?: string; role?: string }): Promise<Volunteer[]>;
+};`;
+
+/** Erori cu mesaj pentru model: spune ce să-i răspundă omului, fără să dezvăluie altceva. */
+class Refused extends Error {}
+
+const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+function ticketNumber(ref: unknown, all: Ticket[]): Ticket | undefined {
+  const s = String(ref ?? '').trim().replace(/^#/, '').toUpperCase();
+  return all.find((t) => t.key?.toUpperCase() === s) ?? (/^\d+$/.test(s) ? all.find((t) => t.id === Number(s)) : undefined);
+}
+
+export function makeTools(ctx: ToolContext): Fns {
+  const { who, backend, hooks } = ctx;
+  const isOrg = who.role === 'organizer';
+  const mine = (t: Ticket) => t.reporter_jid === who.jid;
+  const assignedToMe = (t: Ticket) => who.memberId !== undefined && t.assignee_id === who.memberId;
+  const canSee = (t: Ticket) => isOrg || mine(t) || assignedToMe(t);
+
+  const view = (t: Ticket) => ({
+    ref: `#${t.key}`,
+    title: t.title,
+    status: STATUS[t.status] ?? 'open',
+    priority: t.priority,
+    location: LOCATION.exec(t.description)?.[1] ?? '',
+    deadline: t.due_date,
+    assigned: t.assignee_id !== null,
+    created_by_you: mine(t),
+    assigned_to_you: assignedToMe(t),
+  });
+
+  /** Un tichet pe care omul îl poate vedea; altfel „nu există” (nu spunem că există dar e al altcuiva). */
+  async function visible(ref: unknown): Promise<Ticket> {
+    const t = ticketNumber(ref, await backend.tickets());
+    if (!t || !canSee(t)) throw new Refused(`Nu găsesc tichetul ${String(ref ?? '')} printre tichetele tale.`);
+    return t;
+  }
+
+  async function volunteer(id: unknown): Promise<Member> {
+    const n = Number(String(id ?? '').replace(/^vol-/, ''));
+    const m = (await backend.members()).find((x) => x.id === n && Boolean(x.active));
+    if (!m) throw new Refused('Nu există voluntarul ales. Alege unul din lista voluntarilor disponibili.');
+    if (!m.whatsapp_jid || !parseJidInput(m.whatsapp_jid)) throw new Refused(`${m.name} nu are WhatsApp în aplicație; alege pe altcineva.`);
+    return m;
+  }
+
+  /** Conținutul unui tichet care pleacă la un voluntar: fără telefoane și fără numele altor voluntari. */
+  async function checkForVolunteer(t: { title: string; description: string }, to: Member): Promise<void> {
+    const others = (await backend.members()).filter((m) => m.id !== to.id).map((m) => m.name);
+    const found = personalData(`${t.title}\n${t.description}`, others);
+    if (found) {
+      throw new Refused(
+        `Descrierea conține date personale (${found === 'phone' ? 'un număr de telefon' : 'numele altui voluntar'}). ` +
+          'Cere-i coordonatorului să reformuleze sarcina fără ele; nu trimite nimic până atunci.',
+      );
+    }
+  }
+
+  /** Mesajul pentru voluntar: doar ce îi trebuie ca să facă sarcina; cine a cerut-o e „coordonatorul”. */
+  function taskText(t: Ticket): string {
+    const loc = LOCATION.exec(t.description)?.[1];
+    const desc = t.description.replace(LOCATION, '').trim();
+    return [
+      `📋 *Sarcină nouă de la coordonator*: #${t.key} ${t.title}`,
+      ...(desc ? [desc] : []),
+      ...(loc ? [`Unde: ${loc}`] : []),
+      `Prioritate: ${PRIORITY_RO[t.priority] ?? t.priority}`,
+      ...(t.due_date ? [`Termen: ${t.due_date}`] : []),
+      '',
+      'Scrie-mi aici când e gata sau dacă ai o problemă.',
+    ].join('\n');
+  }
+
+  async function sendTask(t: Ticket, to: Member): Promise<void> {
+    await hooks.notify(parseJidInput(to.whatsapp_jid!)!, taskText(t));
+  }
+
+  function needConfirmation(t: Ticket): void {
+    if (!ctx.confirmed.has(t.key.toUpperCase())) throw new Refused(`Cere întâi confirmarea: arată „#${t.key} ${t.title}” și întreabă „Confirmi? da/nu”.`);
+  }
+
+  const tools: Record<string, (a: Record<string, unknown>) => Promise<unknown>> = {
+    async create_ticket(a) {
+      const title = str(a.title, 200);
+      const location = str(a.location, 120);
+      if (!title) throw new Refused('Lipsește titlul.');
+      if (!location) throw new Refused('Lipsește locul. Întreabă unde e problema.');
+      const priority = PRIORITIES.includes(a.priority as never) ? (a.priority as string) : 'medium';
+      const deadline = /^\d{4}-\d{2}-\d{2}$/.test(str(a.deadline, 10)) ? str(a.deadline, 10) : null;
+      const description = `${str(a.description, 2000)}\n\nLocație: ${location}`.trim();
+      let to: Member | undefined;
+      if (a.assignee_id !== undefined && a.assignee_id !== null && a.assignee_id !== '') {
+        if (!isOrg) throw new Refused('Voluntarii nu pot asigna tichete; tichetul merge la coordonatori.');
+        to = await volunteer(a.assignee_id);
+        await checkForVolunteer({ title, description }, to);
+      }
+      const queues = await backend.queues();
+      const queue = queues.find((q) => q.kind === 'intake') ?? queues[0];
+      if (!queue) throw new Error('nicio coadă');
+      const t = await backend.create({
+        title,
+        description,
+        priority,
+        queue_id: queue.id,
+        assignee_id: to?.id ?? null,
+        due_date: deadline,
+        reporter_name: who.name,
+        reporter_jid: who.jid,
+        source: 'whatsapp',
+      });
+      if (to) await sendTask(t, to);
+      else if (!isOrg) {
+        const loc = LOCATION.exec(t.description)?.[1] ?? '';
+        await hooks.notifyOrganizers(`🆕 #${t.key} ${t.title}\nDe la voluntar: ${who.name} · ${loc} · prioritate ${PRIORITY_RO[t.priority] ?? t.priority}`);
+      }
+      return view(t);
+    },
+
+    async assign_ticket(a) {
+      if (!isOrg) throw new Refused('Doar coordonatorii pot asigna tichete.');
+      const t = await visible(a.ticket_id);
+      if (t.status === 'done' || t.status === 'canceled') throw new Refused(`#${t.key} e deja închis.`);
+      const to = await volunteer(a.assignee_id);
+      await checkForVolunteer(t, to);
+      const updated = await backend.update(t.id, { assignee_id: to.id });
+      await sendTask(updated, to);
+      return view(updated);
+    },
+
+    async mark_done(a) {
+      const t = await visible(a.ticket_id);
+      if (!isOrg && !assignedToMe(t)) throw new Refused('Poți marca gata doar tichetele asignate ție.');
+      if (t.status === 'done') return view(t);
+      needConfirmation(t);
+      const note = str(a.note, 500);
+      const updated = await backend.update(t.id, {
+        status: 'done',
+        ...(note ? { description: `${t.description}\n\n✅ Notă la închidere: ${note}` } : {}),
+      });
+      // Coordonatorul care l-a cerut pe WhatsApp află; altfel, toți coordonatorii (când închide un voluntar).
+      const done = `✅ #${t.key} ${t.title}: marcat gata${isOrg ? ' de un coordonator' : ` de ${who.name}`}.`;
+      if (ctx.organizerJids.has(t.reporter_jid)) {
+        if (t.reporter_jid !== who.jid) await hooks.notify(t.reporter_jid, done);
+      } else if (!isOrg) await hooks.notifyOrganizers(done);
+      return view(updated);
+    },
+
+    async cancel_ticket(a) {
+      const t = await visible(a.ticket_id);
+      if (!mine(t)) throw new Refused('Poți anula doar tichetele create de tine.');
+      if (t.status === 'canceled') return view(t);
+      needConfirmation(t);
+      return view(await backend.update(t.id, { status: 'canceled' }));
+    },
+
+    async list_my_tickets() {
+      const all = await backend.tickets();
+      // Coordonator: ce a creat el. Voluntar: ce a creat sau ce i s-a dat.
+      return all.filter((t) => mine(t) || (!isOrg && assignedToMe(t))).slice(0, 20).map(view);
+    },
+
+    async find_available_volunteers() {
+      if (!isOrg) throw new Refused('Nu pot oferi informații despre alți voluntari.');
+      return (await backend.members())
+        .filter((m) => Boolean(m.active) && m.whatsapp_jid && parseJidInput(m.whatsapp_jid))
+        .sort((x, y) => (x.open_tickets ?? 0) - (y.open_tickets ?? 0))
+        .slice(0, 10)
+        .map((m) => ({ id: `vol-${m.id}`, name: m.name, open_tickets: m.open_tickets ?? 0 }));
+    },
+  };
+
+  // Erorile de backend nu ajung la model în detaliu (pot conține date); doar ale noastre, scrise pentru el.
+  return Object.fromEntries(
+    Object.entries(tools).map(([name, fn]) => [
+      name,
+      async (args: unknown) => {
+        try {
+          return await fn(args && typeof args === 'object' ? (args as Record<string, unknown>) : {});
+        } catch (err) {
+          if (err instanceof Refused) throw err;
+          throw new Error('Aplicația de tichete nu răspunde acum. Spune-i omului să încerce din nou peste puțin.');
+        }
+      },
+    ]),
+  );
+}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildMessages, isForBot, stripMention } from '../src/ai.js';
+import { isForBot, stripMention } from '../src/ai.js';
 
 const own = ['40759389042@s.whatsapp.net', '86870864175113@lid'];
 
@@ -19,26 +19,6 @@ test('isForBot: reply la bot da, reply la altcineva nu', () => {
 test('stripMention scoate tag-ul botului', () => {
   assert.equal(stripMention('@86870864175113  ce faci?', own), 'ce faci?');
   assert.equal(stripMention('salut @40759389042', own), 'salut');
-});
-
-test('buildMessages pune istoricul și întrebarea', () => {
-  const m = buildMessages([{ name: 'Ana', text: 'hei' }, { name: 'SeiiBot', text: 'salut', bot: true }], 'Ion', 'ce e un API?');
-  assert.equal(m[0].role, 'system');
-  assert.match(m[1].content, /Ana: hei\nSeiiBot: salut/);
-  assert.match(m[1].content, /Ion îți scrie: ce e un API\?$/);
-});
-
-test('withSources: adaugă max 3 surse unice și scoate link-urile Markdown', async () => {
-  const { withSources } = await import('../src/ai.js');
-  const c = (url: string) => ({ type: 'url_citation', url_citation: { url } });
-  const out = withSources('vezi **[UNTOLD](https://untold.com)** azi', [c('https://a.ro'), c('https://a.ro'), c('https://b.ro'), c('https://c.ro'), c('https://d.ro')]);
-  assert.equal(out, 'vezi *UNTOLD* azi\n\n_Surse:_\nhttps://a.ro\nhttps://b.ro\nhttps://c.ro');
-  assert.equal(withSources('fără căutare', []), 'fără căutare');
-});
-
-test('buildMessages în privat spune că e conversație privată', () => {
-  const m = buildMessages([{ name: 'Ana', text: 'salut' }], 'Ana', 'ce faci?', false);
-  assert.match(m[1].content, /^Conversația privată cu Ana până acum:\nAna: salut\n\nAna îți scrie în privat: ce faci\?$/);
 });
 
 test('parseClassification: probabilitate validă sau 0', async () => {
