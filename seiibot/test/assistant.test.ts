@@ -29,6 +29,7 @@ function world() {
     t(3, { assignee_id: 2, reporter_jid: ORG.jid }), // al lui Bogdan: Ana nu-l vede
   ];
   const sent: { jid: string; text: string }[] = [];
+  const delivered: number[] = [];
   const backend: Backend = {
     tickets: async () => tickets.map((x) => ({ ...x })),
     members: async () => members,
@@ -47,10 +48,11 @@ function world() {
   const hooks = {
     notify: async (jid: string, text: string) => void sent.push({ jid, text }),
     notifyOrganizers: async (text: string) => void sent.push({ jid: 'organizers', text }),
+    delivered: (id: number) => void delivered.push(id),
   };
   const tools = (who: Who, ...confirmed: string[]) =>
     makeTools({ who, backend, hooks, confirmed: new Set(confirmed), organizerJids: new Set([ORG.jid]), team: TEAM });
-  return { tickets, sent, backend, hooks, tools };
+  return { tickets, sent, delivered, backend, hooks, tools };
 }
 
 test('voluntar: nu asignează, nu vede alți voluntari, tichetul lui merge în coada coordonatorilor', async () => {
@@ -66,6 +68,7 @@ test('voluntar: nu asignează, nu vede alți voluntari, tichetul lui merge în c
   assert.equal(row.reporter_jid, ANA.jid);
   // Coordonatorii află (cu numele voluntarului: ei au voie să-l vadă); niciun alt voluntar nu primește nimic.
   assert.deepEqual(w.sent.map((m) => m.jid), ['organizers']);
+  assert.deepEqual(w.delivered, []); // n-a fost dat nimănui: alerta „tichet nou” rămâne
   assert.match(w.sent[0].text, /^🆕 #WA-\d+ Gard căzut\nDe la voluntar: Ana Pop · Poarta 2 · prioritate mare/);
 });
 
@@ -239,6 +242,7 @@ test('coordonator: îi poate da un task altui coordonator (fără asignare în a
   await f.create_ticket({ title: 'Verifică generatorul', description: '', location: 'Scena 2', priority: 'high', assignee_id: 'staff:ruxandra-vlad' });
   assert.equal(w.tickets.at(-1)!.assignee_id, null);
   assert.equal(w.sent.at(-1)!.jid, '40700000010@s.whatsapp.net');
+  assert.deepEqual(w.delivered, [w.tickets.at(-1)!.id]); // dat lui Matei: nu mai merge și la ALERT_NUMBER
   assert.match(w.sent.at(-1)!.text, /Sarcină nouă de la coordonator.*Verifică generatorul/);
   await f.assign_ticket({ ticket_id: 'WA-1', assignee_id: 'staff:ruxandra-vlad' });
   assert.match(w.sent.at(-1)!.text, /#WA-1 Tichet 1/);

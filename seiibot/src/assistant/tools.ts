@@ -40,6 +40,8 @@ export type Hooks = {
   notify(jid: string, text: string): Promise<void>;
   /** Anunț pentru coordonatori (grupul de alerte sau, fără el, fiecare om din echipă). */
   notifyOrganizers(text: string): Promise<void>;
+  /** Tichetul a fost dat cuiva de bot: alerta „tichet nou” (TicketFeed) nu-l mai anunță o dată. */
+  delivered(ticketId: number): void;
 };
 
 export type ToolContext = {
@@ -186,6 +188,7 @@ export function makeTools(ctx: ToolContext): Fns {
   }
 
   async function sendTask(t: Ticket, to: Member): Promise<void> {
+    hooks.delivered(t.id);
     await hooks.notify(parseJidInput(to.whatsapp_jid!)!, taskText(t));
   }
 
@@ -228,7 +231,10 @@ export function makeTools(ctx: ToolContext): Fns {
         source: 'whatsapp',
       });
       if (to) await sendTask(t, to);
-      else if (org) await hooks.notify(org.jid, taskText(t));
+      else if (org) {
+        hooks.delivered(t.id);
+        await hooks.notify(org.jid, taskText(t));
+      }
       else if (!isOrg) {
         const loc = LOCATION.exec(t.description)?.[1] ?? '';
         await hooks.notifyOrganizers(`🆕 #${t.key} ${t.title}\nDe la voluntar: ${who.name} · ${loc} · prioritate ${PRIORITY_RO[t.priority] ?? t.priority}`);
@@ -243,6 +249,7 @@ export function makeTools(ctx: ToolContext): Fns {
       const x = await target(a.assignee_id);
       // Coordonatorii nu sunt membri în aplicația de tichete: primesc taskul pe WhatsApp, fără asignare acolo.
       if ('org' in x) {
+        hooks.delivered(t.id);
         await hooks.notify(x.org.jid, taskText(t));
         return view(t);
       }
