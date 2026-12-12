@@ -414,7 +414,7 @@ export function Ground({ scope, highlight, reserve, onCloseup }: { scope: string
       {size && <svg ref={svg} className="map" viewBox={`0 0 ${W} ${H}`} role="group" aria-label={`Map of ${d.festival.venue}`} aria-hidden={flying || undefined} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClickCapture={swallowDragClick} style={{ cursor: dragging ? 'grabbing' : undefined }}>
         <defs>
           <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <line x1="0" y1="0" x2="0" y2="7" stroke="#ff4f1a" strokeWidth="2" opacity=".6" />
+            <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" strokeWidth="2" opacity=".55" />
           </pattern>
         </defs>
         <g style={{ transform: `translate(${plan.tx}px, ${plan.ty}px) scale(${plan.k})`, transition: glide && !flying && !dragging ? 'transform 280ms cubic-bezier(.2,.8,.2,1)' : 'none' }}>
@@ -447,7 +447,7 @@ export function Ground({ scope, highlight, reserve, onCloseup }: { scope: string
               <g key={p.id} className={`poi${isSel('point', p.id) ? ' selected' : ''}`} transform={`translate(${p.x} ${p.y}) scale(${markScale}) translate(-9 -9)`} onClick={() => flyTo({ type: 'point', id: p.id })} onKeyDown={key('point', p.id)} tabIndex={0} role="button" aria-label={p.name}>
                 <title>{p.name}</title>
                 <rect width="18" height="18" fill="transparent" />
-                <Icon x={1} y={1} size={16} strokeWidth={1.75} color="#1d2433" />
+                <Icon x={1} y={1} size={16} strokeWidth={1.75} color="#ffffff" />
               </g>
             )
           })}
@@ -457,9 +457,9 @@ export function Ground({ scope, highlight, reserve, onCloseup }: { scope: string
               {uniqueSpots.map((s) => (
                 <line key={'t' + s.key} className={`tie${now - (fresh[s.i.id] ?? 0) < 3500 ? ' drawing' : ''}`} x1={s.x} y1={s.y} x2={hub.x} y2={hub.y} />
               ))}
-              <circle cx={hub.x} cy={hub.y} r="17" fill="none" stroke="#1d2433" strokeWidth="1.5" strokeDasharray="3 3" />
+              <circle cx={hub.x} cy={hub.y} r="17" fill="none" stroke="#ffffff" strokeWidth="1.5" strokeDasharray="3 3" />
               <text className="guess" x={hub.x + 26} y={hub.y + 5}>probably {hub.name}</text>
-              {uniqueSpots.filter((s) => Math.hypot(s.x - s.i.x, s.y - s.i.y) > 12).map((s) => <circle key={'s' + s.key} cx={s.x} cy={s.y} r="6" fill="#ff4f1a" />)}
+              {uniqueSpots.filter((s) => Math.hypot(s.x - s.i.x, s.y - s.i.y) > 12).map((s) => <circle key={'s' + s.key} cx={s.x} cy={s.y} r="6" fill="#ffffff" />)}
             </g>
           )}
 
@@ -476,17 +476,17 @@ export function Ground({ scope, highlight, reserve, onCloseup }: { scope: string
                 {stamped && !crit && <circle className="ring stamp" cx={i.x} cy={i.y} r={r + 2} key={`st${fresh[i.id] ?? i.createdAt}`} />}
                 {crit ? (
                   <>
-                    <circle cx={i.x} cy={i.y} r={r} fill="#ff4f1a" />
-                    {reportCount(i) > 1 && <text x={i.x} y={i.y + 6} textAnchor="middle" style={{ font: '800 17px var(--sign)', fill: '#1d2433', pointerEvents: 'none' }}>{reportCount(i)}</text>}
+                    <circle cx={i.x} cy={i.y} r={r} fill="#ffffff" />
+                    {reportCount(i) > 1 && <text x={i.x} y={i.y + 6} textAnchor="middle" style={{ font: '800 17px var(--sign)', fill: '#050505', pointerEvents: 'none' }}>{reportCount(i)}</text>}
                   </>
                 ) : i.priority === 'high' ? (
-                  <circle cx={i.x} cy={i.y} r={r} fill="#1d2433" />
+                  <circle cx={i.x} cy={i.y} r={r} fill="#ffffff" />
                 ) : i.priority === 'medium' ? (
-                  <circle cx={i.x} cy={i.y} r={r} fill="#ece8df" stroke="#1d2433" strokeWidth="2.5" />
+                  <circle cx={i.x} cy={i.y} r={r} fill="#050505" stroke="#ffffff" strokeWidth="2.5" />
                 ) : (
-                  <circle cx={i.x} cy={i.y} r={r} fill="#565d6d" />
+                  <circle cx={i.x} cy={i.y} r={r} fill="#a8a8a8" />
                 )}
-                {!i.assigneeId && <circle cx={i.x + r} cy={i.y - r} r="4.5" fill="#ff4f1a" stroke="#ece8df" strokeWidth="1.5" />}
+                {!i.assigneeId && <circle cx={i.x + r} cy={i.y - r} r="4.5" fill="#ffffff" stroke="#050505" strokeWidth="1.5" />}
                 </g>
               </g>
             )

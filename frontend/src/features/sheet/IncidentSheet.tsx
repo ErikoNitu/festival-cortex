@@ -143,7 +143,7 @@ export function IncidentSheet({ id }: { id: string }) {
           ))}
         </dd>
         <dt>When</dt>
-        <dd className="num">{clock(i.createdAt)}, {agoPhrase(i.createdAt, now)}{open && <span className={now > resolveBy ? 'on-paper-needs' : 'muted'}> · {now > resolveBy ? `${Math.round((now - resolveBy) / 60_000)} min past target` : `target ${clock(resolveBy)}`}</span>}</dd>
+        <dd className="num">{clock(i.createdAt)}, {agoPhrase(i.createdAt, now)}{open && <> · <span className={now > resolveBy ? 'on-paper-needs' : 'muted'}>{now > resolveBy ? `${Math.round((now - resolveBy) / 60_000)} min past target` : `target ${clock(resolveBy)}`}</span></>}</dd>
         <dt>Team</dt>
         <dd><Ref r={{ type: 'department', id: i.departmentId }} /></dd>
         <dt>Kind</dt>

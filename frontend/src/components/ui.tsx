@@ -25,7 +25,7 @@ export function Sev({ p, done, size = 18 }: { p: Priority; done?: boolean; size?
         <path d={`M${size * 0.2} ${c} l${size * 0.2} ${size * 0.22} l${size * 0.4} -${size * 0.45}`} fill="none" stroke="var(--done)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
       ) : p === 'critical' ? (
         <>
-          <circle cx={c} cy={c} r={c - 1} fill="none" stroke="var(--signal)" strokeWidth="1.5" />
+          <circle cx={c} cy={c} r={c - 1} fill="none" stroke="var(--signal)" strokeWidth="1.5" strokeDasharray="2.5 2" />
           <circle cx={c} cy={c} r={c - 4.5} fill="var(--signal)" />
         </>
       ) : p === 'high' ? (

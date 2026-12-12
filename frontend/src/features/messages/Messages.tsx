@@ -47,7 +47,7 @@ export function Messages() {
           {threads.map((t) => (
             <button key={t.p.id} role="listitem" className={`row${active?.id === t.p.id ? ' selected' : ''}`} onClick={() => navigate(`/messages/${t.p.id}`)} aria-current={active?.id === t.p.id || undefined}>
               <span style={{ minWidth: 0 }}>
-                <span style={{ fontWeight: 600, display: 'block' }}>{t.p.name}{t.needs && <span className="on-paper-needs"> · needs a reply</span>}</span>
+                <span style={{ fontWeight: 600, display: 'block' }}>{t.p.name}{t.needs && <> · <span className="on-paper-needs">needs a reply</span></>}</span>
                 <span className="c" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {t.last.direction === 'out' ? (t.last.authorId === 'cortex' ? 'Cortex: ' : 'You: ') : ''}{t.last.transcript ?? t.last.text}
                 </span>

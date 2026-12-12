@@ -241,11 +241,11 @@ export function AlertGlyph() {
 
 function SunnyFace() {
   return (
-    <svg width="44" height="44" viewBox="0 0 30 30" fill="none" stroke="#0078bf" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-      <circle cx="15" cy="15" r="7" fill="#fffdf6" />
+    <svg width="44" height="44" viewBox="0 0 30 30" fill="none" stroke="#050505" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <circle cx="15" cy="15" r="7" fill="#ffffff" />
       <path d="M15 2v3M15 25v3M2 15h3M25 15h3M6 6l2 2M22 22l2 2M24 6l-2 2M8 22l-2 2" />
-      <circle cx="12.6" cy="14" r=".7" fill="#0078bf" />
-      <circle cx="17.4" cy="14" r=".7" fill="#0078bf" />
+      <circle cx="12.6" cy="14" r=".7" fill="#050505" />
+      <circle cx="17.4" cy="14" r=".7" fill="#050505" />
       <path d="M12.5 17c1.4 1.3 3.6 1.3 5 0" />
     </svg>
   )

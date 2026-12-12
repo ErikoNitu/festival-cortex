@@ -35,7 +35,7 @@ export const LOOK = {
   bloom: [0.3, 0.25, 2.6] as const,
   saturation: 1.18,
   /** how visible neighbouring zones stay around the close-up */
-  context: 0.5,
+  context: 0.3,
   ground: { stage: '#9BD45C', food: '#F3E3B5', commercial: '#E8DDF7', camping: '#8FD06A', backstage: '#D6D2C8', entrance: '#F0E6D2', parking: '#C8CBD3', service: '#FFE7A8' } as Record<ZoneKind, string>,
   /** per kind of piece, the colours its varying parts take */
   palette: {
@@ -54,7 +54,8 @@ export const LOOK = {
   people: ['#2B2D42', '#FFD23F', '#3BCEAC', '#5E60CE', '#48BFE3', '#FF6FB5', '#F7F7F2'],
 }
 
-const PAPER = new THREE.Color('#ECE8DF')
+/** The page behind the close-up (DESIGN.md 3): the sky is solved to come out as this black. */
+const PAPER = new THREE.Color('#050505')
 
 /**
  * Quality tiers, stepped down when frames run over budget and back up when there is room:
