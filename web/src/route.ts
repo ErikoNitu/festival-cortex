@@ -1,7 +1,7 @@
 // The link is the state (DESIGN.md 7b): filters in the query, the open panel in the hash.
 //   ?coada=3&q=scena&cine=12&cat=tehnic&pri=urgent&f=triage   filters
 //   &v=backlog|toate   which statuses (active by default) · &proiect=4|fara · &eticheta=2 · &termen=intarziate|saptamana|fara
-//   #t12 a ticket · #nou a new ticket · #voluntari · #manageri · #cozi · #proiecte · #etichete
+//   #t12 a ticket · #nou a new ticket · #voluntari · #manageri · #cozi · #proiecte · #etichete · #mesaje (or #mesaje/staff:ana-pop)
 import { useSyncExternalStore } from 'react'
 import type { Priority } from './api'
 
@@ -26,7 +26,7 @@ export interface Filters {
   pri: Priority | ''
   f: Quick
 }
-export type Panel = { kind: 'ticket'; id: number } | { kind: 'new' } | { kind: 'team' } | { kind: 'managers' } | { kind: 'queues' } | { kind: 'projects' } | { kind: 'labels' } | { kind: 'none' }
+export type Panel = { kind: 'ticket'; id: number } | { kind: 'new' } | { kind: 'team' } | { kind: 'managers' } | { kind: 'queues' } | { kind: 'projects' } | { kind: 'labels' } | { kind: 'messages'; with: string } | { kind: 'none' }
 
 const EVENT = 'tichete:route'
 const subscribe = (l: () => void) => {
@@ -78,7 +78,9 @@ function parse(key: string) {
               ? { kind: 'projects' }
               : h === 'etichete'
                 ? { kind: 'labels' }
-                : { kind: 'none' }
+                : h === 'mesaje' || h.startsWith('mesaje/')
+                  ? { kind: 'messages', with: decodeURIComponent(h.slice('mesaje/'.length)) }
+                  : { kind: 'none' }
   const out = { filters, panel }
   cache.clear()
   cache.set(key, out)

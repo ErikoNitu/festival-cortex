@@ -144,3 +144,86 @@ def test_zone_is_resolved_from_the_twin_map(monkeypatch):
     assert octa.zone_for("bataie la poarta plaja") == "zone:gate-beach"  # longest alias wins
     assert octa.zone_for("nimic") == "unknown"
     assert octa.category_for("copil pierdut") == "lost-person" and octa.category_for("ceva") == "other"
+
+def fake_twin(monkeypatch, octa, events):
+    """A twin holding `events`, answering the two reads the messages sidebar makes."""
+    from urllib.parse import parse_qs, urlparse
+
+    def get(path):
+        q = {k: v[0] for k, v in parse_qs(urlparse(path).query).items()}
+        if path.startswith("/state/batch"):
+            ents = {}
+            for e in events:
+                ents.setdefault(e["entity"], {})[e["type"]] = e
+            return {"entities": ents}
+        return {"points": [e for e in events if e["entity"] == q["entity"] and e["type"] == q["type"] and e["time"] >= q["from"]]}
+
+    monkeypatch.setattr(octa, "_get", get)
+    octa._cache.update(at=0.0, since="", messages=[])
+
+
+def recent(minutes=1):
+    from datetime import datetime, timedelta, timezone
+
+    return (datetime.now(timezone.utc) - timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def test_messages_threads_private_chats_only(app, monkeypatch):
+    client, _, main = app
+    octa = main.octa
+    events = [
+        {"id": "01M9N74GB0P1TV29VE70RZ51A1", "type": "message.received", "entity": "staff:ana-pop", "time": recent(5),
+         "payload": {"chat_id": "staff:ana-pop", "kind": "audio", "text": "", "transcript": "ajung la scena", "sender_name": "Tavi"}},
+        {"id": "01M9N74GB0P1TV29VE70RZ51A2", "type": "message.received", "entity": "staff:selly", "time": recent(4),
+         "payload": {"chat_id": "1203@g.us", "kind": "text", "text": "în grup", "sender_name": "Alex"}},
+        {"id": "01M9N74GB0P1TV29VE70RZ51A3", "type": "outbound.message", "entity": "staff:ana-pop", "time": recent(3),
+         "payload": {"text": "mulțumim"}},
+        {"id": "01M9N74GB0P1TV29VE70RZ51A4", "type": "message.received", "entity": "contact:abc123", "time": recent(2),
+         "payload": {"chat_id": "contact:abc123", "kind": "text", "text": "salut", "sender_name": "Ion"}},
+        {"id": "01M9N74GB0P1TV29VE70RZ51A5", "type": "message.received", "entity": "staff:ana-pop", "time": "2020-01-01T00:00:00Z",
+         "payload": {"chat_id": "staff:ana-pop", "kind": "text", "text": "vechi"}},
+    ]
+    fake_twin(monkeypatch, octa, events)
+    r = client.get("/api/messages")
+    assert r.status_code == 200
+    body = r.json()
+    convs = {c["entity"]: c for c in body["conversations"]}
+    assert set(convs) == {"staff:ana-pop", "contact:abc123"}  # the group message and the old one are left out
+    ana = convs["staff:ana-pop"]
+    assert ana["name"] == "Octavian Stanescu"  # the team's name wins over the WhatsApp push name
+    assert [(m["direction"], m["text"], m["kind"]) for m in ana["messages"]] == [("in", "ajung la scena", "voice"), ("out", "mulțumim", "text")]
+    assert convs["contact:abc123"]["name"] == "Ion"
+    assert body["conversations"][0]["entity"] == "contact:abc123"  # newest first
+    assert "staff:selly" in {p["entity"] for p in body["people"]}
+    assert "staff:ana-pop" not in {p["entity"] for p in body["people"]}
+
+
+def test_send_message_publishes_outbound(app, monkeypatch):
+    client, _, main = app
+    posted = []
+    monkeypatch.setattr(main.octa, "post_now", lambda events: posted.extend(events))
+    r = client.post("/api/messages", json={"to": "staff:ana-pop", "text": "  vino la poarta nord "})
+    assert r.status_code == 201
+    assert r.json()["direction"] == "out" and r.json()["text"] == "vino la poarta nord"
+    (env,) = posted
+    assert env["type"] == "outbound.message" and env["entity"] == "staff:ana-pop" and env["source"] == "tickets"
+    assert env["payload"] == {"text": "vino la poarta nord", "author": "Șef Festival"}
+    assert client.post("/api/messages", json={"to": "zone:main-stage", "text": "x"}).status_code == 422
+
+
+def test_send_message_reports_twin_down(app, monkeypatch):
+    client, _, main = app
+
+    def down(events):
+        raise OSError("connection refused")
+
+    monkeypatch.setattr(main.octa, "post_now", down)
+    r = client.post("/api/messages", json={"to": "staff:ana-pop", "text": "salut"})
+    assert r.status_code == 502
+
+
+def test_messages_need_twin(app, monkeypatch):
+    client, _, main = app
+    monkeypatch.setenv("TWIN_URL", "")
+    assert client.get("/api/messages").status_code == 503
+    assert client.post("/api/messages", json={"to": "staff:ana-pop", "text": "x"}).status_code == 503

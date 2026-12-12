@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 import logging
 import os
 import sqlite3
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import List, Literal, Optional, Union
 
@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from . import ai, auth, db, mailer, octa
 
 logging.basicConfig(level=logging.INFO)
+log = logging.getLogger("tickets")
 
 INTAKE_TOKEN = os.environ.get("INTAKE_TOKEN", "")
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "").rstrip("/")
@@ -98,6 +99,11 @@ def login_page():
 @app.get("/invite")
 def invite_page():
     return page("invite.html")
+
+
+@app.get("/favicon.svg")
+def favicon():
+    return FileResponse(STATIC / "favicon.svg", media_type="image/svg+xml", headers={"Cache-Control": "max-age=86400"})
 
 
 if (STATIC / "assets").is_dir():
@@ -557,3 +563,65 @@ def patch_volunteer(volunteer_id: int, body: VolunteerPatch, user: dict = Manage
     if not row:
         raise HTTPException(404, "Nu există voluntarul.")
     return dict(row)
+
+
+# ---------- messages: private WhatsApp conversations, through the twin (managers only) ----------
+
+MESSAGE_DAYS = 3
+
+
+class MessageIn(BaseModel):
+    to: str = Field(pattern=octa.ENTITY_RE.pattern)
+    text: str = Field(min_length=1, max_length=2000)
+
+
+def require_twin() -> None:
+    if not octa.enabled():
+        raise HTTPException(503, "Mesajele vin din twin, iar TWIN_URL nu e setat pe server.")
+
+
+def known_names() -> dict:
+    """staff:* -> name: the WhatsApp team first, then volunteers on the board."""
+    with db.connect() as conn:
+        names = {r["staff_id"]: r["name"] for r in conn.execute("SELECT staff_id, name FROM members WHERE staff_id IS NOT NULL")}
+    return {**names, **octa.TEAM}
+
+
+@app.get("/api/messages")
+def messages(user: dict = Manager):
+    require_twin()
+    since = (datetime.now(timezone.utc) - timedelta(days=MESSAGE_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        lines = octa.messages_since(since)
+    except Exception as exc:
+        log.warning("could not read messages from the twin: %s", exc)
+        raise HTTPException(502, "Twin-ul nu răspunde.")
+    names = known_names()
+    threads: dict = {}
+    for m in lines:
+        t = threads.setdefault(m["entity"], {"entity": m["entity"], "name": "", "messages": []})
+        t["messages"].append(m)
+        if m["direction"] == "in" and m.get("sender_name") and not t["name"]:
+            t["name"] = m["sender_name"]
+    for t in threads.values():
+        t["name"] = names.get(t["entity"]) or t["name"] or ("Contact WhatsApp" if t["entity"].startswith("contact:") else t["entity"])
+        t["last_at"] = t["messages"][-1]["time"]
+    conversations = sorted(threads.values(), key=lambda t: t["last_at"], reverse=True)
+    people = [{"entity": e, "name": n} for e, n in octa.TEAM.items() if e not in threads]
+    return {"conversations": conversations, "people": people, "days": MESSAGE_DAYS}
+
+
+@app.post("/api/messages", status_code=201)
+def send_message(body: MessageIn, user: dict = Manager):
+    require_twin()
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(422, "Mesajul e gol.")
+    env = octa.envelope("outbound.message", body.to, {"text": text, "author": user["name"]})
+    try:
+        octa.post_now([env])
+    except Exception as exc:
+        log.warning("could not send a message through the twin: %s", exc)
+        raise HTTPException(502, "Twin-ul nu răspunde; mesajul nu a plecat.")
+    octa._cache["at"] = 0.0  # the sender sees it at the next read
+    return octa.to_message(env)
