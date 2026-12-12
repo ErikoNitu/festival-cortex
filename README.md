@@ -23,7 +23,7 @@ La prima pornire se creează `.venv` și `.env`. În `.env` setează:
 - `INTAKE_TOKEN`: secretul pe care botul îl trimite la `/api/intake`.
 - `PUBLIC_URL`: adresa la care se deschide aplicația. Apare în linkurile de invitație; cu `https://`, cookie-ul de login devine Secure.
 - AI-ul care face tichetul din mesaj: `OPENROUTER_API_KEY` (același tip de cheie ca la bot; modelul
-  se schimbă din `OPENROUTER_MODEL`, implicit `anthropic/claude-haiku-5.5`), sau Claude direct, prin
+  se schimbă din `OPENROUTER_MODEL`, implicit `deepseek/deepseek-v4-flash`), sau Claude direct, prin
   `ANTHROPIC_API_KEY` sau `ant auth login`. Dacă e setată cheia OpenRouter, se folosește ea.
   Fără nicio cheie, aplicația merge în continuare: prima linie din mesaj devine titlul.
 - `SMTP_*` pentru emailurile de invitație. Fără ele, aplicația îi arată managerului linkul de invitație, ca să-l trimită el.
