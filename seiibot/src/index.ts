@@ -371,7 +371,8 @@ async function near(location: string): Promise<Near> {
   const jidOf = (m: { whatsapp_jid: string | null }) => (m.whatsapp_jid ? parseJidInput(m.whatsapp_jid) : null);
   return {
     eta: (m) => {
-      const z = jidOf(m) && presence.zone(jidOf(m)!);
+      // unde a spus că e (proaspăt); altfel zona lui de bază din profil
+      const z = (jidOf(m) && presence.zone(jidOf(m)!)) || m.profile?.home_zone;
       return z ? eta[z] : undefined;
     },
     away: (m) => Boolean(jidOf(m) && presence.away(jidOf(m)!)),
