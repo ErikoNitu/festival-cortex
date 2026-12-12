@@ -7,6 +7,8 @@ Only active in the **hackathon şeii** group (`GROUP_JID=120363431914687088@g.us
 
 Commands so far: `/ping` (replies pong), `/whoami` (replies in the group with your JID/LID).
 
+In private chats it is the **ticket assistant** for organizers and volunteers: see [docs/assistant.md](docs/assistant.md).
+
 ## Deploy
 ```sh
 ./deploy/deploy.sh          # build + copy to CT 102 + npm ci + restart
