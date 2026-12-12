@@ -3,6 +3,7 @@ import path from 'node:path';
 import makeWASocket, {
   Browsers,
   DisconnectReason,
+  downloadMediaMessage,
   fetchLatestBaileysVersion,
   fetchLatestWaWebVersion,
   makeCacheableSignalKeyStore,
@@ -12,13 +13,14 @@ import makeWASocket, {
 import type { WAMessage, WASocket } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import qrcode from 'qrcode-terminal';
-import { AREAS, ask, buildMessages, classifyArea, classifyTicket, isForBot, stripMention, type Area, type Line } from './ai.js';
+import { AREAS, ask, buildMessages, classifyArea, classifyTicket, isForBot, stripMention, transcribe, type Area, type Line } from './ai.js';
 import { config } from './config.js';
 import { isLid, isPn, normJid } from './jid.js';
 import { Sender } from './sender.js';
 import { TICKET_USAGE, createTicket, parseTicketCommand } from './tickets.js';
 import { HealthWatch, outageAlert, ticketAlert } from './alerts.js';
 import { TicketFeed } from './ticketfeed.js';
+import { Phones, TwinClient, envelope, parseAck, taskMessage, type Envelope } from './twin.js';
 
 /** Cod de ieșire pentru `loggedOut`; unitatea systemd îl are în `RestartPreventExitStatus`. */
 const EXIT_LOGGED_OUT = 78;
@@ -57,7 +59,7 @@ function messageText(message: WAMessage['message']): string {
 
 function contextInfo(message: WAMessage['message']) {
   const c = normalizeMessageContent(message);
-  return c?.extendedTextMessage?.contextInfo ?? c?.imageMessage?.contextInfo ?? c?.videoMessage?.contextInfo;
+  return c?.extendedTextMessage?.contextInfo ?? c?.imageMessage?.contextInfo ?? c?.videoMessage?.contextInfo ?? c?.audioMessage?.contextInfo;
 }
 
 const ownIds = (): string[] => [sock?.user?.id, sock?.user?.lid].map(normJid).filter(Boolean);
@@ -80,7 +82,7 @@ const remember = (chat: string, line: Line): void => {
 let members = { at: 0, ids: new Set<string>() };
 /** Poate scrie botului în privat: e pe lista de numere permise (echipa, responsabilii) sau e membru al grupului. */
 async function isMember(ids: string[]): Promise<boolean> {
-  const allowed = new Set([...config.allowedJids, ...Object.values(config.routes), config.alertJid].filter(Boolean));
+  const allowed = new Set([...config.allowedJids, ...Object.values(config.routes), config.alertJid, ...phones.byJid.keys()].filter(Boolean));
   if (ids.some((id) => allowed.has(id))) return true;
   if (Date.now() - members.at > 5 * 60_000 && sock) {
     try {
@@ -228,6 +230,88 @@ if (config.alertJid && config.ticketsToken) {
   }, 60_000);
 }
 
+// ── Twin ─────────────────────────────────────────────────────────────────────────────
+const twin = config.twinUrl ? new TwinClient(config.twinUrl) : undefined;
+let phones = Phones.load(config.phonesFile);
+// Task-urile trimise: mesajul WhatsApp -> task, și ultimul task al fiecărui om (pentru răspunsuri fără reply).
+const taskByMsg = new Map<string, string>();
+const lastTask = new Map<string, { task: string; at: number }>();
+const TASK_REPLY_MS = 2 * 60 * 60_000;
+
+/** Task-ul la care răspunde mesajul: reply direct la mesajul cu task-ul, sau ultimul task primit în ultimele 2 ore. */
+function repliedTask(msg: WAMessage, entity: string): string | undefined {
+  const quoted = contextInfo(msg.message)?.stanzaId;
+  if (quoted && taskByMsg.has(quoted)) return taskByMsg.get(quoted);
+  const last = lastTask.get(entity);
+  return last && Date.now() - last.at < TASK_REPLY_MS ? last.task : undefined;
+}
+
+async function publishMessage(
+  msg: WAMessage, chat: string, isGroup: boolean, who: { entity: string; known: boolean },
+  text: string, transcript: string, isVoice: boolean, replyTo: string | undefined,
+): Promise<void> {
+  if (!twin || (!text && !isVoice)) return;
+  const staff = who.known ? await twin.staff(who.entity).catch(() => undefined) : undefined;
+  const at = typeof msg.messageTimestamp === 'number' ? new Date(msg.messageTimestamp * 1000) : new Date();
+  await twin.publish(
+    envelope('message.received', who.entity, {
+      message_id: msg.key.id ?? '',
+      // Numărul nu iese din bot: în privat, chat_id = entitatea; în grup, id-ul grupului.
+      chat_id: isGroup ? chat : who.entity,
+      kind: isVoice ? 'audio' : 'text',
+      text: isVoice ? '' : text,
+      ...(transcript ? { transcript } : {}),
+      media: isVoice ? [{ kind: 'audio', mime: 'audio/ogg' }] : [],
+      role: staff?.role ?? (who.known ? 'staff' : 'unknown'),
+      ...(staff?.authority ? { authority: staff.authority } : {}),
+      lang: 'ro',
+      reply_to: replyTo ?? null,
+      sender_name: msg.pushName || '',
+    }, at),
+  );
+}
+
+async function acknowledge(msg: WAMessage, chat: string, task: string, by: string, ack: { accepted: boolean; eta_min?: number }): Promise<void> {
+  await twin!.publish(envelope('task.acknowledged', task, { by, accepted: ack.accepted, ...(ack.eta_min !== undefined ? { eta_min: ack.eta_min } : {}) }));
+  lastTask.delete(by); // un singur răspuns pe task; altfel orice „ok” de mai târziu ar fi luat drept confirmare
+  log.info({ task, accepted: ack.accepted, eta: ack.eta_min }, 'task confirmat');
+  await sender.send(chat, { text: ack.accepted ? `👍 Am transmis coordonatorului${ack.eta_min !== undefined ? `: ajungi în ${ack.eta_min} min` : ''}.` : '👌 Am transmis că nu poți. Coordonatorul trimite pe altcineva.' }, { quoted: msg });
+}
+
+/** Evenimente din twin: task-uri și mesaje de trimis pe WhatsApp, doar oamenilor din harta de telefoane. */
+async function onTwinEvent(e: Envelope): Promise<void> {
+  if (e.scenario !== 'live') return;
+  if (e.type === 'task.assigned') {
+    const assignee = typeof e.payload.assignee === 'string' ? e.payload.assignee : '';
+    const jid = phones.byStaff.get(assignee);
+    if (!jid) return void log.info({ task: e.entity, assignee }, 'task pentru cineva fără telefon în hartă');
+    const incident = typeof e.payload.incident === 'string' ? e.payload.incident : '';
+    const where = incident ? await twin!.incident(incident).catch(() => ({})) : {};
+    const sent = await sender.send(jid, { text: taskMessage(e.payload, where) });
+    if (!sent?.key.id) return void log.error({ task: e.entity }, 'task netrimis pe WhatsApp');
+    taskByMsg.set(sent.key.id, e.entity);
+    lastTask.set(assignee, { task: e.entity, at: Date.now() });
+    log.info({ task: e.entity, assignee }, 'task trimis pe WhatsApp');
+  } else if (e.type === 'outbound.message') {
+    const jid = phones.byStaff.get(e.entity) ?? phones.contacts.get(e.entity);
+    const text = typeof e.payload.text === 'string' ? e.payload.text.trim() : '';
+    if (!jid || !text) return void log.info({ entity: e.entity }, 'outbound.message fără telefon în hartă sau fără text');
+    await sender.send(jid, { text });
+    log.info({ entity: e.entity }, 'mesaj din twin trimis pe WhatsApp');
+  }
+}
+
+if (twin) {
+  log.info({ url: config.twinUrl, people: phones.byStaff.size }, 'twin activ');
+  // Harta de telefoane se poate schimba fără restart.
+  fs.watchFile(config.phonesFile, { interval: 10_000 }, () => {
+    phones = Phones.load(config.phonesFile);
+    log.info({ people: phones.byStaff.size }, 'harta de telefoane reîncărcată');
+  });
+  twin.subscribe(['task.assigned', 'outbound.message'], (e) => void safe('twin event', onTwinEvent)(e), (up, err) =>
+    up ? log.info('twin: abonat la task-uri') : log.warn({ err }, 'twin: conexiune pierdută, reîncerc'));
+}
+
 const AUTO_TICKET_P = 0.8;
 
 /** Mesaj text obișnuit: dacă pare o cerere/problemă face tichet; altfel, dacă botul e întrebat, răspunde cu AI. */
@@ -265,8 +349,33 @@ async function onMessage(msg: WAMessage): Promise<void> {
     if (msg.key.fromMe || !(isPn(chat) || isLid(chat)) || !(await isMember(ids))) return;
   }
 
-  const text = messageText(msg.message);
+  // Mesaj vocal: îl transcriem și îl tratăm mai departe ca text (tichete, AI, twin).
+  const voice = normalizeMessageContent(msg.message)?.audioMessage;
+  let transcript = '';
+  if (voice && config.openrouterKey && budgetLeft()) {
+    try {
+      const audio = await downloadMediaMessage(msg, 'buffer', {});
+      const r = await transcribe(config.openrouterKey, config.transcribeModels, audio, 'ogg');
+      spent.usd += r.cost;
+      transcript = r.text;
+      log.info({ model: r.model, seconds: voice.seconds, cost: r.cost }, 'mesaj vocal transcris');
+    } catch (err) {
+      log.warn({ err: (err as Error).message }, 'transcriere eșuată');
+    }
+  }
+  const text = messageText(msg.message) || transcript;
   if (text) remember(chat, { name: msg.pushName || 'cineva', text });
+
+  // Twin: fiecare mesaj devine message.received; răspunsul la un task devine și task.acknowledged.
+  const who = phones.entityFor(ids);
+  const taskId = repliedTask(msg, who.entity);
+  const ack = taskId ? parseAck(text) : null;
+  // reply_to doar pe un răspuns la task; restul mesajelor sunt rapoarte sau întrebări noi.
+  if (twin) void safe('twin publish', publishMessage)(msg, chat, isGroup, who, text, transcript, Boolean(voice), ack ? taskId : undefined);
+  if (twin && taskId && ack) {
+    void safe('task ack', acknowledge)(msg, chat, taskId, who.entity, ack);
+    return; // „ajung în 3 minute” nu e cerere de tichet sau întrebare pentru AI
+  }
 
   const command = text.split(/\s+/)[0]?.toLowerCase();
   const ticket = parseTicketCommand(text, quotedText(msg.message));

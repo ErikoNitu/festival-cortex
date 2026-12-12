@@ -8,7 +8,7 @@ testele SeiiBot (`npm run check`), testele aplicației de tichete (`pytest`), bu
 | Server | Ce rulează | Se actualizează când se schimbă |
 |---|---|---|
 | CT 102 `seiibot` (pve1, 10.10.0.12) | SeiiBot (`/opt/seiibot`) și aplicația de tichete (`/opt/tickets`, :8000, hack.alexmicu.site) | `seiibot/`; `app/`, `tests/`, `requirements*` |
-| CT 103 `octa` (pve1, 10.10.0.13) | aplicația Octa: `frontend/` în Docker, pe **:6767** | `frontend/` |
+| CT 103 `octa` (pve1, 10.10.0.13) | aplicația Octa: `frontend/` în Docker, pe **:6767**; twin-ul (`twin/`) în Docker, pe **:8000**, și sub `/twin/` pe același domeniu | `frontend/`; `twin/`, `contracts/`, `data/` |
 
 Pentru fiecare: întâi testele (la aplicație, build-ul imaginii, care include typecheck-ul), apoi înlocuiește codul și repornește **doar** serviciul schimbat.
 Dacă ceva pică, producția rămâne cum era și commitul nu se reîncearcă până nu vine altul. Un commit doar cu docs nu repornește nimic.
@@ -48,5 +48,7 @@ Rețeaua `lan10` are MTU 1450, deci în `/etc/docker/daemon.json`: `{"mtu": 1450
 | Oprește deploy-ul automat | `systemctl disable --now festival-update.timer` |
 | Commitul aflat acum în producție | `cat /var/lib/festival-update/deployed` |
 | Aplicația Octa: starea containerului | `docker ps`, `docker logs octa-frontend` |
+| Twin: starea și evenimentele | `docker logs twin`, `curl localhost:8000/health`; datele sunt în volumul `twin-data` |
+| SeiiBot ↔ twin | `/opt/seiibot/.env`: `TWIN_URL=http://10.10.0.13:8000`; telefoanele în `/opt/seiibot/data/phones.local.yaml` (`staff:id: 07…`, în afara git-ului, se reîncarcă singur) |
 
 Deploy-ul manual de pe laptop (`seiibot/deploy/deploy.sh`) merge în continuare, dar următorul commit din `main` îl suprascrie.
