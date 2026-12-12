@@ -129,7 +129,33 @@ const qs = (p: Record<string, string | undefined>) =>
     .map(([k, v]) => `${k}=${encodeURIComponent(v!)}`)
     .join('&')
 
+export interface InventoryRow {
+  id: string
+  group: 'asset' | 'item'
+  kind: string
+  name: string
+  zone?: string | null
+  zone_name?: string | null
+  department?: string | null
+  quantity?: number | null
+  unit?: string | null
+  attrs?: Record<string, unknown>
+  order_by?: string | null
+  cost_now_eur?: number | null
+  cost_late_eur?: number | null
+  savings_eur?: number | null
+  lead_time_days?: number | null
+  rationale?: string | null
+  source?: string | null
+}
+export interface InventoryResponse {
+  total: number
+  rows: InventoryRow[]
+  facets: Record<'group' | 'kind' | 'zone' | 'department', Record<string, number>>
+}
+
 export const twin = {
+  inventory: (p: Record<string, string | undefined>) => get<InventoryResponse>(`/twin/inventory?${qs(p)}`),
   health: () => get<{ ok: boolean }>('/twin/health'),
   map: () => get<TwinMap>('/twin/map'),
   registry: () => get<{ types: RegistryType[] }>('/twin/registry'),
