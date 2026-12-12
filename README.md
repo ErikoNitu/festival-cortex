@@ -20,6 +20,24 @@ La prima pornire se creează `.venv` și `.env`. În `.env` setează:
 
 Apoi deschide pagina, apasă **Echipa** și adaugă oamenii. Fără membri activi, tichetele rămân neasignate.
 
+## Board-ul (`web/`)
+
+Pagina servită la `/` e construită din `web/` (React + Vite + TypeScript). Build-ul e deja în `app/static/`,
+deci `./start.sh` merge fără Node. Designul și regulile de UX sunt în [`web/DESIGN.md`](web/DESIGN.md).
+
+Ca să lucrezi pe el (Node 22):
+
+```bash
+./start.sh                      # API-ul pe :8000
+cd web && npm install && npm run dev   # board-ul pe http://localhost:5174, cu /api trimis la :8000
+npm run build                   # scrie build-ul în app/static/ (comite-l împreună cu sursele)
+```
+
+Ce face, pe scurt: un rând pe tichet (Nr · Ce · Cine · Stare · De când), grupate pe stări; starea se
+schimbă dintr-un clic pe cuvântul ei, cu *Anulează*; căutare (`/`) și filtre păstrate în link; „Cine ești?”
+o dată pe dispozitiv pentru *Ale mele* și *Iau eu*; `/#t12` deschide direct tichetul 12 (linkul din
+răspunsul botului); se actualizează singur la 8 secunde. Scurtături: `?` în pagină.
+
 ## API
 
 | Metodă | Cale | Ce face |
