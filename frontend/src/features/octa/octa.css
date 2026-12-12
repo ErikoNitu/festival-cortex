@@ -408,3 +408,7 @@
 .o3d-note { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--ink-2); font-size: 14px; }
 .o3d-toggle { position: absolute; right: 14px; top: 14px; min-width: 44px; justify-content: center; font-weight: 700; }
 .o3d-toggle[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+
+.o3d-marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.omap svg.o3d-mark { position: absolute; left: 0; top: 0; width: 120px; height: 120px; overflow: visible; pointer-events: none; cursor: auto; background: none; box-shadow: none; border: 0; outline: 0; padding: 0; border-radius: 0; } /* not the plan svg's 100% nor the app's .count chip */
+.o3d-mark .pin-shape, .o3d-mark .hit, .o3d-mark .pin-count { pointer-events: auto; cursor: pointer; }
