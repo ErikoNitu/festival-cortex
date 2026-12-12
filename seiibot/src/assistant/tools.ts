@@ -88,6 +88,21 @@ declare const festival: {
   find_available_volunteers(args?: { location?: string; role?: string }): Promise<Volunteer[]>;
 };`;
 
+/** Mesajul pentru voluntar: doar ce îi trebuie ca să facă sarcina; cine a cerut-o e „coordonatorul”. */
+export function taskText(t: Ticket): string {
+  const loc = LOCATION.exec(t.description)?.[1];
+  const desc = t.description.replace(LOCATION, '').trim();
+  return [
+    `📋 *Sarcină nouă de la coordonator*: #${t.key} ${t.title}`,
+    ...(desc ? [desc] : []),
+    ...(loc ? [`Unde: ${loc}`] : []),
+    `Prioritate: ${PRIORITY_RO[t.priority] ?? t.priority}`,
+    ...(t.due_date ? [`Termen: ${t.due_date}`] : []),
+    '',
+    'Scrie-mi aici când e gata sau dacă ai o problemă.',
+  ].join('\n');
+}
+
 /** Erori cu mesaj pentru model: spune ce să-i răspundă omului, fără să dezvăluie altceva. */
 class Refused extends Error {}
 
@@ -168,21 +183,6 @@ export function makeTools(ctx: ToolContext): Fns {
           'Cere-i coordonatorului să reformuleze sarcina fără ele; nu trimite nimic până atunci.',
       );
     }
-  }
-
-  /** Mesajul pentru voluntar: doar ce îi trebuie ca să facă sarcina; cine a cerut-o e „coordonatorul”. */
-  function taskText(t: Ticket): string {
-    const loc = LOCATION.exec(t.description)?.[1];
-    const desc = t.description.replace(LOCATION, '').trim();
-    return [
-      `📋 *Sarcină nouă de la coordonator*: #${t.key} ${t.title}`,
-      ...(desc ? [desc] : []),
-      ...(loc ? [`Unde: ${loc}`] : []),
-      `Prioritate: ${PRIORITY_RO[t.priority] ?? t.priority}`,
-      ...(t.due_date ? [`Termen: ${t.due_date}`] : []),
-      '',
-      'Scrie-mi aici când e gata sau dacă ai o problemă.',
-    ].join('\n');
   }
 
   async function sendTask(t: Ticket, to: Member): Promise<void> {
