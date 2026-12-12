@@ -30,7 +30,18 @@ jobs:
           python-version: '3.13'
           cache: pip
       - run: pip install -r requirements-dev.txt
-      - run: python -m pytest -q
+      - run: python -m pytest -q tests
+
+  twin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -e contracts/py -e 'twin[dev]'
+      - run: python -m pytest -q twin contracts/py
 
   deploy-script:
     runs-on: ubuntu-latest

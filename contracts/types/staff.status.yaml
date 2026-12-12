@@ -1,0 +1,17 @@
+type: staff.status
+version: 1
+owner: brain
+entity_kind: staff
+description: Disponibilitatea unei persoane. Brain o publica live; twin o publica
+  in simulare (sursa twin).
+payload:
+  available:
+    type: boolean
+    required: true
+  zone:
+    type: string
+  note:
+    type: string
+display:
+  layer: points
+  value: available

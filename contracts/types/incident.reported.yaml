@@ -1,0 +1,38 @@
+type: incident.reported
+version: 1
+owner: brain
+entity_kind: incident
+description: Incident raportat (WhatsApp sau frontend).
+payload:
+  zone:
+    type: string
+    required: true
+  category:
+    type: string
+    enum:
+    - medical
+    - security
+    - crowd
+    - fire
+    - technical
+    - lost-person
+    - info
+    - other
+    required: true
+  severity:
+    type: integer
+    min: 1
+    max: 5
+    required: true
+  description:
+    type: string
+    required: true
+  reporter:
+    type: string
+    required: true
+  evidence:
+    type: array
+    items: string
+display:
+  layer: points
+  value: severity

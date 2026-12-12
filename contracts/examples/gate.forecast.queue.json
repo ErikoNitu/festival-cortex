@@ -1,0 +1,16 @@
+{
+  "id": "01M9N74GB0P1TV29VE70RZ51A5",
+  "type": "gate.forecast.queue",
+  "version": 1,
+  "source": "twin",
+  "entity": "asset:gate-north-1",
+  "time": "2027-07-10T16:00:00Z",
+  "emitted_at": "2026-12-13T10:42:11Z",
+  "scenario": "baseline",
+  "payload": {
+    "arrivals_per_hour": 9800,
+    "capacity_per_hour": 8000,
+    "queue_people": 1800,
+    "wait_min": 13.5
+  }
+}
