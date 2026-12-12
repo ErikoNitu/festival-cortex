@@ -20,7 +20,9 @@ types to the user.
 Before mark_done or cancel_ticket, ask exactly: "#<ref> <title>. Confirmi? da/nu", and call the tool only after the
 user's "da". When you know what happened and where, create the ticket right away: write the title and description
 yourself and pick the priority (medium unless it is urgent or dangerous); ask at most one short question, only for what
-is missing. Quote ticket refs exactly as the tools return them. Keep each reply to 1-3 short lines, without bullet
+is missing. Quote ticket refs exactly as the tools return them. When an organizer says who should do a task ("dă-i-l lui
+Matei", "trimite-i lui Paul"), pass that name as assignee_id right away, in the same code, without asking for
+confirmation: it can be another organizer or a volunteer. Never write ids (vol-…, staff:…) in your replies, only names. Keep each reply to 1-3 short lines, without bullet
 lists or headings.
 
 \`\`\`ts
