@@ -7,7 +7,7 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/bin" "$T/state" "$T/units" "$T/bot" "$T/tickets/.venv/bin"
 LOG=$T/log
 for c in npm systemctl docker; do
-  printf '#!/bin/sh\necho "%s $*" >>%s\n[ "%s $1" = "npm run" ] && [ -n "${FAIL_TESTS:-}" ] && exit 1\n[ "%s $1" = "docker build" ] && [ -n "${FAIL_TESTS:-}" ] && exit 1\nexit 0\n' "$c" "$LOG" "$c" "$c" >"$T/bin/$c"
+  printf '#!/bin/sh\necho "%s $*" >>%s\n[ "%s $1" = "npm run" ] && [ -n "${FAIL_TESTS:-}" ] && exit 1\n[ "%s $1" = "docker build" ] && [ -n "${FAIL_TESTS:-}" ] && exit 1\n[ "%s $1 $2" = "docker container inspect" ] && [ "$3" = "${MISSING:-}" ] && exit 1\nexit 0\n' "$c" "$LOG" "$c" "$c" "$c" >"$T/bin/$c"
 done
 # python3 -m venv DIR -> DIR/bin/{pip,python} care doar loghează; restul (health check) reușește.
 cat >"$T/bin/python3" <<'STUB'
@@ -58,7 +58,9 @@ if FAIL_TESTS=1 run >/dev/null; then echo "FAIL: trebuia să iasă cu eroare"; e
 hasnt 'docker run'; ok "build aplicație picat: containerul vechi rămâne"
 echo f4 >frontend/x; commit frontend-reparat; run >/dev/null; has 'docker run'; ok "commit reparat: aplicația se deployează"
 
-echo d >README.md; commit docs; run >/dev/null; hasnt 'systemctl restart'; hasnt 'docker'; ok "doar docs: nu face nimic"
+echo d >README.md; commit docs; run >/dev/null; hasnt 'systemctl restart'; hasnt 'docker build'; hasnt 'docker run'; ok "doar docs: nu face nimic"
+echo d2 >README.md; commit docs-2; MISSING=models run >/dev/null; has 'name models'; hasnt 'name twin'; hasnt 'name octa-frontend'
+ok "container lipsă (componentă nouă): se deployează chiar fără fișiere schimbate"
 
 echo v2 >seiibot/dist/index.js; commit bot-stricat
 if FAIL_TESTS=1 run >/dev/null; then echo "FAIL: trebuia să iasă cu eroare"; exit 1; fi
