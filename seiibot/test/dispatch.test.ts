@@ -158,7 +158,7 @@ test('followups: „preiau” oprește urmărirea; „nu pot” trece imediat la
   w.f.done(12);
   await wait(40);
   assert.equal(w.ticket.assignee_id, 1);
-  assert.deepEqual(w.sent, []);
+  assert.equal(w.sent.length, 0);
 
   w.f.watch(w.ticket, w.members[0], { location: '', area: 'altele' }, SENDER);
   assert.equal(await w.f.declined(12), true);
@@ -174,5 +174,5 @@ test('followups: dacă un coordonator l-a dat între timp altcuiva sau e preluat
   w.ticket.status = 'in_progress';
   await wait(40);
   assert.equal(w.ticket.assignee_id, 1);
-  assert.deepEqual(w.sent, []);
+  assert.equal(w.sent.length, 0);
 });
