@@ -153,8 +153,26 @@ function allowed(key: string): boolean {
   return true;
 }
 
-/** Tichete pe care botul le-a trimis deja cuiva; TicketFeed le sare. */
-const delivered = new Set<number>();
+/** Tichete pe care botul le-a trimis deja cuiva; TicketFeed le sare. Într-un fișier, ca să treacă de un restart. */
+const deliveredFile = path.join(config.dataDir, 'delivered-tickets.json');
+const delivered = new Set<number>(readDelivered());
+function readDelivered(): number[] {
+  try {
+    const ids = JSON.parse(fs.readFileSync(deliveredFile, 'utf8')) as unknown;
+    return Array.isArray(ids) ? ids.filter((x): x is number => Number.isInteger(x)) : [];
+  } catch {
+    return []; // prima pornire sau fișier stricat: în cel mai rău caz o alertă în plus
+  }
+}
+function markDelivered(id: number, on: boolean): void {
+  if (on) delivered.add(id);
+  else delivered.delete(id);
+  try {
+    fs.writeFileSync(deliveredFile, JSON.stringify([...delivered]));
+  } catch (err) {
+    log.warn({ err: (err as Error).message }, 'nu pot salva tichetele livrate');
+  }
+}
 
 /** Echipa din harta de telefoane (organizatorii), cu numele din comentarii. */
 function team(): { name: string; jid: string }[] {
@@ -201,7 +219,7 @@ async function assist(msg: WAMessage, chat: string, text: string, who: Who | nul
       tools: {
         who,
         backend: directory.backend(),
-        hooks: { notify: async (jid, t) => void (await sender.send(jid, { text: t })), notifyOrganizers, delivered: (id) => delivered.add(id) },
+        hooks: { notify: async (jid, t) => void (await sender.send(jid, { text: t })), notifyOrganizers, delivered: (id) => markDelivered(id, true) },
         organizerJids: directory.organizerJids(),
         team: directory.team(),
       },
@@ -273,8 +291,9 @@ if (config.alertJid && config.ticketsBotEmail && config.ticketsBotPassword) {
     (async () => {
       for (const t of await feed.fresh()) {
         // Dat deja cuiva de bot (asistent sau grup): nu-l mai anunțăm și la ALERT_NUMBER.
-        if (delivered.delete(t.id)) {
+        if (delivered.has(t.id)) {
           feed.markSeen(t.id);
+          markDelivered(t.id, false);
           continue;
         }
         // Încadrare pe arie -> responsabilul ei; la eroare sau „altele”, destinatarul implicit.
@@ -418,7 +437,7 @@ async function autoTicket(msg: WAMessage, chat: string, text: string, ids: strin
     if (!takeTurn(ids[0] || 'owner')) return; // aceeași persoană a mai cerut ceva acum câteva secunde
     if (!dispatching) return void (await fileTicket(msg, chat, clean, ids, history, true));
     const { ticket, sentTo } = await dispatch(
-      { backend: directory.backend(), notify: async (jid, body) => void (await sender.send(jid, { text: body })), coordinators, organizers, delivered: (id) => delivered.add(id) },
+      { backend: directory.backend(), notify: async (jid, body) => void (await sender.send(jid, { text: body })), coordinators, organizers, delivered: (id) => markDelivered(id, true) },
       t,
       { name: msg.pushName || 'cineva', jid: ids.find(isPn) ?? ids[0] ?? '', ids },
     );
