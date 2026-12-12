@@ -1,5 +1,6 @@
 """SQLite storage: managers, volunteers, queues, projects, labels, tickets."""
 
+import json
 import os
 import re
 import sqlite3
@@ -116,6 +117,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS tickets_incident ON tickets(incident_id);
 CREATE INDEX IF NOT EXISTS tickets_task ON tickets(task_id);
 """
 
+# v5: what a volunteer can do (JSON, see app.main.Profile), so the bot doesn't send someone who
+# can carry 10 kg to move crates.
+SCHEMA_V5 = """
+ALTER TABLE members ADD COLUMN profile TEXT;
+"""
+
 TICKET_SELECT = """
 SELECT t.*, q.key || '-' || t.number AS key, m.name AS assignee_name, m.staff_id AS assignee_staff_id, q.name AS queue_name,
        u.name AS created_by_name, p.name AS project_name
@@ -168,6 +175,8 @@ def init() -> None:
             conn.commit()
         if version < 4:
             conn.executescript("BEGIN;" + SCHEMA_V4 + "PRAGMA user_version = 4; COMMIT;")
+        if version < 5:
+            conn.executescript("BEGIN;" + SCHEMA_V5 + "PRAGMA user_version = 5; COMMIT;")
         # Give older rows their Octa ids (cheap, idempotent).
         for (tid,) in conn.execute("SELECT id FROM tickets WHERE incident_id IS NULL").fetchall():
             conn.execute("UPDATE tickets SET incident_id = ? WHERE id = ?", (new_incident_id(), tid))
@@ -436,7 +445,13 @@ def list_members(conn: sqlite3.Connection) -> list:
         GROUP BY m.id ORDER BY m.name
         """
     ).fetchall()
-    return [dict(r) for r in rows]
+    return [member_dict(r) for r in rows]
+
+
+def member_dict(row) -> dict:
+    d = dict(row)
+    d["profile"] = json.loads(d["profile"]) if d.get("profile") else None
+    return d
 
 
 # ---------- Octa: who is who, and the assignee's answer ----------
