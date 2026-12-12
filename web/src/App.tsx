@@ -1,4 +1,4 @@
-import { ArrowUpLeft, ChevronDown, FolderKanban, LogOut, MessageSquare, Plus, ShieldCheck, Tag, Users } from 'lucide-react'
+import { ArrowLeft, ChevronDown, FolderKanban, LogOut, MessageSquare, Plus, ShieldCheck, Tag, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useBoard } from './board'
 import { advance, autoAssign, Board, initialShowDone, Popover } from './components/Board'
@@ -92,7 +92,7 @@ function Header({ onHelp }: { onHelp: () => void }) {
     <header className="top">
       <div className="brand-wrap">
         <a className="home-link" href={HOME_URL} title="Pagina principală (Cortex)">
-          <ArrowUpLeft size={14} strokeWidth={2} aria-hidden="true" /> Cortex
+          <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" /> Pagina principală
         </a>
         <h1 className="brand">Tichete</h1>
       </div>
