@@ -1,12 +1,13 @@
-import type { Triage } from './ai.js';
+import type { Needs, Triage } from './ai.js';
 import { parseJidInput } from './jid.js';
 import { personalData } from './assistant/privacy.js';
-import { taskText, type Backend, type Member, type Ticket } from './assistant/tools.js';
+import { taskText, type Backend, type Member, type Profile, type Ticket } from './assistant/tools.js';
 
 /**
  * Task-uri din grupuri -> tichet -> omul potrivit, în privat:
  * 1. cine e numit în mesaj („Matei, adu apă”) primește taskul;
- * 2. altfel, un task mic și clar merge la voluntarul cel mai potrivit: disponibil, aproape, puțin ocupat;
+ * 2. altfel, un task mic și clar merge la voluntarul cel mai potrivit: care poate (greutate, abilități, limbi),
+ *    disponibil, aproape, puțin ocupat;
  * 3. ce e critic sau neclar (sau când nu e niciun voluntar liber) merge la coordonatori, după arie.
  * Dacă voluntarul nu confirmă la timp („preiau”) sau spune „nu pot”, taskul trece la următorul (Followups).
  */
@@ -24,7 +25,21 @@ export type Organizer = { name: string; jid: string; id?: string };
 export type Route =
   | { kind: 'volunteer'; member: Member; named: boolean }
   | { kind: 'organizer'; organizer: Organizer }
-  | { kind: 'coordinators'; reason: 'critical' | 'uncertain' | 'no-volunteer' | 'personal-data' };
+  | { kind: 'coordinators'; reason: 'critical' | 'uncertain' | 'no-volunteer' | 'no-match' | 'personal-data' };
+
+/** Profil necunoscut: ce putem presupune despre oricine (o cutie mică, fără abilități, română). */
+export const DEFAULT_PROFILE: Profile = { max_carry_kg: 10, skills: [], languages: ['ro'], limits: [] };
+
+/** Poate face omul taskul? Greutatea, toate abilitățile și toate limbile cerute. */
+export function fits(m: Member, needs?: Needs): boolean {
+  if (!needs) return true;
+  const p = m.profile ?? DEFAULT_PROFILE;
+  return (
+    needs.carry_kg <= p.max_carry_kg &&
+    needs.skills.every((s) => p.skills.includes(s)) &&
+    needs.languages.every((l) => p.languages.includes(l))
+  );
+}
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const waJid = (m: Member) => (m.whatsapp_jid ? parseJidInput(m.whatsapp_jid) : null);
@@ -42,14 +57,21 @@ export function decide(t: Triage, organizers: Organizer[], members: Member[], se
   if (t.critical) return [...routes, { kind: 'coordinators', reason: 'critical' }];
   if (routes.length) return routes;
   if (t.p < CERTAIN) return [{ kind: 'coordinators', reason: 'uncertain' }];
-  const pick = rank(free, near)[0];
-  return pick ? [{ kind: 'volunteer', member: pick, named: false }] : [{ kind: 'coordinators', reason: 'no-volunteer' }];
+  const pick = rank(free, near, t.needs)[0];
+  if (pick) return [{ kind: 'volunteer', member: pick, named: false }];
+  return [{ kind: 'coordinators', reason: rank(free, near).length ? 'no-match' : 'no-volunteer' }];
 }
 
-/** Voluntarii disponibili, de la cel mai potrivit: aproape și puțin ocupat (cei în pauză nu intră). */
-export function rank(members: Member[], near?: Near): Member[] {
+/** Voluntarii care pot face taskul, de la cel mai potrivit: aproape și puțin ocupat (cei în pauză nu intră). */
+export function rank(members: Member[], near?: Near, needs?: Needs): Member[] {
   const cost = (m: Member) => (near?.eta(m) ?? UNKNOWN_ETA) + LOAD_MIN * (m.open_tickets ?? 0);
-  return members.filter((m) => !near?.away(m)).sort((a, b) => cost(a) - cost(b));
+  return members.filter((m) => !near?.away(m) && fits(m, needs)).sort((a, b) => cost(a) - cost(b));
+}
+
+/** Ce cere taskul, în cuvinte (pentru coordonatori). */
+export function needsText(n?: Needs): string {
+  if (!n) return '';
+  return [n.carry_kg > 10 ? `cară ~${n.carry_kg} kg` : '', ...n.skills, ...n.languages.map((l) => `vorbește ${l}`)].filter(Boolean).join(', ');
 }
 
 export type DispatchDeps = {
@@ -73,6 +95,7 @@ const REASON: Record<string, string> = {
   critical: 'critic',
   uncertain: 'de verificat',
   'no-volunteer': 'niciun voluntar liber',
+  'no-match': 'niciun voluntar liber care să poată',
   'personal-data': 'descrierea are date personale, nu l-am trimis voluntarului',
 };
 
@@ -82,7 +105,8 @@ export async function dispatch(
   from: { name: string; jid: string; ids: string[] },
 ): Promise<Dispatched> {
   const members = await deps.backend.members();
-  const near = t.location && deps.near ? await deps.near(t.location).catch(() => undefined) : undefined;
+  const where = t.zone ?? t.location;
+  const near = where && deps.near ? await deps.near(where).catch(() => undefined) : undefined;
   let routes = decide(t, deps.organizers, members, from.ids, near);
 
   // Un voluntar primește doar sarcina: fără telefoane și fără numele altor voluntari.
@@ -104,6 +128,8 @@ export async function dispatch(
     priority: t.priority,
     queue_id: queue.id,
     assignee_id: assignee?.id ?? null,
+    // unde apare pe hartă (fără: aplicația o ghicește din text)
+    ...(t.zone ? { zone: t.zone } : {}),
     reporter_name: from.name,
     reporter_jid: from.jid,
     source: 'whatsapp',
@@ -125,6 +151,7 @@ export async function dispatch(
       const text = [
         `${loud ? '🚨' : '🆕'} *#${ticket.key} ${ticket.title}* (${REASON[r.reason]})`,
         `Din grup, de la ${from.name}${t.location ? ` · ${t.location}` : ''} · prioritate ${PRIORITY_RO[t.priority]}`,
+        ...(needsText(t.needs) ? [`Cere: ${needsText(t.needs)}`] : []),
         ...(t.description ? [t.description] : []),
         '',
         `Ca să-l dai cuiva, scrie-mi aici: „asignează #${ticket.key}”.`,
@@ -140,7 +167,7 @@ export const ACK_MIN: Record<string, number> = { urgent: 3, high: 5, medium: 10,
 /** După atâția voluntari care n-au confirmat, taskul merge la coordonatori. */
 export const MAX_TRIES = 2;
 
-type Where = Pick<Triage, 'location' | 'area'>;
+type Where = Pick<Triage, 'location' | 'area'> & { needs?: Needs; zone?: string | null };
 type Watch = { ticket: Ticket; t: Where; from: string[]; tried: number[]; timer?: ReturnType<typeof setTimeout> };
 export type FollowupDeps = Omit<DispatchDeps, 'watch'> & { ackMs?(priority: string): number; log?(msg: string, err?: unknown): void };
 
@@ -206,9 +233,10 @@ export class Followups {
       const msg = why === 'timeout' ? `⏱️ #${w.ticket.key}: n-am primit confirmare, l-am dat altcuiva. Nu mai e nevoie să te ocupi.` : `👍 Am înțeles, #${w.ticket.key} merge la altcineva.`;
       await deps.notify(waJid(prev)!, msg, `vol-${prev.id}`).catch(() => undefined);
     }
-    const near = w.t.location && deps.near ? await deps.near(w.t.location).catch(() => undefined) : undefined;
+    const where = w.t.zone ?? w.t.location;
+    const near = where && deps.near ? await deps.near(where).catch(() => undefined) : undefined;
     const left = members.filter((m) => !w.tried.includes(m.id) && Boolean(m.active) && waJid(m) && !w.from.includes(waJid(m)!));
-    const pick = w.tried.length < MAX_TRIES ? rank(left, near)[0] : undefined;
+    const pick = w.tried.length < MAX_TRIES ? rank(left, near, w.t.needs)[0] : undefined;
     if (pick) {
       const updated = await deps.backend.update(w.ticket.id, { assignee_id: pick.id });
       w.ticket = updated;

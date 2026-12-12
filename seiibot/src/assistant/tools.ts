@@ -1,5 +1,6 @@
 import { parseJidInput } from '../jid.js';
-import { rank, type Near } from '../dispatch.js';
+import { parseNeeds, SKILLS } from '../ai.js';
+import { DEFAULT_PROFILE, fits, rank, type Near } from '../dispatch.js';
 import type { Fns } from './sandbox.js';
 import { personalData } from './privacy.js';
 
@@ -24,7 +25,9 @@ export type Ticket = {
   reporter_name: string;
   due_date: string | null;
 };
-export type Member = { id: number; name: string; whatsapp_jid: string | null; active: number | boolean; open_tickets?: number };
+/** Ce poate face un voluntar (aplicația de tichete, `members.profile`); lipsă = necunoscut, tratat ca DEFAULT_PROFILE. */
+export type Profile = { max_carry_kg: number; skills: string[]; languages: string[]; limits: string[]; home_zone?: string | null; note?: string };
+export type Member = { id: number; name: string; whatsapp_jid: string | null; active: number | boolean; open_tickets?: number; profile?: Profile | null };
 type Queue = { id: number; kind: string };
 
 /** Ce poate face asistentul în aplicația de tichete (în producție: TicketsApi; în teste: un fals). */
@@ -87,13 +90,14 @@ type Ticket = {
   created_by_you: boolean;
   assigned_to_you: boolean;
 };
-type Volunteer = { id: string; name: string; kind: "volunteer" | "organizer"; open_tickets?: number; walk_min?: number; on_break?: boolean };
+type Volunteer = { id: string; name: string; kind: "volunteer" | "organizer"; open_tickets?: number; walk_min?: number; on_break?: boolean;
+  can?: string };          // what the volunteer can do, e.g. "cară 8 kg · translation · ro/en/fr · no-heavy"
 type CrowdPeak = { zone: string; peak_people: number; peak_density: number; peak_pct_capacity: number; peak_time: string; peak_delta?: number };
 type CrowdSim = { day: string; total: number; top_crowded: CrowdPeak[]; mass_err_max: number; elapsed_ms: number };
 
 declare const festival: {
-  /** Volunteers: never pass assignee_id (the ticket goes to the organizers' queue). */
-  create_ticket(args: { title: string; description: string; location: string; priority: Priority; assignee_id?: string; deadline?: string }): Promise<Ticket>;
+  /** Without assignee_id the best free volunteer who fits (carry_kg/skills/languages, walking time, load) gets it automatically. Volunteers: never pass assignee_id. */
+  create_ticket(args: { title: string; description: string; location: string; priority: Priority; assignee_id?: string; deadline?: string; carry_kg?: number; skills?: string[]; languages?: string[] }): Promise<Ticket & { sent_to?: string | null }>;
   /** Organizers only. assignee_id: an id from find_available_volunteers, or simply the person's name ("Matei"). */
   assign_ticket(args: { ticket_id: string; assignee_id: string }): Promise<Ticket>;
   /** Needs the user's "da" to "#<ref> <title>. Confirmi? da/nu" in this turn. */
@@ -108,8 +112,10 @@ declare const festival: {
   /** Anyone: where the user is now ("sunt la Food Court 2") and/or whether they are free ("iau pauză" -> available false, "m-am întors" -> true). */
   set_status(args: { available?: boolean; location?: string }): Promise<{ available?: boolean; zone?: string; recognized: boolean }>;
   /** Organizers only, to choose an assignee: volunteers (best first: on duty, close to location, least busy; walk_min = minutes
-   *  of walking to location) and the other organizers (kind "organizer"). */
-  find_available_volunteers(args?: { location?: string; role?: string }): Promise<Volunteer[]>;
+   *  of walking to location) and the other organizers (kind "organizer"). Give what the task needs so only volunteers who can
+   *  do it are listed: carry_kg = heaviest thing one person carries (crate of water 9, beer keg 30-50), skills from
+   *  ${SKILLS.join(', ')}, languages besides Romanian. Never give heavy lifting to someone whose "can" says a low kg. */
+  find_available_volunteers(args?: { location?: string; role?: string; carry_kg?: number; skills?: string[]; languages?: string[] }): Promise<Volunteer[]>;
   /** Organizers only. Runs the calibrated crowd world model for a festival day ("2027-07-07".."2027-07-11", default Saturday "2027-07-10", total default 140000).
    *  Optional what-if interventions: closed_gates ([{zone:"zone:gate-north", start_min:120, end_min:240}]), closed_edges ([{a, b, start_min, end_min}]), or shift ({"zone:main-stage": 60}). Minutes are from 12:00Z (15:00 local). */
   simulate_crowd(args?: {
@@ -120,6 +126,12 @@ declare const festival: {
     shift?: Record<string, number>;
   }): Promise<CrowdSim>;
 };`;
+
+/** Profilul pe scurt, pentru coordonatori: „cară 8 kg · translation · ro/en/fr · no-heavy · notă”. */
+export function canText(p?: Profile | null): string {
+  if (!p) return `cară ~${DEFAULT_PROFILE.max_carry_kg} kg (profil necompletat)`;
+  return [`cară ${p.max_carry_kg} kg`, p.skills.join(', '), p.languages.join('/'), p.limits.join(', '), p.note ?? ''].filter(Boolean).join(' · ');
+}
 
 /** Mesajul pentru voluntar: doar ce îi trebuie ca să facă sarcina; cine a cerut-o e „coordonatorul”. */
 export function taskText(t: Ticket): string {
@@ -218,6 +230,23 @@ export function makeTools(ctx: ToolContext): Fns {
     }
   }
 
+  /** Cel mai potrivit voluntar liber, cu WhatsApp, care nu e chiar cel care scrie; undefined = nimeni. */
+  async function autoPick(location: string, needs: ReturnType<typeof parseNeeds>, t: { title: string; description: string }): Promise<Member | undefined> {
+    const near = hooks.near ? await hooks.near(location).catch(() => undefined) : undefined;
+    const all = (await backend.members()).filter(
+      (m) => Boolean(m.active) && m.whatsapp_jid && parseJidInput(m.whatsapp_jid) && parseJidInput(m.whatsapp_jid) !== who.jid && fits(m, needs),
+    );
+    for (const m of rank(all, near)) {
+      try {
+        await checkForVolunteer(t, m);
+        return m;
+      } catch {
+        return undefined; // descrierea are date personale: nu o trimitem nimănui automat
+      }
+    }
+    return undefined;
+  }
+
   async function sendTask(t: Ticket, to: Member): Promise<void> {
     hooks.delivered(t.id);
     await hooks.notify(parseJidInput(to.whatsapp_jid!)!, taskText(t), `vol-${to.id}`);
@@ -246,6 +275,9 @@ export function makeTools(ctx: ToolContext): Fns {
           to = x.member;
           await checkForVolunteer({ title, description }, to);
         }
+      } else {
+        // Nimeni numit: îl dăm singuri celui mai potrivit voluntar liber, ca în grup (profil, mers, încărcare).
+        to = await autoPick(location, parseNeeds({ carry_kg: a.carry_kg, skills: a.skills, languages: a.languages }), { title, description });
       }
       const queues = await backend.queues();
       const queue = queues.find((q) => q.kind === 'intake') ?? queues[0];
@@ -261,16 +293,22 @@ export function makeTools(ctx: ToolContext): Fns {
         reporter_jid: who.jid,
         source: 'whatsapp',
       });
-      if (to) await sendTask(t, to);
-      else if (org) {
+      if (to) {
+        await sendTask(t, to);
+        hooks.watch?.(t, to);
+      } else if (org) {
         hooks.delivered(t.id);
         await hooks.notify(org.jid, taskText(t), org.id);
       }
-      else if (!isOrg) {
+      if (!isOrg) {
         const loc = LOCATION.exec(t.description)?.[1] ?? '';
-        await hooks.notifyOrganizers(`🆕 #${t.key} ${t.title}\nDe la voluntar: ${who.name} · ${loc} · prioritate ${PRIORITY_RO[t.priority] ?? t.priority}`);
+        await hooks.notifyOrganizers(
+          `🆕 #${t.key} ${t.title}\nDe la voluntar: ${who.name} · ${loc} · prioritate ${PRIORITY_RO[t.priority] ?? t.priority}` +
+            (to ? `\nDat automat lui ${to.name}.` : '\nNimeni liber care să poată: trebuie dat cuiva.'),
+        );
       }
-      return view(t);
+      // Coordonatorul află cui a plecat; voluntarul care a raportat nu (nu aflăm nimic despre alți voluntari).
+      return isOrg ? { ...view(t), sent_to: to?.name ?? org?.name ?? null } : view(t);
     },
 
     async assign_ticket(a) {
@@ -357,7 +395,8 @@ export function makeTools(ctx: ToolContext): Fns {
     async find_available_volunteers(a) {
       if (!isOrg) throw new Refused('Nu pot oferi informații despre alți voluntari.');
       const near = a?.location && hooks.near ? await hooks.near(str(a.location, 120)).catch(() => undefined) : undefined;
-      const all = (await backend.members()).filter((m) => Boolean(m.active) && m.whatsapp_jid && parseJidInput(m.whatsapp_jid));
+      const needs = parseNeeds({ carry_kg: a?.carry_kg, skills: a?.skills, languages: a?.languages });
+      const all = (await backend.members()).filter((m) => Boolean(m.active) && m.whatsapp_jid && parseJidInput(m.whatsapp_jid) && fits(m, needs));
       const onDuty = rank(all, near);
       const volunteers = [...onDuty, ...all.filter((m) => !onDuty.includes(m))]
         .slice(0, 10)
@@ -368,6 +407,7 @@ export function makeTools(ctx: ToolContext): Fns {
           open_tickets: m.open_tickets ?? 0,
           ...(near?.eta(m) !== undefined ? { walk_min: near.eta(m) } : {}),
           ...(near?.away(m) ? { on_break: true } : {}),
+          can: canText(m.profile),
         }));
       const team = ctx.team.filter((o) => o.jid !== who.jid).map((o) => ({ id: o.id, name: o.name, kind: 'organizer' }));
       return [...volunteers, ...team];

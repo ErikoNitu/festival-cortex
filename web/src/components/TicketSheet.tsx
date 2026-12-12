@@ -8,6 +8,7 @@ import { Avatar, Code, Due, Flap, Labels, Nobody, Pri, useNow, WhatsApp } from '
 import { LabelPicker } from './LabelPicker'
 import { Panel } from './Panel'
 import { PersonPicker } from './PersonPicker'
+import { useZones } from '../zones'
 
 /** One ticket, big (the part kept from direction C): what it is, who has it, the next step. */
 export function TicketSheet({ id, order }: { id: number; order: number[] }) {
@@ -27,7 +28,7 @@ export function TicketSheet({ id, order }: { id: number; order: number[] }) {
     </div>
   )
   return (
-    <Panel label={t ? `Tichetul ${t.key}` : 'Tichet'} actions={nav}>
+    <Panel label={t ? `Tichetul ${t.key}` : 'Tichet'} actions={nav} modal={false}>
       {t ? <Body key={t.id} t={t} /> : loaded ? <Missing id={id} /> : <p className="panel-note">Se încarcă…</p>}
     </Panel>
   )
@@ -165,6 +166,13 @@ function Body({ t }: { t: Ticket }) {
         </dd>
           </>
         )}
+
+        <dt>
+          <label htmlFor="zone">Zonă</label>
+        </dt>
+        <dd>
+          <ZonePicker t={t} />
+        </dd>
 
         <dt>
           <label htmlFor="project">Proiect</label>
@@ -358,5 +366,31 @@ function Triage({ t }: { t: Ticket }) {
         Mută în {target?.name ?? '…'}
       </button>
     </div>
+  )
+}
+
+/** Where on the map: guessed from the text when the ticket was made; fixing it moves the pin. */
+function ZonePicker({ t }: { t: Ticket }) {
+  const zones = useZones()
+  const known = !t.zone || zones.some((z) => z.id === t.zone)
+  return (
+    <select
+      id="zone"
+      className="input select-input"
+      value={t.zone ?? ''}
+      onChange={(e) => {
+        const zone = e.target.value || null
+        const name = zones.find((z) => z.id === zone)?.name
+        void changeTicket(t.id, { zone }, { undo: name ? `${t.title}: zona ${name}` : `${t.title}: fără zonă` })
+      }}
+    >
+      <option value="">{zones.length ? 'Nu știm încă unde' : 'Harta se încarcă…'}</option>
+      {!known && <option value={t.zone!}>{t.zone!.replace(/^zone:/, '')}</option>}
+      {zones.map((z) => (
+        <option key={z.id} value={z.id}>
+          {z.name}
+        </option>
+      ))}
+    </select>
   )
 }

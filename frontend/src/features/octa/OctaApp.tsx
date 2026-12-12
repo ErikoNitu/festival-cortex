@@ -1,8 +1,10 @@
 // Octa (frontend/DESIGN.md §0): the board says what, the map says where. Înainte = what if; Live = now.
-import { Layers } from 'lucide-react'
+import { Bot, Layers } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { twin, type Envelope } from './api'
+import { TICKETS_URL, twin, type Envelope } from './api'
+import { Assistant } from './assistant'
 import { maxOf, read, type Layer } from './layers'
+import { EmbedMap } from './embed'
 import { LiveBoard } from './live'
 import { OctaMap, type Mark } from './OctaMap'
 import { DAYS, hourLabel, PlanBoard, usePlanZones, utcAt } from './plan'
@@ -19,10 +21,11 @@ export function OctaApp() {
   const layers = useOcta((s) => s.layers)
   const loadError = useOcta((s) => s.loadError)
   const [hovered, setHovered] = useState<string | null>(null)
+  const [assistant, setAssistant] = useState(false)
   useEffect(() => void start(), [])
   useEffect(() => {
-    document.title = route.mode === 'live' ? 'Cortex · Live' : 'Cortex · Înainte'
-  }, [route.mode])
+    if (!route.embed) document.title = route.mode === 'live' ? 'Cortex · Live' : 'Cortex · Înainte'
+  }, [route.mode, route.embed])
 
   const live = route.mode === 'live'
   const heatmaps = layers.filter((l) => l.kind === 'heatmap' && (live ? l.live : !l.live))
@@ -44,7 +47,7 @@ export function OctaApp() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, textarea, select')) return
-      if (e.key === 'Escape' && route.sel) setRoute({ sel: '' })
+      if (e.key === 'Escape') route.sel ? setRoute({ sel: '' }) : setAssistant(false)
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
@@ -71,12 +74,17 @@ export function OctaApp() {
       </div>
     )
 
+  // The ticket board's iframe: the live map alone (embed.tsx), always on live occupancy.
+  if (route.embed) return <EmbedMap world={world} layer={layers.find((l) => l.type === 'zone.occupancy') ?? layer} />
+
   return (
     <div className="octa">
-      <Header route={route} />
+      <Header route={route} onAssistant={() => setAssistant((a) => !a)} />
       <div className="obody">
         <aside className="oboard" aria-label={live ? 'Ce se întâmplă acum' : 'Prognoze și scenarii'}>
-          {live ? (
+          {assistant ? (
+            <Assistant route={route} onClose={() => setAssistant(false)} />
+          ) : live ? (
             <LiveBoard world={world} route={route} hovered={hovered ?? undefined} onHover={setHovered} layer={layer} />
           ) : (
             <PlanBoard world={world} route={route} hovered={hovered ?? undefined} onHover={setHovered} layer={layer} envs={envs} />
@@ -89,7 +97,7 @@ export function OctaApp() {
   )
 }
 
-function Header({ route }: { route: ReturnType<typeof useRoute> }) {
+function Header({ route, onAssistant }: { route: ReturnType<typeof useRoute>; onAssistant: () => void }) {
   const conn = useOcta((s) => s.conn)
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
@@ -148,9 +156,13 @@ function Header({ route }: { route: ReturnType<typeof useRoute> }) {
       )}
       <div className="otop-end">
         <SimButton route={route} />
-        <a className="btn ghost wide-only" href="https://hack.alexmicu.site/" target="_blank" rel="noreferrer">
+        <a className="btn ghost wide-only" href={TICKETS_URL} target="_blank" rel="noreferrer">
           Tichete ↗
         </a>
+        <button className="btn ghost" onClick={onAssistant} aria-label="Asistent">
+          <Bot size={16} strokeWidth={1.75} aria-hidden="true" />
+          <span className="wide-only">Asistent</span>
+        </button>
       </div>
     </header>
   )
@@ -178,11 +190,13 @@ function MapPane({
   const incidents = useOcta((s) => s.incidents)
   const fresh = useOcta((s) => s.fresh)
   const staff = useOcta((s) => s.staffStatus)
+  const who = useOcta((s) => s.people)
   const layers = useOcta((s) => s.layers)
   const live = route.mode === 'live'
   const points = layers.filter((l) => l.kind === 'points' && (live ? l.live : !l.live))
   const [on, setOn] = useState<Record<string, boolean>>({
     'incident.reported': true,
+    'staff.status': true,
   })
   // Forecast point layers (gate queues, sponsor traffic…): whatever the registry lists as points.
   const [pointEnvs, setPointEnvs] = useState<Record<string, Envelope[]>>({})
@@ -245,7 +259,7 @@ function MapPane({
   if (live && on['staff.status']) {
     let k = 0
     for (const [id, e] of Object.entries(staff)) {
-      const p = e.payload as { available?: boolean; zone?: string }
+      const p = e.payload as { available?: boolean; zone?: string; note?: string }
       const z = world.zoneById[p.zone ?? '']
       if (!z || k++ > 1500) continue
       // spread people inside their zone, deterministically by id
@@ -257,6 +271,7 @@ function MapPane({
         at: [z.center[0] + ((hsh & 255) / 255 - 0.5) * r, z.center[1] + (((hsh >> 8) & 255) / 255 - 0.5) * r],
         look: p.available ? 'dot' : 'hollow',
         size: 2.4,
+        label: `${who[id]?.name ?? p.note ?? id}${p.available ? '' : ' (indisponibil)'}`,
       })
     }
   }

@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronDown, FolderKanban, LogOut, MessageSquare, Plus, ShieldCheck, Tag, Users } from 'lucide-react'
+import { ChevronDown, FileText, FolderKanban, LogOut, MessageSquare, Plus, ShieldCheck, Tag, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useBoard } from './board'
 import { advance, autoAssign, Board, initialShowDone, Popover } from './components/Board'
@@ -6,12 +6,14 @@ import { Avatar, Kbd } from './components/bits'
 import { LabelsPanel } from './components/LabelsPanel'
 import { Managers } from './components/Managers'
 import { MessagesPanel } from './components/MessagesPanel'
+import { MiniMap } from './components/MiniMap'
 import { NewTicket } from './components/NewTicket'
 import { Projects } from './components/Projects'
 import { Queues } from './components/Queues'
+import { Report } from './components/Report'
 import { Team } from './components/Team'
 import { TicketSheet } from './components/TicketSheet'
-import { openPanel, swapPanel, useRoute } from './route'
+import { closePanel, openPanel, swapPanel, useRoute } from './route'
 import { dismiss, logout, refresh, useStore } from './store'
 
 const POLL = 8000
@@ -61,7 +63,7 @@ export function App() {
       else if ((k === 's' || k === 'S') && selected != null) (e.preventDefault(), advance(selected))
       else if ((k === 'a' || k === 'A') && selected != null) (e.preventDefault(), autoAssign(selected))
       else if (k === '?') setHelp((h) => !h)
-      else if (k === 'Escape') setHelp(false)
+      else if (k === 'Escape') (setHelp(false), panel.kind === 'ticket' && closePanel())
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -69,10 +71,11 @@ export function App() {
 
   return (
     <div className="app">
-      <div className="behind" inert={panel.kind !== 'none' || help}>
+      <div className="behind" inert={(panel.kind !== 'none' && panel.kind !== 'ticket') || help}>
         <Header onHelp={() => setHelp(true)} />
         <Board filters={filters} sections={sections} total={total} selected={selected} onSelect={setSelected} showDone={showDone} setShowDone={setShowDone} />
       </div>
+      <MiniMap focusId={panel.kind === 'ticket' ? panel.id : selected} panelOpen={panel.kind !== 'none'} />
       {panel.kind === 'ticket' && <TicketSheet id={panel.id} order={order} />}
       {panel.kind === 'new' && <NewTicket />}
       {panel.kind === 'team' && <Team />}
@@ -81,6 +84,7 @@ export function App() {
       {panel.kind === 'projects' && <Projects />}
       {panel.kind === 'labels' && <LabelsPanel />}
       {panel.kind === 'messages' && <MessagesPanel withEntity={panel.with} />}
+      {panel.kind === 'report' && <Report />}
       {help && <Help onClose={() => setHelp(false)} />}
       <Toasts />
     </div>
@@ -90,14 +94,16 @@ export function App() {
 function Header({ onHelp }: { onHelp: () => void }) {
   return (
     <header className="top">
-      <div className="brand-wrap">
-        <a className="home-link" href={HOME_URL} title="Pagina principală (Cortex)">
-          <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" /> Pagina principală
+      <h1 className="brand">
+        <a href={HOME_URL} title="Înapoi la pagina principală (Cortex)">
+          Tichete
         </a>
-        <h1 className="brand">Tichete</h1>
-      </div>
+      </h1>
       <Sync />
       <div className="top-act">
+        <a className="btn ghost" href="#raport" onClick={(e) => (e.preventDefault(), openPanel('raport'))} title="Raport: dispecerat, model, simulări, cifre">
+          <FileText size={16} strokeWidth={1.75} aria-hidden="true" /> <span className="hide-md">Raport</span>
+        </a>
         <a className="btn ghost" href="#mesaje" onClick={(e) => (e.preventDefault(), openPanel('mesaje'))} title="Mesaje">
           <MessageSquare size={16} strokeWidth={1.75} aria-hidden="true" /> <span className="hide-md">Mesaje</span>
         </a>
@@ -125,28 +131,16 @@ function Header({ onHelp }: { onHelp: () => void }) {
   )
 }
 
-/** Live, or why not. */
+/** Silent while the board is live; says so only when the server stops answering. */
 function Sync() {
   const offline = useStore((s) => s.offline)
-  const lastSync = useStore((s) => s.lastSync)
-  const [, tick] = useState(0)
-  useEffect(() => {
-    const t = window.setInterval(() => tick((n) => n + 1), 5000)
-    return () => clearInterval(t)
-  }, [])
   if (offline)
     return (
       <span className="sync off" role="status">
         Serverul nu răspunde · reîncerc
       </span>
     )
-  if (!lastSync) return null
-  const s = Math.round((Date.now() - lastSync) / 1000)
-  return (
-    <span className="sync" role="status" aria-live="off">
-      <i aria-hidden="true" /> live · {s < 10 ? 'la zi' : `acum ${s} s`}
-    </span>
-  )
+  return null
 }
 
 /** The manager who is logged in, and the way out. */
