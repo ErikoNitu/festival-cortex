@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { plural } from '../lib'
 import { closePanel, setFilters } from '../route'
-import { createQueue, renameQueue, useStore } from '../store'
+import { createQueue, renameQueue, setQueueKey, useStore } from '../store'
 import { WhatsApp } from './bits'
 import { Panel } from './Panel'
 
@@ -15,7 +15,7 @@ export function Queues() {
     <Panel label="Cozi">
       <div className="sheet team">
         <h2 className="panel-title">Cozi</h2>
-        <p className="lead">Tichetele din grup intră în WhatsApp și de acolo le muți în coada potrivită.</p>
+        <p className="lead">Tichetele din grup intră în WhatsApp și de acolo le muți în coada potrivită. Codul cozii apare în fața numărului tichetului (GEN-12).</p>
         <form
           className="add add-2"
           onSubmit={async (e) => {
@@ -30,7 +30,7 @@ export function Queues() {
         </form>
         <ul className="people">
           {sorted.map((q) => (
-            <QueueRow key={q.id} id={q.id} name={q.name} intake={q.kind === 'intake'} open={q.open_tickets} />
+            <QueueRow key={q.id} id={q.id} name={q.name} code={q.key} intake={q.kind === 'intake'} open={q.open_tickets} />
           ))}
         </ul>
       </div>
@@ -38,9 +38,18 @@ export function Queues() {
   )
 }
 
-function QueueRow({ id, name, intake, open }: { id: number; name: string; intake: boolean; open: number }) {
+function QueueRow({ id, name, code, intake, open }: { id: number; name: string; code: string; intake: boolean; open: number }) {
   const [editing, setEditing] = useState(false)
   const [v, setV] = useState(name)
+  const [editingKey, setEditingKey] = useState(false)
+  const [k, setK] = useState(code)
+  const saveKey = async () => {
+    setEditingKey(false)
+    const next = k.trim().toUpperCase()
+    if (next && next !== code) {
+      if (!(await setQueueKey(id, next))) setK(code)
+    } else setK(code)
+  }
   const save = async () => {
     setEditing(false)
     if (v.trim() && v.trim() !== name) {
@@ -59,6 +68,22 @@ function QueueRow({ id, name, intake, open }: { id: number; name: string; intake
           </button>
         )}
       </div>
+      {editingKey ? (
+        <input
+          className="input key-input"
+          autoFocus
+          value={k}
+          maxLength={6}
+          onChange={(e) => setK(e.target.value.toUpperCase())}
+          onBlur={saveKey}
+          onKeyDown={(e) => (e.key === 'Enter' ? void saveKey() : e.key === 'Escape' && (e.stopPropagation(), setK(code), setEditingKey(false)))}
+          aria-label={`Codul cozii ${name}`}
+        />
+      ) : (
+        <button className="key-btn num" onClick={() => setEditingKey(true)} title="Schimbă codul (schimbă codurile tuturor tichetelor din coadă)">
+          {code}
+        </button>
+      )}
       <button
         className="textbtn"
         onClick={() => {

@@ -181,7 +181,7 @@ def test_intake_lands_unassigned_in_whatsapp_queue(manager):
     t = r.json()["ticket"]
     assert t["queue_name"] == "WhatsApp" and t["assignee_id"] is None
     assert t["source"] == "whatsapp" and t["reporter_name"] == "Mihai"
-    assert "#1" in r.json()["reply"]
+    assert "WA-1" in r.json()["reply"] and t["key"] == "WA-1"
 
 
 # ---------- upgrade from the first version ----------
@@ -203,8 +203,13 @@ def test_v1_database_is_upgraded(tmp_path, make_app):
     _, db, _ = make_app()
     with db.connect() as c:
         rows = {r["title"]: r["queue_name"] for r in db.list_tickets(c)}
-        assert c.execute("PRAGMA user_version").fetchone()[0] == 3  # v3: Octa ids (app/octa.py)
+        assert c.execute("PRAGMA user_version").fetchone()[0] == 4  # v3 projects and labels, v4 Octa ids
     assert rows == {"vechi web": "General", "vechi wa": "WhatsApp"}
+    with db.connect() as c:
+        keys = {t["title"]: t["key"] for t in db.list_tickets(c)}
+        assert keys == {"vechi web": "GEN-1", "vechi wa": "WA-1"}
+        # numbering continues after the upgraded tickets
+        assert db.create_ticket(c, title="nou", queue_id=db.intake_queue_id(c))["key"] == "WA-2"
     db.init()  # running again is a no-op
 
 
@@ -229,3 +234,83 @@ def test_board_page_is_served_to_a_manager(manager):
     page = manager.get("/")
     assert page.status_code == 200 and "text/html" in page.headers["content-type"]
     assert manager.get(_bundle(page.text)).status_code == 200
+
+
+# ---------- Linear-style: keys, backlog, projects, labels, due dates ----------
+
+def test_queue_keys_and_numbers(manager):
+    gen = queue_id(manager, "General")
+    log = manager.post("/api/queues", json={"name": "Logistică"}).json()
+    assert log["key"] == "LOG"
+    assert manager.post("/api/queues", json={"name": "Logistică 2"}).json()["key"] == "LOG2"
+    assert manager.post("/api/queues", json={"name": "Tehnic", "key": "log"}).status_code == 409
+    assert manager.post("/api/queues", json={"name": "Tehnic", "key": "1X"}).status_code == 400
+
+    a = manager.post("/api/tickets", json={"title": "a", "queue_id": gen}).json()
+    b = manager.post("/api/tickets", json={"title": "b", "queue_id": gen}).json()
+    assert (a["key"], b["key"]) == ("GEN-1", "GEN-2")
+    # moving gives the next number in the new queue
+    moved = manager.patch(f"/api/tickets/{a['id']}", json={"queue_id": log["id"]}).json()
+    assert moved["key"] == "LOG-1"
+    # renaming a key renames the codes
+    manager.patch(f"/api/queues/{gen}", json={"key": "gn"})
+    assert manager.get(f"/api/tickets?queue_id={gen}").json()[0]["key"] == "GN-2"
+
+
+def test_backlog_and_canceled_are_not_load(manager):
+    gen = queue_id(manager, "General")
+    ana = add_volunteer(manager, "Ana")
+    t = manager.post("/api/tickets", json={"title": "mai tarziu", "queue_id": gen, "status": "backlog", "assignee_id": ana}).json()
+    assert t["status"] == "backlog"
+    vol = lambda: next(v for v in manager.get("/api/volunteers").json() if v["id"] == ana)
+    assert vol()["open_tickets"] == 1  # backlog is still open work
+    manager.patch(f"/api/tickets/{t['id']}", json={"status": "canceled"})
+    assert vol()["open_tickets"] == 0
+    assert manager.post("/api/tickets", json={"title": "x", "queue_id": gen, "status": "done"}).status_code == 422
+
+
+def test_projects(manager):
+    gen = queue_id(manager, "General")
+    p = manager.post("/api/projects", json={"name": "Scena principală", "target_date": "2027-07-01"}).json()
+    assert p["status"] == "planned" and p["target_date"] == "2027-07-01" and p["total_tickets"] == 0
+    assert manager.post("/api/projects", json={"name": "scena principală"}).status_code == 409
+
+    t1 = manager.post("/api/tickets", json={"title": "a", "queue_id": gen, "project_id": p["id"]}).json()
+    manager.post("/api/tickets", json={"title": "b", "queue_id": gen, "project_id": p["id"]})
+    assert t1["project_name"] == "Scena principală"
+    manager.patch(f"/api/tickets/{t1['id']}", json={"status": "done"})
+    got = manager.get("/api/projects").json()[0]
+    assert (got["total_tickets"], got["done_tickets"], got["open_tickets"]) == (2, 1, 1)
+
+    assert manager.patch(f"/api/projects/{p['id']}", json={"status": "active", "target_date": None}).json()["target_date"] is None
+    assert manager.post("/api/tickets", json={"title": "x", "queue_id": gen, "project_id": 999}).status_code == 400
+    # clearing the project from a ticket, then deleting the project keeps the tickets
+    assert manager.patch(f"/api/tickets/{t1['id']}", json={"project_id": None}).json()["project_id"] is None
+    manager.delete(f"/api/projects/{p['id']}")
+    assert manager.get("/api/projects").json() == []
+    assert len(manager.get("/api/tickets").json()) == 2
+
+
+def test_labels(manager):
+    gen = queue_id(manager, "General")
+    bug = manager.post("/api/labels", json={"name": "bug"}).json()
+    sunet = manager.post("/api/labels", json={"name": "sunet"}).json()
+    assert manager.post("/api/labels", json={"name": "BUG"}).status_code == 409
+
+    t = manager.post("/api/tickets", json={"title": "a", "queue_id": gen, "label_ids": [sunet["id"], bug["id"]]}).json()
+    assert [l["name"] for l in t["labels"]] == ["bug", "sunet"]
+    t = manager.patch(f"/api/tickets/{t['id']}", json={"label_ids": [bug["id"]]}).json()
+    assert [l["name"] for l in t["labels"]] == ["bug"]
+    assert manager.patch(f"/api/tickets/{t['id']}", json={"label_ids": [999]}).status_code == 400
+
+    assert manager.patch(f"/api/labels/{bug['id']}", json={"name": "defect"}).json()["tickets"] == 1
+    manager.delete(f"/api/labels/{bug['id']}")
+    assert manager.get("/api/tickets").json()[0]["labels"] == []
+
+
+def test_due_date(manager):
+    gen = queue_id(manager, "General")
+    t = manager.post("/api/tickets", json={"title": "a", "queue_id": gen, "due_date": "2027-07-03"}).json()
+    assert t["due_date"] == "2027-07-03"
+    assert manager.patch(f"/api/tickets/{t['id']}", json={"due_date": "nu"}).status_code == 422
+    assert manager.patch(f"/api/tickets/{t['id']}", json={"due_date": None}).json()["due_date"] is None

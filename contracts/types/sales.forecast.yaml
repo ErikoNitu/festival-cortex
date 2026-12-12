@@ -1,0 +1,26 @@
+type: sales.forecast
+version: 1
+owner: models
+entity_kind: festival
+description: Curba vânzărilor cumulate de bilete (toate tipurile) până la festival, cu bandă p10-p90, și încasările estimate.
+payload:
+  curve:
+    type: array
+    required: true
+    items:
+      date: { type: string, format: date, required: true }
+      sold: { type: integer, required: true }       # bilete vândute cumulat, p50
+      p10: { type: integer, required: true }
+      p90: { type: integer, required: true }
+      observed: { type: boolean, required: false }  # true = vânzări reale, false = prognoză
+  revenue_eur: { type: number, required: true }
+  revenue_p10_eur: { type: number, required: false }
+  revenue_p90_eur: { type: number, required: false }
+  tickets_total: { type: integer, required: false }
+  by_type: { type: object, required: false }        # {pass, vip, day-wed, ...}: bilete vândute la final, p50
+  observed_until: { type: string, format: date, required: false }
+display:
+  layer: timeseries
+  value: curve.sold
+  band: [curve.p10, curve.p90]
+  unit: bilete

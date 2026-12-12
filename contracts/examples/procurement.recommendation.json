@@ -1,0 +1,22 @@
+{
+  "id": "01JF8Z7Q4N2W8R3T5Y6M7K8N2A",
+  "type": "procurement.recommendation",
+  "version": 1,
+  "source": "models",
+  "entity": "item:fences",
+  "time": "2026-12-12T10:42:11Z",
+  "emitted_at": "2026-12-12T10:42:11Z",
+  "scenario": "baseline",
+  "payload": {
+    "quantity": 300,
+    "unit": "m",
+    "order_by": "2027-05-01",
+    "cost_now_eur": 7400,
+    "cost_late_eur": 16500,
+    "cost_at_order_by_eur": 6900,
+    "savings_eur": 9600,
+    "quantity_p90": 340,
+    "lead_time_days": 14,
+    "rationale": "Vârful de sâmbătă la main stage ajunge la p90 la 123% din capacitate; 300 m de garduri de dirijare. Prețul e stabil până la 1 mai, apoi crește; până atunci prognoza se strânge cu ~40%. Ultimul moment (iulie, preț de urgență x2.2) ar costa 16500 EUR."
+  }
+}

@@ -1,0 +1,418 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import makeWASocket, {
+  Browsers,
+  DisconnectReason,
+  fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
+  makeCacheableSignalKeyStore,
+  normalizeMessageContent,
+  useMultiFileAuthState,
+} from '@whiskeysockets/baileys';
+import type { WAMessage, WASocket } from '@whiskeysockets/baileys';
+import pino from 'pino';
+import qrcode from 'qrcode-terminal';
+import { AREAS, ask, buildMessages, classifyArea, classifyTicket, isForBot, stripMention, type Area, type Line } from './ai.js';
+import { config } from './config.js';
+import { isLid, isPn, normJid } from './jid.js';
+import { Sender } from './sender.js';
+import { TICKET_USAGE, createTicket, parseTicketCommand } from './tickets.js';
+import { HealthWatch, outageAlert, ticketAlert } from './alerts.js';
+import { TicketFeed } from './ticketfeed.js';
+
+/** Cod de ieșire pentru `loggedOut`; unitatea systemd îl are în `RestartPreventExitStatus`. */
+const EXIT_LOGGED_OUT = 78;
+
+const log = pino({ level: config.logLevel });
+const baileysLog = log.child({ mod: 'baileys' }, { level: process.env.BAILEYS_LOG_LEVEL ?? 'warn' });
+const sender = new Sender(log);
+let sock: WASocket | undefined;
+
+/** Semnal de viață pentru watchdog: se scrie doar cât conexiunea WhatsApp e deschisă. */
+const heartbeatFile = path.join(config.dataDir, 'heartbeat');
+let heartbeat: NodeJS.Timeout | undefined;
+const beat = (): void => {
+  try {
+    fs.writeFileSync(heartbeatFile, String(Date.now()));
+  } catch (err) {
+    log.warn({ err }, 'nu pot scrie heartbeat');
+  }
+};
+
+/** Rulează un handler fără să lase o eroare să oprească procesul. */
+function safe<A extends unknown[]>(name: string, fn: (...args: A) => unknown) {
+  return async (...args: A): Promise<void> => {
+    try {
+      await fn(...args);
+    } catch (err) {
+      log.error({ err, handler: name }, 'eroare în handler');
+    }
+  };
+}
+
+function messageText(message: WAMessage['message']): string {
+  const c = normalizeMessageContent(message);
+  return (c?.conversation ?? c?.extendedTextMessage?.text ?? c?.imageMessage?.caption ?? c?.videoMessage?.caption ?? '').trim();
+}
+
+function contextInfo(message: WAMessage['message']) {
+  const c = normalizeMessageContent(message);
+  return c?.extendedTextMessage?.contextInfo ?? c?.imageMessage?.contextInfo ?? c?.videoMessage?.contextInfo;
+}
+
+const ownIds = (): string[] => [sock?.user?.id, sock?.user?.lid].map(normJid).filter(Boolean);
+
+// Context pentru AI: ultimele mesaje text din fiecare chat (grup sau privat), doar în memorie.
+const HISTORY = 20;
+const histories = new Map<string, Line[]>();
+const historyOf = (chat: string): Line[] => {
+  let h = histories.get(chat);
+  if (!h) histories.set(chat, (h = []));
+  return h;
+};
+const remember = (chat: string, line: Line): void => {
+  const h = historyOf(chat);
+  h.push(line);
+  if (h.length > HISTORY) h.shift();
+};
+
+// În privat răspundem doar membrilor grupului (altfel oricine cu numărul botului ar consuma bugetul AI).
+let members = { at: 0, ids: new Set<string>() };
+/** Poate scrie botului în privat: e pe lista de numere permise (echipa, responsabilii) sau e membru al grupului. */
+async function isMember(ids: string[]): Promise<boolean> {
+  const allowed = new Set([...config.allowedJids, ...Object.values(config.routes), config.alertJid].filter(Boolean));
+  if (ids.some((id) => allowed.has(id))) return true;
+  if (Date.now() - members.at > 5 * 60_000 && sock) {
+    try {
+      const meta = await sock.groupMetadata(config.groupJid);
+      members = { at: Date.now(), ids: new Set(meta.participants.flatMap((p) => [p.id, p.lid, p.phoneNumber]).map(normJid).filter(Boolean)) };
+      log.info({ participants: meta.participants.length, ids: members.ids.size }, 'membri grup actualizați');
+    } catch (err) {
+      // Botul nu (mai) e în grup: rămâne doar lista de numere permise.
+      members = { at: Date.now(), ids: new Set() };
+      log.warn({ err: (err as Error).message }, 'nu pot citi membrii grupului');
+    }
+  }
+  if (ids.some((id) => members.ids.has(id))) return true;
+  log.info({ from: ids.find(isPn) ?? ids[0] }, 'mesaj privat ignorat: număr nepermis (ALLOWED_NUMBERS)');
+  return false;
+}
+
+const COOLDOWN_MS = 10_000;
+const lastAsk = new Map<string, number>();
+/** true dacă persoana poate folosi acum AI-ul sau /tichet (și pornește cooldown-ul ei). */
+function takeTurn(who: string): boolean {
+  const now = Date.now();
+  if (now - (lastAsk.get(who) ?? 0) < COOLDOWN_MS) return false;
+  lastAsk.set(who, now);
+  return true;
+}
+// shortcut: plafonul zilnic e ținut în memorie și se resetează la restart; limita de $15 a cheii rămâne plasa finală.
+let spent = { day: '', usd: 0 };
+/** true cât mai e buget AI azi (răspunsuri + clasificări). */
+function budgetLeft(): boolean {
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Bucharest' });
+  if (spent.day !== today) spent = { day: today, usd: 0 };
+  return spent.usd < config.aiDailyUsd;
+}
+
+/** `history` = istoricul chatului fără mesajul curent, luat înainte de orice await. */
+async function answer(msg: WAMessage, chat: string, text: string, who: string, isGroup: boolean, history: Line[]): Promise<void> {
+  if (!takeTurn(who)) return; // ignorat în tăcere, fără spam
+  if (!budgetLeft()) {
+    await sender.send(chat, { text: 'Am atins limita zilnică de AI, revin mâine 🙏' }, { quoted: msg });
+    return;
+  }
+
+  const prompt = buildMessages(history, msg.pushName || 'cineva', stripMention(text, ownIds()), isGroup);
+  await sock?.sendPresenceUpdate('composing', chat).catch(() => undefined);
+  try {
+    const r = await ask(config.openrouterKey, config.aiModels, prompt);
+    spent.usd += r.cost;
+    log.info({ model: r.model, cost: r.cost, spentToday: spent.usd }, 'răspuns AI');
+    remember(chat, { name: 'SeiiBot', text: r.text, bot: true });
+    await sender.send(chat, { text: r.text }, isGroup ? { quoted: msg } : undefined);
+  } catch (err) {
+    log.warn({ err }, 'AI eșuat');
+    await sender.send(chat, { text: 'Nu pot răspunde acum, încearcă puțin mai târziu.' }, { quoted: msg });
+  } finally {
+    await sock?.sendPresenceUpdate('paused', chat).catch(() => undefined);
+  }
+}
+
+function quotedText(message: WAMessage['message']): string | undefined {
+  const q = contextInfo(message)?.quotedMessage;
+  return q?.conversation ?? q?.extendedTextMessage?.text ?? undefined;
+}
+
+/** `context` = istoricul chatului fără mesajul curent, luat înainte de orice await. */
+async function fileTicket(msg: WAMessage, chat: string, text: string, ids: string[], context: Line[], auto = false): Promise<void> {
+  try {
+    const { reply, ticket } = await createTicket(config.ticketsUrl, config.ticketsToken, {
+      text,
+      senderName: msg.pushName || 'cineva',
+      senderJid: ids.find(isPn) ?? ids[0] ?? '',
+      context,
+    });
+    log.info({ id: ticket.id, priority: ticket.priority, auto }, 'tichet creat');
+    const note = auto ? '\n_(Detectat automat din mesaj. Dacă nu era nevoie, un coordonator îl închide.)_' : '';
+    await sender.send(chat, { text: reply + note }, { quoted: msg });
+  } catch (err) {
+    log.warn({ err: (err as Error).message }, 'tichet eșuat'); // fără textul mesajului
+    await sender.send(chat, { text: 'Nu am putut crea tichetul acum, încearcă din nou.' }, { quoted: msg });
+  }
+}
+
+/** Trimite o alertă în privat la ALERT_NUMBER (dacă e setat), prin aceeași coadă. */
+function alert(text: string): void {
+  if (!config.alertJid) return;
+  sender.send(config.alertJid, { text }).catch((err) => log.warn({ err: (err as Error).message }, 'alertă netrimisă'));
+}
+
+function notifyOutage(): void {
+  let last: number | undefined;
+  try {
+    last = Number(fs.readFileSync(heartbeatFile, 'utf8')) || undefined;
+  } catch {
+    return; // prima pornire: nu există heartbeat
+  }
+  const text = outageAlert(last, Date.now());
+  if (text) alert(text);
+}
+
+// Orice tichet nou (WhatsApp, placă, API) -> alertă în privat. Marcăm ca văzut doar după ce alerta a plecat,
+// așa că dacă WhatsApp e deconectat, se retrimite la următoarea verificare.
+if (config.alertJid && config.ticketsBotEmail && config.ticketsBotPassword) {
+  const feed = new TicketFeed(config.ticketsUrl, config.ticketsBotEmail, config.ticketsBotPassword, path.join(config.dataDir, 'last-ticket-alert'));
+  let busy = false;
+  setInterval(() => {
+    if (busy || !sock?.user) return;
+    busy = true;
+    (async () => {
+      for (const t of await feed.fresh()) {
+        // Încadrare pe arie -> responsabilul ei; la eroare sau „altele”, destinatarul implicit.
+        let area: Area = 'altele';
+        try {
+          const r = await classifyArea(config.openrouterKey, config.aiModels[0], t.title, t.description ?? '');
+          area = r.area;
+          spent.usd += r.cost;
+        } catch (err) {
+          log.warn({ err: (err as Error).message, id: t.id }, 'rutare eșuată, trimit la destinatarul implicit');
+        }
+        const to = config.routes[area] ?? config.alertJid;
+        await sender.send(to, { text: ticketAlert(t, config.ticketsPublicUrl, area === 'altele' ? undefined : AREAS[area]) });
+        feed.markSeen(t.id);
+        log.info({ id: t.id, area, routed: to !== config.alertJid }, 'alertă tichet trimisă');
+      }
+    })()
+      .catch((err) => log.warn({ err: (err as Error).message }, 'alertă tichete: reîncerc la următoarea verificare'))
+      .finally(() => (busy = false));
+  }, 30_000);
+}
+
+// Aplicația de tichete: verificare la fiecare minut, alertă la cădere (2 eșecuri la rând) și la revenire.
+const ticketsHealth = new HealthWatch('Aplicația de tichete');
+if (config.alertJid && config.ticketsToken) {
+  setInterval(() => {
+    // Pagina de login nu cere autentificare; orice răspuns sub 500 înseamnă că aplicația e vie.
+    fetch(new URL('/login', config.ticketsUrl), { redirect: 'manual', signal: AbortSignal.timeout(5_000) })
+      .then((r) => r.status < 500)
+      .catch(() => false)
+      .then((ok) => {
+        const text = ticketsHealth.record(ok, Date.now());
+        if (text) {
+          log.warn({ ok }, 'tichete: stare schimbată');
+          alert(text);
+        }
+      });
+  }, 60_000);
+}
+
+const AUTO_TICKET_P = 0.8;
+
+/** Mesaj text obișnuit: dacă pare o cerere/problemă face tichet; altfel, dacă botul e întrebat, răspunde cu AI. */
+async function onText(msg: WAMessage, chat: string, text: string, ids: string[], isGroup: boolean, addressed: boolean, history: Line[]) {
+  const clean = stripMention(text, ownIds());
+  if (config.autoTickets && config.ticketsToken && clean.length >= 12 && budgetLeft()) {
+    try {
+      const c = await classifyTicket(config.openrouterKey, config.aiModels[0], clean, history.slice(-5));
+      spent.usd += c.cost;
+      if (c.p >= AUTO_TICKET_P) {
+        log.info({ p: c.p }, 'tichet detectat automat');
+        if (takeTurn(ids[0] || 'owner')) return fileTicket(msg, chat, clean, ids, history, true);
+        return; // aceeași persoană a mai cerut ceva acum câteva secunde
+      }
+    } catch (err) {
+      log.warn({ err: (err as Error).message }, 'clasificare eșuată'); // continuăm ca mesaj normal
+    }
+  }
+  if (addressed) await answer(msg, chat, text, ids[0] || 'owner', isGroup, history);
+}
+
+// shortcut: comenzi inline; mutăm în src/commands/ când apar mai multe.
+async function onMessage(msg: WAMessage): Promise<void> {
+  const chat = msg.key.remoteJid;
+  if (!chat || chat === 'status@broadcast' || !msg.message) return;
+  if (msg.key.fromMe && sender.hasSent(msg.key.id)) return; // anti-buclă
+  if (!config.groupJid) return;
+  // Grupul hackathonului (oricine de acolo) sau privat de la un membru al grupului; restul se ignoră.
+  const isGroup = chat === config.groupJid;
+  const ids = (isGroup ? [msg.key.participant, msg.key.participantAlt] : [msg.key.remoteJid, msg.key.remoteJidAlt])
+    .map(normJid)
+    .filter(Boolean);
+  if (!isGroup) {
+    // fromMe în privat = cineva scrie de pe telefonul botului altcuiva: nu ne băgăm în conversația aia.
+    if (msg.key.fromMe || !(isPn(chat) || isLid(chat)) || !(await isMember(ids))) return;
+  }
+
+  const text = messageText(msg.message);
+  if (text) remember(chat, { name: msg.pushName || 'cineva', text });
+
+  const command = text.split(/\s+/)[0]?.toLowerCase();
+  const ticket = parseTicketCommand(text, quotedText(msg.message));
+  if (ticket) {
+    // Merge și în privat (doar numere permise sau membri ai grupului); contextul e conversația din chatul respectiv.
+    if ('usage' in ticket) await sender.send(chat, { text: TICKET_USAGE }, { quoted: msg });
+    else if (!config.ticketsUrl || !config.ticketsToken) await sender.send(chat, { text: 'Tichetele nu sunt configurate.' }, { quoted: msg });
+    else if (takeTurn(ids[0] || 'owner')) void safe('tichet', fileTicket)(msg, chat, ticket.text, ids, historyOf(chat).slice(0, -1));
+  } else if (command === '/ping') {
+    await sender.send(chat, { text: 'pong 🏓' }, { quoted: msg });
+  } else if (command === '/whoami') {
+    await sender.send(chat, { text: `JID: ${ids.find(isPn) ?? 'necunoscut'}\nLID: ${ids.find(isLid) ?? 'necunoscut'}` }, { quoted: msg });
+  } else if (text && config.openrouterKey) {
+    // În privat botul e mereu „întrebat”; în grup doar la tag sau reply.
+    const addressed = !isGroup || isForBot(contextInfo(msg.message), ownIds());
+    void safe('mesaj', onText)(msg, chat, text, ids, isGroup, addressed, historyOf(chat).slice(0, -1)); // nu blocăm restul
+  }
+}
+
+let attempt = 0;
+let stopping = false;
+
+async function connect(): Promise<void> {
+  fs.mkdirSync(config.dataDir, { recursive: true });
+  fs.mkdirSync(config.authDir, { recursive: true, mode: 0o700 });
+  fs.chmodSync(config.authDir, 0o700);
+  const { state, saveCreds } = await useMultiFileAuthState(config.authDir);
+
+  // Versiunea curentă de pe web.whatsapp.com (cea din Baileys rămâne în urmă și WhatsApp răspunde cu 405).
+  let version: [number, number, number] | undefined;
+  try {
+    ({ version } = await fetchLatestWaWebVersion({}));
+  } catch (err) {
+    log.warn({ err }, 'nu pot afla versiunea de pe web.whatsapp.com, încerc repo-ul Baileys');
+    try {
+      ({ version } = await fetchLatestBaileysVersion());
+    } catch (err2) {
+      log.warn({ err: err2 }, 'folosesc versiunea implicită');
+    }
+  }
+  log.info({ version }, 'versiune WhatsApp Web');
+
+  const s = makeWASocket({
+    version,
+    auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, baileysLog) },
+    logger: baileysLog,
+    browser: Browsers.macOS('Chrome'),
+    syncFullHistory: false,
+    markOnlineOnConnect: false,
+    getMessage: async (key) => (key.id ? sender.getSent(key.id) : undefined), // pentru retry-uri
+  });
+  sock = s;
+  sender.attach((jid, content, options) => s.sendMessage(jid, content, options));
+
+  let pairingRequested = false;
+  let qrFallback = config.pairingMode === 'qr' || !config.botNumber;
+
+  s.ev.on('creds.update', safe('creds.update', saveCreds));
+
+  s.ev.on(
+    'connection.update',
+    safe('connection.update', async ({ connection, lastDisconnect, qr }) => {
+      if (qr && !s.authState.creds.registered) {
+        if (qrFallback) {
+          console.log('\nScanează QR-ul din WhatsApp → Dispozitive conectate:\n');
+          qrcode.generate(qr, { small: true });
+          fs.writeFileSync(path.join(config.dataDir, 'qr.txt'), qr); // pentru afișare ca imagine de pe alt PC
+        } else if (!pairingRequested) {
+          pairingRequested = true;
+          try {
+            const raw = await s.requestPairingCode(config.botNumber);
+            const code = `${raw.slice(0, 4)}-${raw.slice(4)}`;
+            log.info({ pairingCode: code }, `COD DE PAIRING: ${code}`);
+            console.log(
+              `\n=====================================\n  COD DE PAIRING: ${code}\n=====================================\n` +
+                'WhatsApp → Dispozitive conectate → Conectează cu numărul de telefon\n',
+            );
+          } catch (err) {
+            log.warn({ err }, 'pairing code eșuat, trec pe QR');
+            qrFallback = true;
+            qrcode.generate(qr, { small: true });
+          }
+        }
+      }
+
+      if (connection === 'open') {
+        attempt = 0;
+        log.info({ user: s.user }, 'conectat');
+        notifyOutage(); // înainte de beat(): compară cu heartbeat-ul vechi
+        beat();
+        clearInterval(heartbeat);
+        heartbeat = setInterval(beat, 30_000);
+        // Lista grupurilor în log, ca să găsim GROUP_JID.
+        const groups = Object.values(await s.groupFetchAllParticipating()).map((g) => ({ jid: g.id, name: g.subject }));
+        log.info({ groups }, 'grupuri');
+        if (!config.groupJid) log.warn('GROUP_JID e gol: botul ignoră tot; pune JID-ul grupului în .env');
+      }
+
+      if (connection === 'close') {
+        clearInterval(heartbeat);
+        const code = (lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
+        if (code === DisconnectReason.loggedOut && !s.authState.creds.registered) {
+          // Pairing eșuat lasă creds neînregistrate: le ștergem și cerem cod nou.
+          log.warn('pairing neterminat, șterg auth/ și reîncep');
+          fs.rmSync(config.authDir, { recursive: true, force: true });
+          setTimeout(() => void safe('connect', connect)(), 2000);
+          return;
+        }
+        if (code === DisconnectReason.loggedOut) {
+          log.fatal('Sesiunea a fost delogată din telefon (loggedOut). Șterge auth/ și pornește din nou pentru pairing nou.');
+          process.exit(EXIT_LOGGED_OUT);
+        }
+        if (stopping) return;
+        // restartRequired apare normal imediat după pairing: reconectare fără așteptare.
+        const wait = code === DisconnectReason.restartRequired ? 0 : Math.min(1000 * 2 ** attempt++, 60_000) + Math.random() * 1000;
+        log.warn({ code, err: lastDisconnect?.error?.message, retryInMs: Math.round(wait) }, 'conexiune închisă, reconectez');
+        setTimeout(() => void safe('connect', connect)(), wait);
+      }
+    }),
+  );
+
+  s.ev.on(
+    'messages.upsert',
+    safe('messages.upsert', async ({ messages, type }) => {
+      if (type !== 'notify') return; // doar mesaje live, nu cele recuperate după reconectare
+      for (const msg of messages) await safe('message', onMessage)(msg);
+    }),
+  );
+}
+
+function shutdown(signal: string): void {
+  stopping = true;
+  log.info({ signal }, 'opresc');
+  sock?.end(undefined);
+  process.exit(0);
+}
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('unhandledRejection', (err) => log.error({ err }, 'unhandledRejection'));
+process.on('uncaughtException', (err) => {
+  log.fatal({ err }, 'uncaughtException');
+  process.exit(1);
+});
+
+connect().catch((err) => {
+  log.fatal({ err }, 'pornire eșuată');
+  process.exit(1);
+});

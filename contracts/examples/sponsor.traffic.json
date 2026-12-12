@@ -1,0 +1,14 @@
+{
+  "id": "01JF8Z7Q4N2W8R3T5Y6M7K8N5A",
+  "type": "sponsor.traffic",
+  "version": 1,
+  "source": "models",
+  "entity": "sponsor:energy-drink-1",
+  "time": "2027-07-10T19:00:00Z",
+  "emitted_at": "2026-12-12T10:42:11Z",
+  "scenario": "baseline",
+  "payload": {
+    "passersby_per_hour": 6200,
+    "p90_passersby_per_hour": 7400
+  }
+}

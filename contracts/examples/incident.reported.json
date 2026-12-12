@@ -1,0 +1,18 @@
+{
+  "id": "01JF8Z7Q4N2W8R3T5Y6V7J8P9W",
+  "type": "incident.reported",
+  "version": 1,
+  "source": "brain",
+  "entity": "incident:01JF8Z9A1B2C3D4E5F6G7H8J9K",
+  "time": "2027-07-10T19:10:00Z",
+  "emitted_at": "2026-12-13T10:42:11Z",
+  "scenario": "live",
+  "payload": {
+    "zone": "zone:main-stage",
+    "category": "medical",
+    "severity": 4,
+    "description": "Cineva a lesinat langa bariera din stanga la main stage",
+    "reporter": "staff:ana-pop",
+    "evidence": []
+  }
+}

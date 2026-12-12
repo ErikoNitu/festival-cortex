@@ -141,7 +141,7 @@ def publish(events: Iterable[dict]) -> None:
 # ---------- tickets -> incidents and tasks ----------
 
 def _status(ticket: dict) -> str:
-    if ticket["status"] == "done":
+    if ticket["status"] in ("done", "canceled"):
         return "resolved"
     return "assigned" if ticket.get("assignee_id") else "open"
 

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>A · Site plan</title>
+<link rel="stylesheet" href="/node_modules/@fontsource-variable/big-shoulders-display/wght.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource-variable/inter-tight/wght.css" />
+<style>
+  :root {
+    --paper: #ebe5d6;
+    --ink: #1c1b18;
+    --ink-2: #5d5a52;
+    --signal: #ff4f1a;
+    --sign: 'Big Shoulders Display Variable', sans-serif;
+    --text: 'Inter Tight Variable', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font: 400 15px/1.4 var(--text);
+    overflow: hidden;
+  }
+  /* paper grain */
+  body::before {
+    content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 5; opacity: .45; mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .09 0 0 0 0 .08 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  header {
+    position: fixed; inset: 0 0 auto 0; height: 64px; display: flex; align-items: center; gap: 36px; padding: 0 28px; z-index: 4;
+  }
+  .mark { font: 800 22px/1 var(--sign); letter-spacing: .02em; text-transform: uppercase; }
+  nav { display: flex; gap: 22px; }
+  nav a { color: var(--ink-2); text-decoration: none; font-weight: 500; }
+  nav a.on { color: var(--ink); box-shadow: 0 2px 0 var(--ink); padding-bottom: 3px; }
+  .clock { margin-left: auto; font: 700 30px/1 var(--sign); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+  .ask { border: 1.5px solid var(--ink); background: transparent; border-radius: 999px; height: 38px; padding: 0 18px; font: 600 14px var(--text); color: var(--ink); }
+
+  .ground { position: fixed; inset: 0; }
+  .ground svg { width: 100%; height: 100%; display: block; }
+  .zone { fill: rgba(28,27,24,.035); stroke: var(--ink); stroke-width: 1.4; }
+  .zone.hatch { fill: url(#hatch); }
+  .zlabel { font: 700 22px var(--sign); letter-spacing: .06em; text-transform: uppercase; fill: var(--ink); }
+  .zlabel.small { font-size: 15px; fill: var(--ink-2); }
+  .path { fill: none; stroke: rgba(28,27,24,.14); stroke-width: 14; stroke-linecap: round; stroke-linejoin: round; }
+  .dot { fill: var(--ink); }
+  .ring { fill: none; stroke: var(--signal); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: ring 2.4s cubic-bezier(.2,.8,.2,1) infinite; }
+  @keyframes ring { from { transform: scale(.7); opacity: 1 } 80%,to { transform: scale(2.6); opacity: 0 } }
+  .link { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 5 5; fill: none; }
+  .hyp { font: italic 500 14px var(--text); fill: var(--ink); }
+
+  .now {
+    position: fixed; left: 28px; bottom: 28px; width: 460px; z-index: 4;
+  }
+  .card {
+    background: var(--ink); color: var(--paper); border-radius: 18px; padding: 22px 24px 20px;
+    box-shadow: 0 30px 60px -20px rgba(28,27,24,.45);
+  }
+  .card .when { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #b9b3a4; }
+  .card .when b { color: var(--signal); font-weight: 600; }
+  .card h1 { font: 800 46px/.95 var(--sign); text-transform: uppercase; letter-spacing: .01em; margin: 10px 0 10px; }
+  .card p { margin: 0 0 18px; color: #d9d3c4; }
+  .actions { display: flex; gap: 10px; }
+  .btn { height: 42px; border-radius: 999px; padding: 0 20px; font: 600 15px var(--text); border: 0; }
+  .btn.go { background: var(--signal); color: #1c1b18; }
+  .btn.quiet { background: transparent; color: var(--paper); border: 1.5px solid #5d5a52; }
+  .more { margin-top: 12px; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+  .more span { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--paper); font-size: 12px; }
+
+  .wire {
+    position: fixed; right: 28px; bottom: 28px; z-index: 4; max-width: 520px; display: flex; gap: 12px; align-items: baseline;
+    font-size: 14px; color: var(--ink-2);
+  }
+  .wire b { color: var(--ink); }
+  .pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--signal); flex: none; transform: translateY(-1px); animation: blink 1.6s infinite; }
+  @keyframes blink { 50% { opacity: .25 } }
+  @media (prefers-reduced-motion: reduce) { .ring, .pulse { animation: none } }
+</style>
+</head>
+<body>
+  <header>
+    <div class="mark">Cortex</div>
+    <nav><a class="on" href="#">Now</a><a href="#">Incidents</a><a href="#">People</a><a href="#">Plan</a></nav>
+    <div class="clock">21:42</div>
+    <button class="ask">Ask Cortex</button>
+  </header>
+
+  <div class="ground">
+    <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-label="Festival map">
+      <defs>
+        <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="8" stroke="#ff4f1a" stroke-width="2" opacity=".55" />
+        </pattern>
+      </defs>
+      <polyline class="path" points="120,860 260,740 470,680 720,620 950,590 1180,470 1300,300" />
+      <polyline class="path" points="470,680 430,470 380,280" />
+      <polyline class="path" points="720,620 750,430 800,240" />
+      <polyline class="path" points="950,590 1090,740 1240,840" />
+
+      <polygon class="zone" points="190,110 590,95 625,380 225,415" />
+      <text class="zlabel" x="400" y="150" text-anchor="middle">Main Stage</text>
+      <polygon class="zone" points="1010,140 1340,175 1325,410 1035,435" />
+      <text class="zlabel" x="1175" y="190" text-anchor="middle">Forest Stage</text>
+      <polygon class="zone" points="680,140 920,140 920,320 680,320" />
+      <text class="zlabel" x="800" y="182" text-anchor="middle">Hangar</text>
+      <polygon class="zone hatch" points="495,440 680,425 695,565 505,580" />
+      <text class="zlabel small" x="590" y="468" text-anchor="middle">Food Court A</text>
+      <polygon class="zone hatch" points="750,375 950,360 965,520 765,535" />
+      <text class="zlabel small" x="855" y="402" text-anchor="middle">Food Court B</text>
+      <polygon class="zone hatch" points="580,635 865,650 850,780 590,785" />
+      <text class="zlabel small" x="720" y="676" text-anchor="middle">Makers Market</text>
+      <polygon class="zone" points="1010,610 1385,550 1400,880 1040,895" />
+      <text class="zlabel" x="1210" y="650" text-anchor="middle">Camping</text>
+      <polygon class="zone" points="45,740 290,680 330,880 60,895" />
+      <text class="zlabel small" x="180" y="760" text-anchor="middle">Main Entrance</text>
+
+      <!-- correlated reports and probable cause -->
+      <line class="link" x1="605" y1="485" x2="950" y2="500" />
+      <line class="link" x1="855" y1="440" x2="950" y2="500" />
+      <line class="link" x1="720" y1="705" x2="950" y2="500" />
+      <circle cx="950" cy="500" r="16" fill="none" stroke="#1c1b18" stroke-width="1.5" stroke-dasharray="3 3" />
+      <text class="hyp" x="975" y="505">probably the switch at Network Hub East</text>
+
+      <circle class="ring" cx="855" cy="440" r="22" />
+      <circle cx="855" cy="440" r="22" fill="#ff4f1a" />
+      <text x="855" y="448" text-anchor="middle" style="font: 800 22px var(--sign); fill: #1c1b18">3</text>
+      <circle cx="605" cy="485" r="7" fill="#ff4f1a" />
+      <circle cx="720" cy="705" r="7" fill="#ff4f1a" />
+
+      <circle class="dot" cx="390" cy="200" r="7" />
+      <circle class="dot" cx="1180" cy="230" r="5" />
+      <circle cx="170" cy="800" r="5" fill="none" stroke="#1c1b18" stroke-width="2" />
+      <circle cx="1150" cy="700" r="4" fill="none" stroke="#1c1b18" stroke-width="2" />
+    </svg>
+  </div>
+
+  <section class="now" aria-label="Needs you now">
+    <div class="card">
+      <div class="when"><b>Critical</b> · 3 reports in 9 min · Mihai on his way</div>
+      <h1>Card payments down in three places</h1>
+      <p>Food Court A, Food Court B and the Makers Market. Cortex thinks it's one network fault.</p>
+      <div class="actions">
+        <button class="btn go">Merge into one incident</button>
+        <button class="btn quiet">Open</button>
+      </div>
+    </div>
+    <div class="more"><span>2</span> more things need you</div>
+  </section>
+
+  <div class="wire" aria-live="polite">
+    <span class="pulse"></span>
+    <span><b>Luca, Makers Market:</b> “POS says No connection” → linked to the payments outage</span>
+  </div>
+</body>
+</html>

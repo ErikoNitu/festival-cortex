@@ -1,0 +1,11 @@
+type: outbound.message
+version: 1
+owner: any
+entity_kind: staff
+description: Mesaj de trimis pe WhatsApp catre o persoana. Il poate publica oricine.
+payload:
+  text:
+    type: string
+    required: true
+  reply_to:
+    type: string

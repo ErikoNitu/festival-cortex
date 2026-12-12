@@ -1,0 +1,13 @@
+type: sponsor.traffic
+version: 1
+owner: models
+entity_kind: sponsor
+description: Trecători pe oră prin dreptul fiecărui amplasament de sponsor.
+payload:
+  passersby_per_hour: { type: number, min: 0, required: true }
+  p90_passersby_per_hour: { type: number, min: 0, required: false }
+display:
+  layer: points
+  value: passersby_per_hour
+  scale: white-purple
+  unit: trecători/h
