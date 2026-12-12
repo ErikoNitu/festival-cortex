@@ -13,7 +13,7 @@ import { Queues } from './components/Queues'
 import { Report } from './components/Report'
 import { Team } from './components/Team'
 import { TicketSheet } from './components/TicketSheet'
-import { openPanel, swapPanel, useRoute } from './route'
+import { closePanel, openPanel, swapPanel, useRoute } from './route'
 import { dismiss, logout, refresh, useStore } from './store'
 
 const POLL = 8000
@@ -63,7 +63,7 @@ export function App() {
       else if ((k === 's' || k === 'S') && selected != null) (e.preventDefault(), advance(selected))
       else if ((k === 'a' || k === 'A') && selected != null) (e.preventDefault(), autoAssign(selected))
       else if (k === '?') setHelp((h) => !h)
-      else if (k === 'Escape') setHelp(false)
+      else if (k === 'Escape') (setHelp(false), panel.kind === 'ticket' && closePanel())
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -71,7 +71,7 @@ export function App() {
 
   return (
     <div className="app">
-      <div className="behind" inert={panel.kind !== 'none' || help}>
+      <div className="behind" inert={(panel.kind !== 'none' && panel.kind !== 'ticket') || help}>
         <Header onHelp={() => setHelp(true)} />
         <Board filters={filters} sections={sections} total={total} selected={selected} onSelect={setSelected} showDone={showDone} setShowDone={setShowDone} />
       </div>

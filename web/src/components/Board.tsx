@@ -4,7 +4,7 @@ import type { Section } from '../board'
 import { FOLDED, hasFilters, NO_FILTERS, useTally } from '../board'
 import type { Member, Ticket } from '../api'
 import { ackPhrase, ago, cap, clock, dueLabel, firstName, isClosed, isOpen, isOverdue, nextAssignee, NEXT_STATUS, PRIORITIES, PRIORITY_LABEL, STATUS_LABEL } from '../lib'
-import { openPanel, setFilters, type Filters } from '../route'
+import { openPanel, setFilters, swapPanel, type Filters } from '../route'
 import { advanceLabel, changeTicket, getState, useStore } from '../store'
 import { Avatar, Code, Due, Flap, Kbd, Labels, Nobody, Pri, useNow, WhatsApp } from './bits'
 import { PersonPicker } from './PersonPicker'
@@ -393,7 +393,9 @@ function Row({ t, now, selected, onSelect, suggestion, showQueue }: { t: Ticket;
           onClick={(e) => {
             e.preventDefault()
             onSelect(t.id)
-            openPanel(`t${t.id}`)
+            // A ticket already open: switch the sheet in place (one Back step closes it).
+            if (/^#t\d+$/.test(location.hash)) swapPanel(`t${t.id}`)
+            else openPanel(`t${t.id}`)
           }}
         >
           {t.title}
