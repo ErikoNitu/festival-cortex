@@ -31,6 +31,10 @@ export const config = {
   /** Numere care pot folosi botul în privat și fără să fie în grup (`07..,07..`). */
   /** Twin-ul (digital twin). Gol = botul nu publică și nu ascultă nimic de acolo. Ex. http://10.10.0.13:8000 */
   twinUrl: (process.env.TWIN_URL ?? '').trim(),
+  /** Serviciul de modele (world model / simulări flux). Implicit lângă twin, pe :8001. */
+  modelsUrl:
+    (process.env.MODELS_URL ?? '').trim() ||
+    ((process.env.TWIN_URL ?? '').trim() ? (process.env.TWIN_URL ?? '').trim().replace(/:8000\/?$/, ':8001') : ''),
   /** Harta staff:id → telefon (în afara git-ului). Doar oamenii de aici primesc task-uri. */
   phonesFile: process.env.PHONES_FILE || path.resolve(root, 'data', 'phones.local.yaml'),
   /** Modele pentru mesajele vocale (primul = cel bun pe română). */
