@@ -528,9 +528,20 @@ class SalesForecaster:
         st = torch.tensor(samp)
         N0 = torch.full((n_samples,), float(obs_cum[-1]) if t_o >= 0 else 0.0, dtype=torch.float64)
         if t_o + 1 < T:
+            # Extra artist announcements expand the addressable market M (e.g. a surprise global
+            # headliner draws ~+12% new festivalgoers, not just pull-forward within the old cap).
+            extra_m = 1.0 + min(
+                0.45,
+                sum(
+                    0.08
+                    * float(a.get("popularity", 0.5))
+                    * (1.5 if a.get("headliner", float(a.get("popularity", 0.5)) >= 0.8) else 1.0)
+                    for a in (extra_announcements or ())
+                ),
+            )
             with torch.no_grad():
                 P = torch.exp(st[:, 2:3] + G[:, t_o + 1 :])
-                Nf = rk4_integrate(P, torch.exp(st[:, 3]), torch.exp(st[:, 1]), N0).numpy()
+                Nf = rk4_integrate(P, torch.exp(st[:, 3]), torch.exp(st[:, 1]) * extra_m, N0).numpy()
         else:
             Nf = np.zeros((n_samples, 0))
         Nf = np.maximum.accumulate(np.maximum(Nf, N0.numpy()[:, None]), axis=1)
