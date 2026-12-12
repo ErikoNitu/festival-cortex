@@ -1,0 +1,13 @@
+type: zone.food_demand
+version: 1
+owner: models
+entity_kind: zone
+description: Cererea prognozată la food pe zonă și oră (porții pe oră). Doar zonele food/bar.
+payload:
+  portions_per_hour: { type: number, min: 0, required: true }
+  p90_portions_per_hour: { type: number, min: 0, required: false }
+display:
+  layer: heatmap
+  value: portions_per_hour
+  scale: white-orange
+  unit: porții/h

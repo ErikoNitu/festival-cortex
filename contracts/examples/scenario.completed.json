@@ -1,0 +1,34 @@
+{
+  "id": "01JF8Z7Q4N2W8R3T5Y6U7I8O9P",
+  "type": "scenario.completed",
+  "version": 1,
+  "source": "models",
+  "entity": "festival:bp2027",
+  "time": "2026-12-12T10:42:11Z",
+  "emitted_at": "2026-12-12T10:42:11Z",
+  "scenario": "scn-01JF8Z7Q4N2W8R3T5Y6U7I8O9P",
+  "payload": {
+    "scenario": "scn-01JF8Z7Q4N2W8R3T5Y6U7I8O9P",
+    "summary": {
+      "revenue_eur": 9990000,
+      "delta_revenue_eur": 140000,
+      "tickets": 101200,
+      "delta_tickets": 2700,
+      "peak_attendance": 50100,
+      "peak_power_kw": 6420,
+      "max_risk": {
+        "zone": "zone:main-stage",
+        "time": "2027-07-10T20:00:00Z",
+        "score": 0.86
+      },
+      "procurement": [
+        {
+          "item": "item:fences",
+          "quantity": 300,
+          "order_by": "2027-05-01"
+        }
+      ],
+      "occupancy_source": "twin"
+    }
+  }
+}
