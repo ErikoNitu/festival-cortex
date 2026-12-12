@@ -13,7 +13,7 @@ import { taskText, type Backend, type Member, type Ticket } from './assistant/to
 /** Sub acest prag (dar peste cel de creare), taskul e „neclar” și merge la coordonatori. */
 export const CERTAIN = 0.9;
 
-export type Organizer = { name: string; jid: string };
+export type Organizer = { name: string; jid: string; id?: string };
 export type Route =
   | { kind: 'volunteer'; member: Member; named: boolean }
   | { kind: 'organizer'; organizer: Organizer }
@@ -43,7 +43,7 @@ export function decide(t: Triage, organizers: Organizer[], members: Member[], se
 
 export type DispatchDeps = {
   backend: Backend;
-  notify(jid: string, text: string): Promise<void>;
+  notify(jid: string, text: string, userId?: string): Promise<void>;
   /** Coordonatorii pentru o arie (responsabilul ei din ROUTES sau, fără el, toată echipa). */
   coordinators(area: Triage['area']): string[];
   organizers: Organizer[];
@@ -97,10 +97,10 @@ export async function dispatch(
   let sentTo: Dispatched['sentTo'] = 'coordinators';
   for (const r of routes) {
     if (r.kind === 'volunteer') {
-      await deps.notify(waJid(r.member)!, taskText(ticket));
+      await deps.notify(waJid(r.member)!, taskText(ticket), `vol-${r.member.id}`);
       sentTo = 'person';
     } else if (r.kind === 'organizer') {
-      await deps.notify(r.organizer.jid, taskText(ticket));
+      await deps.notify(r.organizer.jid, taskText(ticket), r.organizer.id);
       sentTo = 'person';
     } else {
       // Coordonatorii au voie să vadă cine a scris; le spunem și de ce a ajuns la ei.

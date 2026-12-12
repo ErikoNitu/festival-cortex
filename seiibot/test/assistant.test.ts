@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { confirmedTickets, forWhatsApp, forgetConversations, reply, type Completion } from '../src/assistant/agent.js';
+import { confirmedTickets, forWhatsApp, forgetConversations, noteSent, reply, type Completion } from '../src/assistant/agent.js';
 import { checkReply, isEmergency, personalData, PRIVACY_REPLY } from '../src/assistant/privacy.js';
 import { execute } from '../src/assistant/sandbox.js';
 import { makeTools, type Backend, type Member, type Ticket, type Who } from '../src/assistant/tools.js';
@@ -256,4 +256,24 @@ test('coordonator: îi poate da un task altui coordonator (fără asignare în a
   // Un voluntar nu vede echipa și nu poate da nimic nimănui.
   await assert.rejects(w.tools(ANA).find_available_volunteers({}), /Nu pot oferi/);
   await assert.rejects(w.tools(ANA).assign_ticket({ ticket_id: 'WA-1', assignee_id: 'staff:ruxandra-vlad' }), /Doar coordonatorii/);
+});
+
+test('cine primește o sarcină o are în conversație: „Deadline?” și răspunsul citat au context', async () => {
+  forgetConversations();
+  const w = world();
+  const sentHooks = { ...w.hooks, notify: async (jid: string, text: string, userId?: string) => {
+    w.sent.push({ jid, text });
+    if (userId) noteSent(userId, text);
+  } };
+  const f = makeTools({ who: ORG, backend: w.backend, hooks: sentHooks, confirmed: new Set(), organizerJids: new Set([ORG.jid]), team: TEAM });
+  await f.create_ticket({ title: 'Aprovizionare masa N134', description: '2 ape', location: 'Masa N134', priority: 'urgent', assignee_id: 'Matei' });
+  const MATEI: Who = { user_id: 'staff:ruxandra-vlad', name: 'Matei Mihut', role: 'organizer', jid: '40700000010@s.whatsapp.net' };
+  const ctx = { who: MATEI, backend: w.backend, hooks: sentHooks, organizerJids: new Set([ORG.jid]), team: TEAM };
+  // Mai multe schimburi de mesaje: sarcina primită rămâne în istoric (nu e tăiată fiindcă e primul mesaj, al botului).
+  for (const q of ['Deadline?', 'și unde exact?']) {
+    const m = scripted([{ text: 'Nu are termen; e urgentă.' }]);
+    await reply({ key: MATEI.user_id, text: q, tools: ctx, complete: m.complete, others: [] });
+    const history = (m.seen[0] as { messages: { role: string; content: string }[] }).messages.filter((x) => x.role !== 'system');
+    assert.match(history[0].content, /Sarcină nouă de la coordonator.*Aprovizionare masa N134/s);
+  }
 });
