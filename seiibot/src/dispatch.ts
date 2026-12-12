@@ -47,6 +47,8 @@ export type DispatchDeps = {
   /** Coordonatorii pentru o arie (responsabilul ei din ROUTES sau, fără el, toată echipa). */
   coordinators(area: Triage['area']): string[];
   organizers: Organizer[];
+  /** Tichetul ajunge la cineva acum: alerta „tichet nou” nu-l mai anunță o dată. */
+  delivered(ticketId: number): void;
 };
 
 export type Dispatched = { ticket: Ticket; sentTo: 'person' | 'coordinators' };
@@ -91,6 +93,7 @@ export async function dispatch(
     source: 'whatsapp',
   });
 
+  deps.delivered(ticket.id);
   let sentTo: Dispatched['sentTo'] = 'coordinators';
   for (const r of routes) {
     if (r.kind === 'volunteer') {
