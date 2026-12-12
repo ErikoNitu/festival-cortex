@@ -228,6 +228,7 @@ async function assist(msg: WAMessage, chat: string, text: string, who: Who | nul
         hooks: { notify: async (jid, t, userId) => void (await send(jid, t, userId)), notifyOrganizers, delivered: (id) => markDelivered(id, true) },
         organizerJids: directory.organizerJids(),
         team: directory.team(),
+        modelsUrl: config.modelsUrl,
       },
       complete: openRouter(config.openrouterKey, config.aiModels),
       others: await directory.hiddenFrom(who),

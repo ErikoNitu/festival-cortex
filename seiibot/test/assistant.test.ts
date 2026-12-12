@@ -277,3 +277,51 @@ test('cine primește o sarcină o are în conversație: „Deadline?” și răs
     assert.match(history[0].content, /Sarcină nouă de la coordonator.*Aprovizionare masa N134/s);
   }
 });
+
+test('coordonator: poate rula simulări de flux prin world model; voluntarul e refuzat', async () => {
+  const w = world();
+  const seen: { url: string; body: Record<string, unknown> }[] = [];
+  const fakeFetch = (async (url: string | URL | Request, init?: RequestInit) => {
+    seen.push({ url: String(url), body: JSON.parse(String(init?.body ?? '{}')) });
+    return new Response(
+      JSON.stringify({
+        day: '2027-07-10',
+        total: 155000,
+        top_crowded: [{ zone: 'zone:golden-circle', peak_people: 13941, peak_density: 3.22, peak_pct_capacity: 107.2, peak_time: '2027-07-10T20:08:00Z' }],
+        mass_err_max: 0.17,
+        elapsed_ms: 1200,
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+  }) as typeof fetch;
+  const fOrg = makeTools({
+    who: ORG,
+    backend: w.backend,
+    hooks: w.hooks,
+    confirmed: new Set(),
+    organizerJids: new Set([ORG.jid]),
+    team: TEAM,
+    modelsUrl: 'http://models:8001',
+    fetchFn: fakeFetch,
+  });
+  const res = (await fOrg.simulate_crowd({
+    day: '2027-07-10',
+    total: 155000,
+    closed_gates: [{ zone: 'zone:gate-north', start_min: 120, end_min: 240 }],
+  })) as { day: string; total: number; top_crowded: { zone: string }[] };
+  assert.equal(seen[0].url, 'http://models:8001/world/simulate');
+  assert.equal(seen[0].body.total, 155000);
+  assert.equal(res.top_crowded[0].zone, 'zone:golden-circle');
+
+  const fVol = makeTools({
+    who: ANA,
+    backend: w.backend,
+    hooks: w.hooks,
+    confirmed: new Set(),
+    organizerJids: new Set([ORG.jid]),
+    team: TEAM,
+    modelsUrl: 'http://models:8001',
+    fetchFn: fakeFetch,
+  });
+  await assert.rejects(fVol.simulate_crowd({}), /Doar coordonatorii/);
+});
