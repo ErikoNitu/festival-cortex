@@ -48,7 +48,7 @@ singură la pornire: tichetele de pe WhatsApp ajung în coada WhatsApp, iar rest
 ### Pornire
 
 ```bash
-./start.sh          # http://localhost:8000
+./start.sh          # http://localhost:6767
 ```
 
 La prima pornire se creează `.venv` și `.env`. În `.env` setează:
@@ -80,8 +80,8 @@ deci `./start.sh` merge fără Node. Designul și regulile de UX sunt în [`web/
 Ca să lucrezi pe el (Node 22):
 
 ```bash
-./start.sh                      # API-ul pe :8000
-cd web && npm install && npm run dev   # board-ul pe http://localhost:5174, cu /api trimis la :8000
+./start.sh                      # API-ul pe :6767
+cd web && npm install && npm run dev   # board-ul pe http://localhost:5174, cu /api trimis la :6767
 npm run build                   # scrie build-ul în app/static/ (comite-l împreună cu sursele)
 ```
 
@@ -92,6 +92,48 @@ coada și voluntarul cel mai liber. Starea se schimbă dintr-un clic pe cuvântu
 căutare (`/`) și filtre păstrate în link; `/#t12` deschide direct tichetul 12; se actualizează singur la
 8 secunde. Paginile Voluntari, Manageri (invitații, cu link de copiat dacă nu e server de email) și Cozi
 se deschid peste board. Login și invitație sunt tot în `web/` (`login.html`, `invite.html`). Scurtături: `?`.
+
+### Docker (Linux), ca alternativă
+
+În producție aplicația rulează cu systemd pe CT 102, pe portul 8000, și se actualizează singură din `main`
+(`deploy/README.md`). Pentru alt server există și o imagine Docker: board-ul se construiește din `web/` în imagine
+(nu e nevoie de Node pe server), serverul ascultă pe **6767**, datele stau în volumul `/data`. Merge pe orice
+Docker de Linux (amd64 sau arm64). Atenție: 6767 e și portul frontend-ului Octa în Docker (CT 103); nu le pune
+pe același server fără să schimbi unul dintre porturi (`PORT` și maparea din `docker-compose.yml`).
+
+```bash
+git clone … && cd festival-cortex          # branch-ul main
+cp .env.example .env                       # setează INTAKE_TOKEN, PUBLIC_URL, o cheie AI (vezi mai sus)
+docker compose up -d --build               # construiește și pornește pe portul 6767
+docker compose exec tickets python -m app.cli create-manager email@exemplu.ro "Nume Prenume"
+```
+
+- **Primul manager** se face o dată, cu comanda de mai sus (cere parola). Restul se invită din aplicație.
+- **`PUBLIC_URL`**: adresa la care intră oamenii (ex. `https://tichete.exemplu.ro`); apare în linkurile de
+  invitație, iar cu `https://` cookie-ul de login devine Secure. Cu https, pune aplicația în spatele unui
+  reverse proxy (Caddy, nginx) și setează `FORWARDED_ALLOW_IPS` la adresa proxy-ului.
+- **Actualizare**: `git pull && docker compose up -d --build`. Baza de date rămâne în volumul `tickets-data`
+  și se migrează singură la pornire. Descărcările de pachete rămân în cache-ul de build, deci reconstruirea
+  e rapidă.
+- **Stare**: `GET /health` (îl folosește și healthcheck-ul imaginii); `docker compose logs -f tickets`.
+- **Copie de siguranță**: `docker compose exec tickets sh -c 'cat /data/tickets.db' > tickets-$(date +%F).db`
+  (cu aplicația pornită e o copie de moment; pentru una sigură, oprește întâi containerul).
+- **Botul (SeiiBot)** trimite la `TICKETS_URL=http://<server>:6767`, cu același `INTAKE_TOKEN`.
+
+### Octa (digital twin)
+
+Aplicația de tichete e o componentă separată, dar vorbește contractul din `CLAUDE.md` când setezi
+`TWIN_URL` (ex. `http://twin:8000`); fără el merge singură. Detaliile sunt în `app/octa.py`, iar ce am cerut
+ownerilor tipurilor în `docs/contract-requests.md`.
+
+- Tichet nou → `incident.reported`; voluntar desemnat → `task.assigned` + `incident.updated`; tichet gata →
+  `incident.updated` (`resolved`). Toate în plicul comun, cu `source: "tickets"`, id-uri ULID, timp UTC cu `Z`.
+- Ascultă `task.acknowledged`: când voluntarul acceptă pe WhatsApp, tichetul trece în lucru și arată
+  „acceptat · ETA 3 min”; dacă refuză, rămâne fără om.
+- Fiecare voluntar are un `staff_id` (`staff:ana-pop`), afișat în pagina Voluntari; trebuie să fie același ca
+  în `data/people/staff.yaml`.
+- În Octa, portul 8000 e al twin-ului. Local, `./start.sh` pornește aplicația de tichete pe 6767; în producție
+  (CT 102) ea rămâne pe 8000, iar twin-ul rulează pe alt server.
 
 ### API
 
@@ -106,6 +148,7 @@ Toate rutele de mai jos cer un manager autentificat:
 
 | Metodă | Cale | Ce face |
 |---|---|---|
+| `GET` | `/health` | Starea serviciului (fără login). |
 | `GET` | `/api/me` | Managerul autentificat. |
 | `GET` | `/api/managers` | Managerii și invitațiile în așteptare. |
 | `POST` | `/api/invites` | Trimite o invitație (`email`). |
