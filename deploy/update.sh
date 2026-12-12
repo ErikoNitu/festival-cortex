@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# CD pe server (root): aduce `main`, rulează testele și pune în producție doar ce s-a schimbat.
+# Fiecare server face doar ce găsește instalat la el:
+#   SeiiBot          dacă există /opt/seiibot   (CT 102)
+#   tichete          dacă există /opt/tickets   (CT 102)
+#   aplicația Octa   dacă există docker         (CT 103), container pe portul 6767
+# Pornit de festival-update.timer la 2 minute; manual:
+#   /opt/src/deploy/update.sh            # doar dacă main are commituri noi
+#   /opt/src/deploy/update.sh --force    # redeploy la tot, și dacă nu s-a schimbat nimic
+# Un commit picat la teste nu se reîncearcă până nu vine unul nou. Log: journalctl -u festival-update
+set -euo pipefail
+
+SRC=${SRC:-/opt/src}
+BRANCH=${BRANCH:-main}
+# Căile se pot schimba doar ca să testezi scriptul în afara serverului.
+STATE=${STATE:-/var/lib/festival-update}
+BOT_DIR=${BOT_DIR:-/opt/seiibot}
+TICKETS_DIR=${TICKETS_DIR:-/opt/tickets}
+UNIT_DIR=${UNIT_DIR:-/etc/systemd/system}
+TICKETS_HEALTH=http://127.0.0.1:8000/login
+WEB_PORT=${WEB_PORT:-6767}
+
+# Tot scriptul e într-o funcție: bash o citește întreagă înainte să ruleze, așa că `git checkout`
+# poate rescrie fișierul ăsta în timp ce rulează.
+NEW=
+main() {
+  exec 9>"${LOCK:-/run/festival-update.lock}"
+  flock -n 9 || { echo "alt update rulează deja"; exit 0; }
+  mkdir -p "$STATE"
+  cd "$SRC"
+  git fetch -q origin "$BRANCH"
+  local old force=${1:-}
+  NEW=$(git rev-parse "origin/$BRANCH")
+  new=$NEW
+  old=$(cat "$STATE/deployed" 2>/dev/null || true)
+  if [ "$force" != --force ]; then
+    [ "$new" = "$old" ] && exit 0
+    [ "$new" = "$(cat "$STATE/failed" 2>/dev/null || true)" ] && exit 0
+  fi
+  echo "update ${old:0:7} -> ${new:0:7}"
+  # Orice eșec de aici încolo (teste sau deploy) marchează commitul, ca să nu repornim serviciile la 2 minute.
+  trap '[ $? -eq 0 ] || { echo "EȘUAT la ${NEW:0:7}"; echo "$NEW" >"$STATE/failed"; }' EXIT
+  git checkout -q --force --detach "$new"
+  git clean -qfdx -e node_modules -e .venv-test
+
+  local changed
+  if [ -z "$old" ] || [ "$force" = --force ] || ! git cat-file -e "$old^{commit}" 2>/dev/null; then
+    changed=all
+  else
+    changed=$(git diff --name-only "$old" "$new")
+  fi
+  touches() { [ "$changed" = all ] || grep -qE "$1" <<<"$changed"; }
+
+  # Întâi toate testele, apoi deploy: dacă pică ceva, nu se schimbă nimic în producție.
+  local bot=0 app=0 web=0
+  [ -d "$BOT_DIR" ] && touches '^seiibot/' && bot=1
+  [ -d "$TICKETS_DIR" ] && touches '^(app/|requirements|tests/|seiibot/deploy/tickets\.service)' && app=1
+  command -v docker >/dev/null && touches '^frontend/' && web=1
+  if [ $bot = 0 ] && [ $app = 0 ] && [ $web = 0 ]; then echo "nimic de deploy-at pe serverul ăsta"; echo "$new" >"$STATE/deployed"; exit 0; fi
+
+  [ $bot = 0 ] || test_bot || { echo "teste SeiiBot picate: nimic nu s-a schimbat în producție"; exit 1; }
+  [ $app = 0 ] || test_app || { echo "teste tichete picate: nimic nu s-a schimbat în producție"; exit 1; }
+  # Build-ul imaginii include typecheck-ul (tsc -b); dacă pică, containerul vechi rulează mai departe.
+  [ $web = 0 ] || build_web || { echo "build aplicație picat: nimic nu s-a schimbat în producție"; exit 1; }
+  [ $app = 1 ] && deploy_app
+  [ $bot = 1 ] && deploy_bot
+  [ $web = 1 ] && deploy_web
+  echo "$new" >"$STATE/deployed"
+  rm -f "$STATE/failed"
+  echo "gata: ${new:0:7} în producție (bot=$bot, tichete=$app, aplicație=$web)"
+}
+
+test_bot() {
+  echo "== SeiiBot: typecheck + teste + build"
+  (cd "$SRC/seiibot" && npm ci --no-audit --no-fund --loglevel=error && npm run check && npm run build)
+}
+
+test_app() {
+  echo "== tichete: pytest"
+  { [ -d "$SRC/.venv-test" ] || python3 -m venv "$SRC/.venv-test"; } &&
+    "$SRC/.venv-test/bin/pip" install -q --disable-pip-version-check -r "$SRC/requirements-dev.txt" &&
+    (cd "$SRC" && .venv-test/bin/python -m pytest -q)
+}
+
+deploy_bot() {
+  echo "== SeiiBot: deploy"
+  local dst=$BOT_DIR
+  rm -rf "$dst/dist" "$dst/prompt"
+  cp -r "$SRC/seiibot/dist" "$SRC/seiibot/prompt" "$SRC/seiibot/package.json" "$SRC/seiibot/package-lock.json" "$dst/"
+  (cd "$dst" && npm ci --omit=dev --no-audit --no-fund --loglevel=error)
+  cp "$SRC/seiibot/deploy/seiibot.service" "$UNIT_DIR/"
+  systemctl daemon-reload
+  systemctl restart seiibot
+  sleep 5
+  systemctl is-active --quiet seiibot || { echo "seiibot nu a pornit după deploy"; return 1; }
+}
+
+deploy_app() {
+  echo "== tichete: deploy"
+  local dst=$TICKETS_DIR
+  rm -rf "$dst/app"
+  cp -r "$SRC/app" "$SRC/requirements.txt" "$dst/"
+  chmod -R go+rX "$dst/app"
+  "$dst/.venv/bin/pip" install -q --disable-pip-version-check -r "$dst/requirements.txt"
+  cp "$SRC/seiibot/deploy/tickets.service" "$UNIT_DIR/"
+  systemctl daemon-reload
+  systemctl restart tickets
+  healthy "$TICKETS_HEALTH" || { echo "aplicația de tichete nu răspunde după deploy"; return 1; }
+}
+
+build_web() {
+  echo "== aplicația Octa: docker build"
+  # --network=host: rețeaua serverului are MTU 1450, iar bridge-ul Docker blochează descărcările mari.
+  docker build --network=host -q -t octa-frontend:latest "$SRC/frontend" >/dev/null
+}
+
+deploy_web() {
+  echo "== aplicația Octa: container nou pe :$WEB_PORT"
+  docker rm -f octa-frontend >/dev/null 2>&1 || true
+  docker run -d --name octa-frontend --restart unless-stopped -p "$WEB_PORT:6767" octa-frontend:latest >/dev/null
+  docker image prune -f >/dev/null
+  healthy "http://127.0.0.1:$WEB_PORT/" || { echo "aplicația Octa nu răspunde după deploy"; return 1; }
+}
+
+# Răspunde (orice cod sub 500) în maxim 20 de secunde.
+healthy() {
+  local i code
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    sleep 2
+    code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$1" || true)
+    [ "${code:-0}" -ge 200 ] && [ "$code" -lt 500 ] && return 0
+  done
+  return 1
+}
+
+main "$@"
