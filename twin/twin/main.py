@@ -7,6 +7,7 @@ Plugin hooks: for each of `flow`, `gates`, `dispatch`, `livesim`, `inventory` (i
 """
 
 import asyncio
+import json
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -126,6 +127,16 @@ def create_app(world: World | None = None, db_path: str | Path | None = None) ->
     @app.get("/map")
     def get_map():
         return world.map
+
+    @app.get("/map/basemap")
+    def get_basemap():
+        # Drawn layer of the official map (surfaces, buildings, props); see data/map/README.md.
+        p = world.root / "data" / "map" / "basemap.geojson"
+        if not p.exists():
+            raise HTTPException(
+                404, "data/map/basemap.geojson missing: run twin/tools/extract_official_map.py"
+            )
+        return JSONResponse(content=json.loads(p.read_text()))
 
     @app.get("/entities")
     def entities(kind: str | None = None):
