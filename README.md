@@ -38,6 +38,9 @@ Aplicație minimală de ticketing pentru echipa festivalului.
   (titlu, descriere, prioritate, categorie). Tichetul ajunge neasignat în coada **WhatsApp**, de unde
   un manager îl asignează și îl mută în coada potrivită.
 - La asignare, „Automat” alege voluntarul activ cu cele mai puține tichete deschise.
+- Ca în Linear: fiecare coadă are un cod și își numerotează tichetele (`GEN-12`, `WA-3`); tichetele pot
+  fi în Backlog sau Anulate, pot ține de un **proiect** (cu progres și termen), pot avea oricâte
+  **etichete** și un **termen limită**. Board-ul are vederile Active / Backlog / Toate.
 
 Datele stau în SQLite (`data/tickets.db`). O bază de date din versiunea anterioară se actualizează
 singură la pornire: tichetele de pe WhatsApp ajung în coada WhatsApp, iar restul în General.
@@ -69,6 +72,27 @@ Primul cont se creează pe server, din linia de comandă. Comanda cere parola:
 De aici încolo, managerii își trimit invitații unii altora din aplicație, din meniul **Manageri**.
 Linkul de invitație e valabil 7 zile și se poate folosi o singură dată.
 
+### Board-ul (`web/`)
+
+Pagina servită la `/` e construită din `web/` (React + Vite + TypeScript). Build-ul e deja în `app/static/`,
+deci `./start.sh` merge fără Node. Designul și regulile de UX sunt în [`web/DESIGN.md`](web/DESIGN.md).
+
+Ca să lucrezi pe el (Node 22):
+
+```bash
+./start.sh                      # API-ul pe :8000
+cd web && npm install && npm run dev   # board-ul pe http://localhost:5174, cu /api trimis la :8000
+npm run build                   # scrie build-ul în app/static/ (comite-l împreună cu sursele)
+```
+
+Ce face, pe scurt: un rând pe tichet (Nr · Ce · Cine · Stare · De când), grupate pe stări, cu cozile
+deasupra (Toate · WhatsApp · General · …). Cifrele de sus sunt și filtre: deschise, *de triat* (venite din
+grup, încă în coada WhatsApp), fără om, urgente. Un tichet din grup se triază din fișa lui într-un pas:
+coada și voluntarul cel mai liber. Starea se schimbă dintr-un clic pe cuvântul ei, cu *Anulează*;
+căutare (`/`) și filtre păstrate în link; `/#t12` deschide direct tichetul 12; se actualizează singur la
+8 secunde. Paginile Voluntari, Manageri (invitații, cu link de copiat dacă nu e server de email) și Cozi
+se deschid peste board. Login și invitație sunt tot în `web/` (`login.html`, `invite.html`). Scurtături: `?`.
+
 ### API
 
 | Metodă | Cale | Ce face |
@@ -88,10 +112,14 @@ Toate rutele de mai jos cer un manager autentificat:
 | `DELETE` | `/api/invites/{id}` | Anulează o invitație. |
 | `PATCH` | `/api/managers/{id}` | Activează sau dezactivează un manager (`active`). |
 | `GET/POST` | `/api/queues` | Listează cozile / creează o coadă (`name`). |
-| `PATCH` | `/api/queues/{id}` | Redenumește o coadă. |
+| `PATCH` | `/api/queues/{id}` | Redenumește o coadă sau îi schimbă codul (`key`, ex. `TEH`). |
 | `GET` | `/api/tickets?queue_id=` | Tichetele, opțional dintr-o singură coadă. |
-| `POST` | `/api/tickets` | Creează un tichet (`queue_id`, `assignee_id`: id, `"auto"` sau `null`). |
-| `PATCH` | `/api/tickets/{id}` | Schimbă status, coadă, asignare, prioritate etc. |
+| `POST` | `/api/tickets` | Creează un tichet (`queue_id`, `assignee_id`: id, `"auto"` sau `null`, `status`: `todo` sau `backlog`, `project_id`, `label_ids`, `due_date`). |
+| `PATCH` | `/api/tickets/{id}` | Schimbă status (`backlog`, `todo`, `in_progress`, `done`, `canceled`), coadă, asignare, proiect, etichete, termen etc. |
+| `GET/POST` | `/api/projects` | Listează proiectele (cu progres) / creează un proiect (`name`, `description`, `status`, `target_date`). |
+| `PATCH/DELETE` | `/api/projects/{id}` | Schimbă un proiect / îl șterge (tichetele rămân, fără proiect). |
+| `GET/POST` | `/api/labels` | Listează etichetele / creează una (`name`). |
+| `PATCH/DELETE` | `/api/labels/{id}` | Redenumește / șterge o etichetă (dispare de pe tichete). |
 | `GET/POST` | `/api/volunteers` | Listează voluntarii / adaugă un voluntar (`name`, `whatsapp_jid`). |
 | `PATCH` | `/api/volunteers/{id}` | Redenumește un voluntar sau îl activează/dezactivează (`active`). |
 

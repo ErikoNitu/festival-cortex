@@ -1,0 +1,50 @@
+/* Shared by the exploration prototypes: the tokens from web/DESIGN.md, nothing else. */
+@import '/node_modules/@fontsource-variable/big-shoulders-display/index.css';
+@import '/node_modules/@fontsource-variable/inter-tight/index.css';
+
+:root {
+  --wall: #050505;
+  --surface: #0c0d0c;
+  --raised: #161816;
+  --raised-2: #232523;
+  --ink: #ffffff;
+  --ink-2: rgb(255 255 255 / 0.66);
+  --ink-3: rgb(255 255 255 / 0.48);
+  --rule: rgb(255 255 255 / 0.09);
+  --accent: #00ff00;
+  --on-ink: #050505;
+  --sign: 'Big Shoulders Display Variable', 'Arial Narrow', sans-serif;
+  --text: 'Inter Tight Variable', system-ui, sans-serif;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wall); color: var(--ink); font: 450 15px/1.45 var(--text); font-kerning: normal; }
+body::after {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 100; opacity: 0.05; mix-blend-mode: screen;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+.sign { font-family: var(--sign); text-transform: uppercase; }
+.num { font-variant-numeric: tabular-nums; }
+.btn { height: 40px; padding: 0 18px; border-radius: 999px; border: 1.5px solid var(--ink); background: transparent; font-weight: 700; font-size: 14px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-ink); }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+/* Priority, shape first (DESIGN.md 3). */
+.pri { display: inline-block; flex: none; vertical-align: middle; }
+.pri.high { width: 12px; height: 12px; border-radius: 50%; background: var(--ink); }
+.pri.medium { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ink); }
+.pri.low { width: 6px; height: 6px; margin: 3px; border-radius: 50%; background: var(--ink-3); }
+.pri.urgent { padding: 2px 7px 1px; border-radius: 999px; background: var(--ink); color: var(--on-ink); font: 800 11px/1.2 var(--sign); letter-spacing: 0.06em; text-transform: uppercase; animation: urgent 1.6s ease-out infinite; }
+.nobody { padding: 0 5px; border-radius: 4px; background: var(--ink); color: var(--on-ink); font-weight: 700; animation: urgent 1.6s ease-out infinite; }
+@keyframes urgent { from { box-shadow: 0 0 0 0 rgb(255 255 255 / 0.6); } to { box-shadow: 0 0 0 10px rgb(255 255 255 / 0); } }
+.hazard {
+  border: 5px solid transparent;
+  background: linear-gradient(var(--raised), var(--raised)) padding-box, repeating-linear-gradient(-45deg, #fff 0 8px, #050505 8px 16px) border-box;
+}
+.wa { display: inline-flex; align-items: center; gap: 4px; }
+@media (prefers-reduced-motion: reduce) {
+  .pri.urgent, .nobody { animation: none; box-shadow: 0 0 0 2px var(--wall), 0 0 0 3.5px var(--ink); }
+}
+.proto-tag { position: fixed; right: 12px; bottom: 10px; z-index: 50; font: 600 12px var(--text); color: var(--ink-3); }
