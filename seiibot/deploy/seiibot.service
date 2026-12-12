@@ -1,0 +1,27 @@
+[Unit]
+Description=SeiiBot (WhatsApp, Baileys)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=seiibot
+Group=seiibot
+WorkingDirectory=/opt/seiibot
+EnvironmentFile=/opt/seiibot/.env
+# Verifică calea cu `which node` (nvm instalează în alt loc).
+ExecStart=/usr/bin/node dist/index.js
+Restart=always
+RestartSec=5
+# 78 = sesiune delogată (loggedOut): nu mai repornim în buclă, e nevoie de pairing nou.
+RestartPreventExitStatus=78
+
+# Hardening: botul face doar conexiuni outbound și nu deschide porturi.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/seiibot/auth /opt/seiibot/data
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>G · Signs and stickers</title>
+<link rel="stylesheet" href="./frame.css" />
+<style>
+  /* Direction G = D + F. The base is the festival's wayfinding sign, printed on a two-colour
+     risograph (blue and yellow, green where they overlap): one huge arrow, wall labels. Everything
+     about you (your next set, your report, an answer) is a die-cut sticker slapped onto the sign,
+     in the same two inks. Every sticker is a place: the arrow points at the sticker on top, and
+     flicking it away turns the arrow to the next one. */
+  :root { --wall: #f6f3ea; --blue: #0078bf; --yellow: #ffe800; --white: #fffdf6; }
+  .phone { background: var(--wall); }
+  .app { position: absolute; inset: 44px 0 0; overflow: hidden; }
+
+  .where { position: relative; padding: 6px 22px 0; z-index: 1; }
+  .where small { font: 600 13px var(--text); color: var(--ink-2); }
+  .where .big { position: relative; font: 900 68px/0.8 var(--sign); text-transform: uppercase; margin-top: 6px; }
+  .where .big::before { content: ''; position: absolute; left: -22px; width: 250px; top: 12px; bottom: -8px; background: var(--yellow); mix-blend-mode: multiply; transform: translate(3px, 2px) rotate(-1deg); z-index: -1; }
+  .where .big span { color: var(--blue); mix-blend-mode: multiply; }
+
+  /* The official alert is tape, the only third ink. */
+  .alert { position: relative; margin: 16px -8px 0; padding: 9px 30px 10px; background: var(--signal); transform: rotate(-1.5deg); font: 500 14px/1.3 var(--text); display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: center; z-index: 2; box-shadow: 0 6px 0 -2px rgb(29 36 51 / 0.14); }
+  .alert svg { width: 34px; height: 34px; }
+  .alert b { display: block; font: 800 14px/1 var(--sign); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 2px; }
+
+  .sign { position: absolute; left: 0; right: 0; top: 214px; height: 280px; }
+  .arrow { position: absolute; left: 50%; top: 50%; width: 200px; height: 200px; margin: -100px 0 0 -100px; transform: rotate(var(--turn, 38deg)); transition: transform 900ms cubic-bezier(.3,1.3,.5,1); }
+  .arrow svg { width: 100%; height: 100%; overflow: visible; }
+  .arrow .y { fill: var(--yellow); mix-blend-mode: multiply; transform: translate(8px, 6px); }
+  .arrow .b { fill: var(--blue); mix-blend-mode: multiply; }
+  .to { position: absolute; left: 22px; top: 8px; font: 800 22px/1 var(--sign); letter-spacing: 0.06em; text-transform: uppercase; max-width: 150px; }
+  .dist { position: absolute; right: 22px; top: 4px; text-align: right; }
+  .dist b { display: block; font: 900 88px/0.8 var(--sign); color: var(--blue); mix-blend-mode: multiply; font-variant-numeric: tabular-nums; }
+  .dist span { font: 800 17px var(--sign); letter-spacing: 0.08em; text-transform: uppercase; }
+
+  .deck { position: absolute; left: 18px; right: 18px; top: 498px; height: 172px; }
+  .st {
+    position: absolute; inset: 0; border-radius: 22px; border: 6px solid var(--white); padding: 14px 18px;
+    box-shadow: 0 10px 0 -4px rgb(29 36 51 / 0.16), 0 22px 36px -20px rgb(29 36 51 / 0.55);
+    transition: transform 380ms cubic-bezier(.2,.8,.2,1), opacity 300ms; touch-action: pan-y; user-select: none; cursor: grab;
+  }
+  .st[data-pos='0'] { z-index: 3; transform: rotate(-1.5deg); }
+  .st[data-pos='1'] { z-index: 2; transform: translate(8px, 10px) rotate(3deg); }
+  .st[data-pos='2'] { z-index: 1; transform: translate(-6px, 18px) rotate(-4deg); }
+  .st[data-pos='3'] { z-index: 0; opacity: 0; transform: translate(0, 24px); }
+  .st[data-pos='-1'] { display: none; }
+  .blue { background: var(--blue); color: var(--white); }
+  .yellow { background: var(--yellow); color: var(--ink); }
+  .white { background: var(--white); color: var(--ink); }
+  .st h2 { margin: 0; font: 650 13.5px var(--text); opacity: 0.85; }
+  .st .row1 { display: flex; align-items: baseline; gap: 12px; margin-top: 4px; }
+  .st .t { font: 900 58px/0.85 var(--sign); font-variant-numeric: tabular-nums; }
+  .st .n { font: 900 34px/0.9 var(--sign); text-transform: uppercase; }
+  .st p { margin: 8px 0 0; font: 500 14.5px/1.35 var(--text); }
+  .st .src { font: 500 12px var(--text); opacity: 0.75; margin-top: 4px; }
+  .st .acts { display: flex; gap: 8px; margin-top: 10px; }
+  .pill { height: 44px; padding: 0 18px; border-radius: 999px; border: 0; background: var(--ink); color: var(--white); font: 700 14.5px var(--text); }
+  .ghost { height: 44px; padding: 0 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; font: 700 14.5px var(--text); }
+  .answer { height: auto; bottom: auto; min-height: 172px; top: -46px; }
+  .slap { animation: slap 520ms cubic-bezier(.3,1.5,.5,1) both; }
+  @keyframes slap { from { transform: translate(30px, -50px) scale(1.2) rotate(-12deg); opacity: 0; } to { transform: rotate(-1.5deg); opacity: 1; } }
+
+  .hint { position: absolute; left: 0; right: 0; top: 694px; text-align: center; font: 600 12.5px var(--text); color: var(--ink-2); }
+  .hint i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--ink); margin: 0 3px; vertical-align: 0; }
+  .hint i.on { background: var(--ink); }
+
+  .ask { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; display: grid; grid-template-columns: 84px 1fr; border-top: 2px solid var(--ink); background: var(--wall); }
+  .ask .q { background: var(--yellow); display: grid; place-items: center; border: 0; mix-blend-mode: multiply; }
+  .ask label { display: flex; flex-direction: column; justify-content: center; padding: 0 16px; gap: 2px; }
+  .ask input { border: 0; background: transparent; font: 600 17px var(--text); color: var(--ink); padding: 0; min-width: 0; }
+  .ask input:focus { outline: none; }
+  .ask small { font: 500 12px var(--text); color: var(--ink-2); }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="status"><span class="tab">22:14</span><span>5G ▮▮▮</span></div>
+  <div class="app" id="app">
+    <div class="where"><small>You are at · Beach, Please! day 2</small><div class="big"><span>Beach Bar</span></div></div>
+
+    <div class="alert" role="status">
+      <svg viewBox="0 0 40 40" fill="none" stroke="#1d2433" stroke-width="2.4" stroke-linecap="round"><path d="M6 26c3-2 5-2 8 0s5 2 8 0 5-2 8 0 4 2 4 2M6 32c3-2 5-2 8 0s5 2 8 0 5-2 8 0 4 2 4 2"/><circle cx="20" cy="14" r="4"/><path d="M4 4l32 32"/></svg>
+      <div><b>Official</b>The beach is closed for swimming after 22:00. Coast Guard, 21:58.</div>
+    </div>
+
+    <div class="sign" aria-live="polite">
+      <div class="to" id="to">Main Stage</div>
+      <div class="arrow" id="arrow"><svg viewBox="0 0 100 100"><path class="y" d="M50 4 L88 46 H64 V96 H36 V46 H12 Z" /><path class="b" d="M50 4 L88 46 H64 V96 H36 V46 H12 Z" /></svg></div>
+      <div class="dist"><b id="min">9</b><span>min walk</span></div>
+    </div>
+
+    <div class="deck" id="deck">
+      <article class="st yellow answer" data-pos="-1" data-to="Hydration Station" data-min="4" data-turn="-28">
+        <h2>Sunny, the festival's AI character · you asked „Unde găsesc apă gratuită?”</h2>
+        <div class="n" style="margin-top:6px">Hydration Station</div>
+        <p><b>Apă gratis? Pe Promenadă.</b> 4 minute de mers, coada e mică acum, cam 2 minute.</p>
+        <div class="src">Organisers' information, 2026 · live 22:12</div>
+        <div class="acts"><button class="pill">Start walking</button><button class="ghost">Not right</button></div>
+      </article>
+      <article class="st blue" data-pos="0" data-to="Main Stage" data-min="9" data-turn="38">
+        <h2>Next for you</h2>
+        <div class="row1"><span class="t">23:30</span><span class="n">Playboi<br />Carti</span></div>
+        <p>Main Stage. Leave by 23:05.</p>
+      </article>
+      <article class="st white" data-pos="1" data-to="Toilets Camping" data-min="6" data-turn="152">
+        <h2>Your report · 6 min ago</h2>
+        <div class="n" style="margin-top:6px">Team on it</div>
+        <p>No paper in Toilets Camping. We'll tell you when it's fixed.</p>
+      </article>
+      <article class="st yellow" data-pos="2" data-to="Main Stage" data-min="9" data-turn="38">
+        <h2>Later tonight · you follow this artist</h2>
+        <div class="row1"><span class="t">01:00</span><span class="n">Future</span></div>
+        <p>Main Stage.</p>
+      </article>
+    </div>
+    <div class="hint" id="hint"></div>
+
+    <form class="ask" onsubmit="event.preventDefault(); show('answer')">
+      <button class="q" type="submit" aria-label="Ask Sunny">
+        <svg width="46" height="46" viewBox="0 0 30 30" fill="none" stroke="#0078bf" stroke-width="2" stroke-linecap="round"><circle cx="15" cy="15" r="7" fill="#fffdf6"/><path d="M15 2v3M15 25v3M2 15h3M25 15h3M6 6l2 2M22 22l2 2M24 6l-2 2M8 22l-2 2"/><circle cx="12.6" cy="14" r=".7" fill="#0078bf"/><circle cx="17.4" cy="14" r=".7" fill="#0078bf"/><path d="M12.5 17c1.4 1.3 3.6 1.3 5 0"/></svg>
+      </button>
+      <label><input aria-label="Ask the festival" placeholder="Ask Sunny: where, when, what?" /><small>The festival's AI character · change voice</small></label>
+    </form>
+  </div>
+</div>
+<div class="review"><span>State:</span><button aria-pressed="true" onclick="show('home')">Home</button><button aria-pressed="false" onclick="show('answer')">Answer</button><a href="./index.html">All directions</a></div>
+<script>
+  const deck = document.getElementById('deck')
+  const arrow = document.getElementById('arrow')
+  const answer = deck.querySelector('.answer')
+  const live = () => [...deck.querySelectorAll('.st')].filter((s) => s.dataset.pos !== '-1').sort((a, b) => a.dataset.pos - b.dataset.pos)
+  let turn = 38
+  // The arrow follows the sticker on top; on a phone it also turns with the compass heading.
+  let heading = 0
+  addEventListener('deviceorientationabsolute', (e) => { if (e.alpha != null) heading = e.alpha }, true)
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+  ;(function tick(t) {
+    arrow.style.setProperty('--turn', `${turn - heading + (reduce ? 0 : Math.sin(t / 1400) * 5)}deg`)
+    requestAnimationFrame(tick)
+  })(0)
+  function restack(list) {
+    list.forEach((s, i) => (s.dataset.pos = String(Math.min(i, 3))))
+    const top = list[0]
+    turn = Number(top.dataset.turn)
+    document.getElementById('to').textContent = top.dataset.to
+    document.getElementById('min').textContent = top.dataset.min
+    document.getElementById('hint').innerHTML = list.slice(0, 4).map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('') + ' &nbsp;Flick a sticker, the arrow follows'
+  }
+  let drag = null
+  deck.addEventListener('pointerdown', (e) => {
+    const top = live()[0]
+    if (!top.contains(e.target) || e.target.closest('button')) return
+    drag = { el: top, x: e.clientX, dx: 0 }
+    top.style.transition = 'none'
+    top.setPointerCapture(e.pointerId)
+  })
+  deck.addEventListener('pointermove', (e) => {
+    if (!drag) return
+    drag.dx = e.clientX - drag.x
+    drag.el.style.transform = `translateX(${drag.dx}px) rotate(${-1.5 + drag.dx / 14}deg)`
+  })
+  const end = () => {
+    if (!drag) return
+    const { el, dx } = drag
+    drag = null
+    el.style.transition = ''
+    el.style.transform = ''
+    if (Math.abs(dx) > 70) {
+      const list = live()
+      list.push(list.shift())
+      restack(list)
+    }
+  }
+  deck.addEventListener('pointerup', end)
+  deck.addEventListener('pointercancel', end)
+  function show(s) {
+    if (s === 'answer') {
+      answer.dataset.pos = '0'
+      restack([answer, ...live().filter((x) => x !== answer)])
+      answer.classList.remove('slap')
+      void answer.offsetWidth
+      answer.classList.add('slap')
+    } else {
+      answer.dataset.pos = '-1'
+      restack(live())
+    }
+    document.querySelectorAll('.review button').forEach((b) => b.setAttribute('aria-pressed', String(b.textContent.toLowerCase() === s)))
+  }
+  restack(live())
+</script>
+</body>
+</html>
