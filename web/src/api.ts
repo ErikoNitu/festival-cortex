@@ -1,11 +1,19 @@
 // The ticket API served by FastAPI (app/main.py). Same origin in production; proxied by Vite in dev.
 // Managers log in (session cookie); volunteers have no account and are who tickets go to.
 
-export type Status = 'todo' | 'in_progress' | 'done'
+export type Status = 'backlog' | 'todo' | 'in_progress' | 'done' | 'canceled'
 export type Priority = 'low' | 'medium' | 'high' | 'urgent'
+
+export interface LabelRef {
+  id: number
+  name: string
+}
 
 export interface Ticket {
   id: number
+  /** Linear-style code: the queue's key and the ticket's number in that queue (GEN-12). */
+  key: string
+  number: number
   title: string
   description: string
   priority: Priority
@@ -13,6 +21,11 @@ export interface Ticket {
   status: Status
   queue_id: number
   queue_name: string | null
+  project_id: number | null
+  project_name: string | null
+  labels: LabelRef[]
+  /** YYYY-MM-DD */
+  due_date: string | null
   assignee_id: number | null
   assignee_name: string | null
   reporter_name: string
@@ -39,7 +52,28 @@ export interface Queue {
   name: string
   /** 'intake': where WhatsApp tickets land, unassigned, for a manager to triage. */
   kind: 'intake' | 'normal'
+  /** short code for its tickets (GEN, TEH) */
+  key: string
   open_tickets: number
+}
+
+export type ProjectStatus = 'planned' | 'active' | 'done'
+export interface Project {
+  id: number
+  name: string
+  description: string
+  status: ProjectStatus
+  target_date: string | null
+  total_tickets: number
+  done_tickets: number
+  open_tickets: number
+}
+export type ProjectChanges = Partial<Pick<Project, 'name' | 'description' | 'status' | 'target_date'>>
+
+export interface Label {
+  id: number
+  name: string
+  tickets: number
 }
 
 export interface Me {
@@ -61,7 +95,9 @@ export interface InviteRow {
   expires_at: string
 }
 
-export type TicketChanges = Partial<Pick<Ticket, 'title' | 'description' | 'priority' | 'category' | 'status' | 'assignee_id' | 'queue_id'>>
+export type TicketChanges = Partial<Pick<Ticket, 'title' | 'description' | 'priority' | 'category' | 'status' | 'assignee_id' | 'queue_id' | 'project_id' | 'due_date'>> & {
+  label_ids?: number[]
+}
 export interface NewTicket {
   title: string
   description: string
@@ -70,6 +106,10 @@ export interface NewTicket {
   queue_id: number
   /** a volunteer, "auto" (the least loaded) or nobody */
   assignee_id: number | 'auto' | null
+  status: 'backlog' | 'todo'
+  project_id: number | null
+  label_ids: number[]
+  due_date: string | null
 }
 
 export class ApiError extends Error {
@@ -129,6 +169,16 @@ export const api = {
   patchTicket: (id: number, changes: TicketChanges) => call<Ticket>('PATCH', `/api/tickets/${id}`, changes),
   createQueue: (name: string) => call<Queue>('POST', '/api/queues', { name }),
   renameQueue: (id: number, name: string) => call<Queue>('PATCH', `/api/queues/${id}`, { name }),
+  setQueueKey: (id: number, key: string) => call<Queue>('PATCH', `/api/queues/${id}`, { key }),
+  // projects and labels
+  projects: () => call<Project[]>('GET', '/api/projects'),
+  createProject: (p: { name: string; description?: string; status?: ProjectStatus; target_date?: string | null }) => call<Project>('POST', '/api/projects', p),
+  patchProject: (id: number, changes: ProjectChanges) => call<Project>('PATCH', `/api/projects/${id}`, changes),
+  deleteProject: (id: number) => call<{ ok: true }>('DELETE', `/api/projects/${id}`),
+  labels: () => call<Label[]>('GET', '/api/labels'),
+  createLabel: (name: string) => call<Label>('POST', '/api/labels', { name }),
+  renameLabel: (id: number, name: string) => call<Label>('PATCH', `/api/labels/${id}`, { name }),
+  deleteLabel: (id: number) => call<{ ok: true }>('DELETE', `/api/labels/${id}`),
   addMember: (name: string, whatsapp_jid?: string) => call<Member>('POST', '/api/volunteers', { name, whatsapp_jid: whatsapp_jid || null }),
   patchMember: (id: number, changes: { name?: string; active?: boolean }) => call<Member>('PATCH', `/api/volunteers/${id}`, changes),
   // managers

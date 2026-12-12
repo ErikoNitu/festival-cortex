@@ -44,7 +44,7 @@ Fonts: **Big Shoulders Display** (variable, 800–900) and **Inter Tight** (vari
 | Body | Inter Tight | 450 | 15px | 1.45 | normal |
 | Small / UI | Inter Tight | 550 | 13px | 1.35 | normal |
 
-- Numbers (`#12`, counts, ages): `tabular-nums`. Ticket numbers are part of the identity: always `#` + number, in the display face when large.
+- Numbers (`GEN-12`, counts, ages): `tabular-nums`. Ticket codes are part of the identity: the queue key small and faint, the number big, in the display face (`GEN` + `12`). Links still use the id (`#t12`).
 - Headlines: `text-wrap: balance`; paragraphs `pretty`. Romanian diacritics (ă â î ș ț) checked in both fonts.
 
 ## 5. Space and shape
@@ -80,6 +80,11 @@ The team can be hundreds of people. Nothing may depend on seeing everyone at onc
 - **Keyboard:** `/` search, `N` new ticket, `J`/`K` or ↑ ↓ move, `Enter` open, `S` next status, `A` give it to the least loaded volunteer, `Esc` close, `?` all shortcuts.
 - **Phone:** rows become two lines (number and status on top, title, then who and when); filters sit behind one *Filtre* button; the sheet is full screen.
 - **Empty, loading and error states** are written, not blank: what is going on and the one thing to do.
+
+## 7c. Linear-style extras (December 2026)
+- **Views:** *Active* (De făcut, În lucru, Gata folded) · *Backlog* · *Toate* (adds Anulat, folded), a segmented control under the queues, kept in the URL (`?v=backlog`).
+- **Projects** group tickets across queues; a panel (`#proiecte`) shows each with a white progress bar, status and target date. **Labels** are outlined words, never coloured (`#etichete`); many per ticket, picked from a searchable list that can create one.
+- **Due dates:** past due is loud in type (white, bold, underlined: *întârziat de 3 zile*), never a colour and never a pulse.
 
 ## 8. Do / Don't
 - Do: mark *de triat* with an outline, never inverted (inverted is for urgent and nobody); say who has it and since when on every ticket; show "nimeni" (nobody) loudly; keep one primary action per ticket; let `/#t12` open straight onto that ticket.

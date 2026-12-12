@@ -1,10 +1,12 @@
-import { ChevronDown, LogOut, Plus, ShieldCheck, Users } from 'lucide-react'
+import { ChevronDown, FolderKanban, LogOut, Plus, ShieldCheck, Tag, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useBoard } from './board'
 import { advance, autoAssign, Board, initialShowDone, Popover } from './components/Board'
 import { Avatar, Kbd } from './components/bits'
+import { LabelsPanel } from './components/LabelsPanel'
 import { Managers } from './components/Managers'
 import { NewTicket } from './components/NewTicket'
+import { Projects } from './components/Projects'
 import { Queues } from './components/Queues'
 import { Team } from './components/Team'
 import { TicketSheet } from './components/TicketSheet'
@@ -72,6 +74,8 @@ export function App() {
       {panel.kind === 'team' && <Team />}
       {panel.kind === 'managers' && <Managers />}
       {panel.kind === 'queues' && <Queues />}
+      {panel.kind === 'projects' && <Projects />}
+      {panel.kind === 'labels' && <LabelsPanel />}
       {help && <Help onClose={() => setHelp(false)} />}
       <Toasts />
     </div>
@@ -84,6 +88,12 @@ function Header({ onHelp }: { onHelp: () => void }) {
       <h1 className="brand">Tichete</h1>
       <Sync />
       <div className="top-act">
+        <a className="btn ghost" href="#proiecte" onClick={(e) => (e.preventDefault(), openPanel('proiecte'))} title="Proiecte">
+          <FolderKanban size={16} strokeWidth={1.75} aria-hidden="true" /> <span className="hide-md">Proiecte</span>
+        </a>
+        <a className="btn ghost" href="#etichete" onClick={(e) => (e.preventDefault(), openPanel('etichete'))} title="Etichete">
+          <Tag size={16} strokeWidth={1.75} aria-hidden="true" /> <span className="hide-md">Etichete</span>
+        </a>
         <a className="btn ghost" href="#voluntari" onClick={(e) => (e.preventDefault(), openPanel('voluntari'))} title="Voluntari">
           <Users size={16} strokeWidth={1.75} aria-hidden="true" /> <span className="hide-md">Voluntari</span>
         </a>
