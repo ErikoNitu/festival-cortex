@@ -4,6 +4,7 @@ import hmac
 import logging
 import os
 import sqlite3
+from datetime import date
 from pathlib import Path
 from typing import List, Literal, Optional, Union
 
@@ -25,7 +26,7 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 db.init()
 
 Priority = Literal["low", "medium", "high", "urgent"]
-Status = Literal["todo", "in_progress", "done"]
+Status = Literal["backlog", "todo", "in_progress", "done", "canceled"]
 Manager = Depends(auth.require_manager)
 
 
@@ -105,7 +106,7 @@ def intake(body: Intake):
 
 
 def whatsapp_reply(t: dict) -> str:
-    return f"📥 Am primit tichetul *#{t['id']}*: {t['title']}\nUn coordonator îl preia și îl dă cuiva."
+    return f"📥 Am primit tichetul *{t['key']}*: {t['title']}\nUn coordonator îl preia și îl dă cuiva."
 
 
 # ---------- auth ----------
@@ -217,8 +218,21 @@ def patch_manager(manager_id: int, body: ManagerPatch, user: dict = Manager):
 
 # ---------- queues ----------
 
+def clean_key(key: str) -> str:
+    key = key.strip().upper()
+    if not db.KEY_RE.match(key):
+        raise HTTPException(400, "Codul cozii: 2–6 litere sau cifre, începe cu o literă (ex. TEH).")
+    return key
+
+
 class QueueIn(BaseModel):
     name: str = Field(min_length=1, max_length=60)
+    key: Optional[str] = Field(None, max_length=6)  # e.g. TEH; suggested from the name when left out
+
+
+class QueuePatch(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, max_length=60)
+    key: Optional[str] = Field(None, max_length=6)
 
 
 @app.get("/api/queues")
@@ -229,23 +243,147 @@ def queues(user: dict = Manager):
 
 @app.post("/api/queues", status_code=201)
 def create_queue(body: QueueIn, user: dict = Manager):
+    name = body.name.strip()
     with db.connect() as conn:
-        if conn.execute("SELECT 1 FROM queues WHERE name = ?", (body.name.strip(),)).fetchone():
+        if conn.execute("SELECT 1 FROM queues WHERE name = ?", (name,)).fetchone():
             raise HTTPException(409, "Există deja o coadă cu numele ăsta.")
-        cur = conn.execute("INSERT INTO queues (name, created_at) VALUES (?, ?)", (body.name.strip(), db.now()))
+        if body.key:
+            key = clean_key(body.key)
+            if conn.execute("SELECT 1 FROM queues WHERE key = ?", (key,)).fetchone():
+                raise HTTPException(409, f"Codul {key} e deja folosit de altă coadă.")
+        else:
+            key = db.unique_key(conn, db.suggest_key(name))
+        cur = conn.execute("INSERT INTO queues (name, key, created_at) VALUES (?, ?, ?)", (name, key, db.now()))
         return db.get_queue(conn, cur.lastrowid)
 
 
 @app.patch("/api/queues/{queue_id}")
-def rename_queue(queue_id: int, body: QueueIn, user: dict = Manager):
+def patch_queue(queue_id: int, body: QueuePatch, user: dict = Manager):
     with db.connect() as conn:
-        if conn.execute("SELECT 1 FROM queues WHERE name = ? AND id != ?", (body.name.strip(), queue_id)).fetchone():
-            raise HTTPException(409, "Există deja o coadă cu numele ăsta.")
-        conn.execute("UPDATE queues SET name = ? WHERE id = ?", (body.name.strip(), queue_id))
-        queue = db.get_queue(conn, queue_id)
-    if not queue:
-        raise HTTPException(404, "Nu există coada.")
-    return queue
+        if not db.get_queue(conn, queue_id):
+            raise HTTPException(404, "Nu există coada.")
+        if body.name is not None:
+            name = body.name.strip()
+            if conn.execute("SELECT 1 FROM queues WHERE name = ? AND id != ?", (name, queue_id)).fetchone():
+                raise HTTPException(409, "Există deja o coadă cu numele ăsta.")
+            conn.execute("UPDATE queues SET name = ? WHERE id = ?", (name, queue_id))
+        if body.key is not None:
+            # Ticket codes are built from the key, so renaming it renames them all (GEN-4 -> GN-4).
+            key = clean_key(body.key)
+            if conn.execute("SELECT 1 FROM queues WHERE key = ? AND id != ?", (key, queue_id)).fetchone():
+                raise HTTPException(409, f"Codul {key} e deja folosit de altă coadă.")
+            conn.execute("UPDATE queues SET key = ? WHERE id = ?", (key, queue_id))
+        return db.get_queue(conn, queue_id)
+
+
+# ---------- projects ----------
+
+ProjectStatus = Literal["planned", "active", "done"]
+
+
+class ProjectIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    description: str = Field("", max_length=4000)
+    status: ProjectStatus = "planned"
+    target_date: Optional[date] = None
+
+
+class ProjectPatch(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, max_length=80)
+    description: Optional[str] = Field(None, max_length=4000)
+    status: Optional[ProjectStatus] = None
+    target_date: Optional[date] = None
+
+
+@app.get("/api/projects")
+def projects(user: dict = Manager):
+    with db.connect() as conn:
+        return db.list_projects(conn)
+
+
+@app.post("/api/projects", status_code=201)
+def create_project(body: ProjectIn, user: dict = Manager):
+    with db.connect() as conn:
+        try:
+            cur = conn.execute(
+                "INSERT INTO projects (name, description, status, target_date, created_at) VALUES (?, ?, ?, ?, ?)",
+                (body.name.strip(), body.description.strip(), body.status,
+                 body.target_date.isoformat() if body.target_date else None, db.now()),
+            )
+        except sqlite3.IntegrityError:
+            raise HTTPException(409, "Există deja un proiect cu numele ăsta.")
+        return db.get_project(conn, cur.lastrowid)
+
+
+@app.patch("/api/projects/{project_id}")
+def patch_project(project_id: int, body: ProjectPatch, user: dict = Manager):
+    changes = body.model_dump(exclude_unset=True)
+    if "name" in changes:
+        if changes["name"] is None:
+            raise HTTPException(400, "Proiectul trebuie să aibă un nume.")
+        changes["name"] = changes["name"].strip()
+    if changes.get("target_date"):
+        changes["target_date"] = changes["target_date"].isoformat()
+    with db.connect() as conn:
+        if not conn.execute("SELECT 1 FROM projects WHERE id = ?", (project_id,)).fetchone():
+            raise HTTPException(404, "Nu există proiectul.")
+        try:
+            for key, value in changes.items():
+                conn.execute(f"UPDATE projects SET {key} = ? WHERE id = ?", (value, project_id))
+        except sqlite3.IntegrityError:
+            raise HTTPException(409, "Există deja un proiect cu numele ăsta.")
+        return db.get_project(conn, project_id)
+
+
+@app.delete("/api/projects/{project_id}")
+def delete_project(project_id: int, user: dict = Manager):
+    """The tickets stay; they just no longer belong to a project."""
+    with db.connect() as conn:
+        conn.execute("UPDATE tickets SET project_id = NULL WHERE project_id = ?", (project_id,))
+        conn.execute("DELETE FROM projects WHERE id = ?", (project_id,))
+    return {"ok": True}
+
+
+# ---------- labels ----------
+
+class LabelIn(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+
+
+@app.get("/api/labels")
+def labels(user: dict = Manager):
+    with db.connect() as conn:
+        return db.list_labels(conn)
+
+
+@app.post("/api/labels", status_code=201)
+def create_label(body: LabelIn, user: dict = Manager):
+    with db.connect() as conn:
+        try:
+            cur = conn.execute("INSERT INTO labels (name, created_at) VALUES (?, ?)", (body.name.strip(), db.now()))
+        except sqlite3.IntegrityError:
+            raise HTTPException(409, "Există deja o etichetă cu numele ăsta.")
+        return {**dict(conn.execute("SELECT * FROM labels WHERE id = ?", (cur.lastrowid,)).fetchone()), "tickets": 0}
+
+
+@app.patch("/api/labels/{label_id}")
+def rename_label(label_id: int, body: LabelIn, user: dict = Manager):
+    with db.connect() as conn:
+        try:
+            cur = conn.execute("UPDATE labels SET name = ? WHERE id = ?", (body.name.strip(), label_id))
+        except sqlite3.IntegrityError:
+            raise HTTPException(409, "Există deja o etichetă cu numele ăsta.")
+        if not cur.rowcount:
+            raise HTTPException(404, "Nu există eticheta.")
+        return next(l for l in db.list_labels(conn) if l["id"] == label_id)
+
+
+@app.delete("/api/labels/{label_id}")
+def delete_label(label_id: int, user: dict = Manager):
+    """Takes the label off every ticket that had it."""
+    with db.connect() as conn:
+        conn.execute("DELETE FROM labels WHERE id = ?", (label_id,))
+    return {"ok": True}
 
 
 # ---------- tickets (managers only) ----------
@@ -255,8 +393,12 @@ class TicketIn(BaseModel):
     description: str = ""
     priority: Priority = "medium"
     category: str = ""
+    status: Literal["backlog", "todo"] = "todo"
     queue_id: int
     assignee_id: Union[int, Literal["auto"], None] = None  # "auto" = volunteer with the fewest open tickets
+    project_id: Optional[int] = None
+    label_ids: List[int] = []
+    due_date: Optional[date] = None
 
 
 class TicketPatch(BaseModel):
@@ -267,13 +409,30 @@ class TicketPatch(BaseModel):
     status: Optional[Status] = None
     queue_id: Optional[int] = None
     assignee_id: Optional[int] = None
+    project_id: Optional[int] = None
+    label_ids: Optional[List[int]] = None
+    due_date: Optional[date] = None
 
 
-def check_refs(conn, queue_id=None, assignee_id=None) -> None:
+def check_refs(conn, queue_id=None, assignee_id=None, project_id=None, label_ids=None) -> None:
     if queue_id is not None and not db.get_queue(conn, queue_id):
         raise HTTPException(400, "Nu există coada.")
     if assignee_id is not None and not conn.execute("SELECT 1 FROM members WHERE id = ?", (assignee_id,)).fetchone():
         raise HTTPException(400, "Nu există voluntarul.")
+    if project_id is not None and not conn.execute("SELECT 1 FROM projects WHERE id = ?", (project_id,)).fetchone():
+        raise HTTPException(400, "Nu există proiectul.")
+    if label_ids:
+        found = conn.execute(
+            f"SELECT COUNT(*) FROM labels WHERE id IN ({','.join('?' * len(set(label_ids)))})", list(set(label_ids))
+        ).fetchone()[0]
+        if found != len(set(label_ids)):
+            raise HTTPException(400, "Nu există eticheta.")
+
+
+def dates_to_text(fields: dict) -> dict:
+    if fields.get("due_date"):
+        fields["due_date"] = fields["due_date"].isoformat()
+    return fields
 
 
 @app.get("/api/tickets")
@@ -284,21 +443,23 @@ def tickets(queue_id: Optional[int] = None, user: dict = Manager):
 
 @app.post("/api/tickets", status_code=201)
 def create_ticket(body: TicketIn, user: dict = Manager):
-    fields = body.model_dump()
+    fields = dates_to_text(body.model_dump())
     with db.connect() as conn:
         if fields["assignee_id"] == "auto":
             fields["assignee_id"] = db.least_loaded_member(conn)
-        check_refs(conn, fields["queue_id"], fields["assignee_id"])
+        check_refs(conn, fields["queue_id"], fields["assignee_id"], fields["project_id"], fields["label_ids"])
         return db.create_ticket(conn, **fields, created_by=user["id"])
 
 
 @app.patch("/api/tickets/{ticket_id}")
 def patch_ticket(ticket_id: int, body: TicketPatch, user: dict = Manager):
-    changes = body.model_dump(exclude_unset=True)
+    changes = dates_to_text(body.model_dump(exclude_unset=True))
     if changes.get("queue_id", 0) is None:
         raise HTTPException(400, "Tichetul trebuie să fie într-o coadă.")
+    if "label_ids" in changes and changes["label_ids"] is None:
+        changes["label_ids"] = []
     with db.connect() as conn:
-        check_refs(conn, changes.get("queue_id"), changes.get("assignee_id"))
+        check_refs(conn, changes.get("queue_id"), changes.get("assignee_id"), changes.get("project_id"), changes.get("label_ids"))
         ticket = db.update_ticket(conn, ticket_id, changes)
     if not ticket:
         raise HTTPException(404, "Nu există tichetul.")

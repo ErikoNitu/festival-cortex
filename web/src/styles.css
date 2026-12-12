@@ -126,7 +126,7 @@ textarea.input { resize: vertical; line-height: 1.45; }
 .chip.select svg { position: absolute; right: 12px; pointer-events: none; }
 
 /* the board's columns: Nr · Ce · Cine · Stare · De când */
-.cols, .row { display: grid; grid-template-columns: 76px minmax(0, 1fr) minmax(150px, 220px) 150px 64px; gap: 18px; align-items: center; }
+.cols, .row { display: grid; grid-template-columns: 96px minmax(0, 1fr) minmax(150px, 220px) 150px 64px; gap: 18px; align-items: center; }
 .cols { margin-top: 22px; padding: 0 14px 10px; border-bottom: 2px solid var(--ink); font: 800 13px var(--sign); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
 .cols span:last-child { text-align: right; }
 .rows { overflow-y: auto; min-height: 0; padding-bottom: 96px; scrollbar-color: var(--raised-2) transparent; }
@@ -333,7 +333,7 @@ textarea.input { resize: vertical; line-height: 1.45; }
 
 /* Below 900px the five columns don't fit: rows go to two lines (number and status, title, who and when). */
 @media (max-width: 1100px) {
-  .cols, .row { grid-template-columns: 64px minmax(0, 1fr) minmax(120px, 180px) 140px 52px; gap: 14px; }
+  .cols, .row { grid-template-columns: 84px minmax(0, 1fr) minmax(120px, 180px) 140px 52px; gap: 14px; }
 }
 @media (max-width: 900px) {
   .cols { display: none; }
@@ -422,4 +422,67 @@ textarea.input { resize: vertical; line-height: 1.45; }
   .select-input, .facts .select-input { min-height: 44px; }
   .copy-row .input { font-size: 16px; }
   .copy-row { grid-template-columns: 1fr; }
+}
+
+/* ---------- Linear-style extras: codes, views, labels, due dates, projects ---------- */
+/* The code: queue key small and faint, the number big (GEN-12). */
+.nr small, .big-no small { margin-right: 2px; color: var(--ink-3); font-size: 0.45em; letter-spacing: 0.04em; vertical-align: 0.55em; }
+.row .nr { white-space: nowrap; }
+
+/* Active · Backlog · Toate */
+.views { display: flex; gap: 2px; margin: 14px 0 0; padding: 3px; width: max-content; max-width: 100%; border-radius: 999px; background: var(--raised); }
+.view { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--ink-2); font-weight: 650; font-size: 14px; }
+.view .num { color: var(--ink-3); font-weight: 600; }
+.view:hover { color: var(--ink); }
+.view.on { background: var(--ink); color: var(--on-ink); }
+.view.on .num { color: rgb(5 5 5 / 0.6); }
+
+/* labels: outlined words, no colour */
+.tag { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--rule-2); color: var(--ink-2); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.meta .proj { color: var(--ink); font-weight: 650; }
+.labels-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+
+/* due dates: past due is loud in type, never in colour */
+.due { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.due.over { color: var(--ink); font-weight: 750; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.due.closed { color: var(--ink-3); }
+.due-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.date-input { max-width: 190px; color-scheme: dark; }
+
+/* label picker */
+.label-picker ul { list-style: none; margin: 0; padding: 4px; max-height: 260px; overflow-y: auto; border-radius: 14px; background: var(--raised); }
+.label-picker li button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 10px; border: 0; border-radius: 10px; background: none; text-align: left; font-weight: 600; }
+.label-picker li button:hover { background: var(--raised-2); }
+.label-picker li button .muted { margin-left: auto; font-weight: 500; }
+.label-picker .box { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; box-shadow: inset 0 0 0 1.5px var(--ink-2); }
+.label-picker .on .box { background: var(--ink); color: var(--on-ink); box-shadow: none; }
+.label-picker .empty { padding: 10px; font-size: 13px; }
+.label-picker > .btn { justify-self: start; }
+
+/* projects */
+.projects { list-style: none; margin: 0; padding: 0; }
+.project { display: grid; gap: 10px; padding: 16px 0; border-bottom: 1px solid var(--rule); }
+.project.finished { opacity: 0.6; }
+.project-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.project-name { font: 800 24px/1 var(--sign); text-transform: uppercase; letter-spacing: 0.02em; }
+.seg.small button { height: 28px; padding: 0 11px; font-size: 13px; }
+.progress { height: 6px; border-radius: 999px; background: var(--raised-2); overflow: hidden; }
+.progress i { display: block; height: 100%; background: var(--ink); border-radius: 999px; transition: width 280ms var(--ease); }
+.project-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; color: var(--ink-2); font-size: 13px; }
+.project-date { display: inline-flex; align-items: center; gap: 8px; }
+.project-date .date-input { min-height: 34px; padding: 4px 10px; font-size: 14px; }
+.textbtn.quiet { color: var(--ink-2); font-weight: 550; }
+
+/* queue keys */
+.person.queue-row { grid-template-columns: minmax(0, 1fr) auto auto; }
+.person.label-row { grid-template-columns: minmax(0, 1fr) auto auto; }
+.key-btn { min-width: 52px; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--rule-2); background: none; font: 800 15px var(--sign); letter-spacing: 0.06em; }
+.key-btn:hover { background: rgb(255 255 255 / 0.06); }
+.key-input { width: 84px; min-height: 34px; padding: 4px 10px; text-transform: uppercase; font: 800 15px var(--sign); letter-spacing: 0.06em; }
+
+.status.canceled .status-head { color: var(--ink-2); }
+.flap.canceled i, .flap.backlog i { color: var(--ink-2); }
+
+@media (max-width: 760px) {
+  .views { margin-top: 10px; }
 }

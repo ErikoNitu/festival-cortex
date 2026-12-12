@@ -1,12 +1,12 @@
 import { ChevronDown, Plus, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Section } from '../board'
-import { hasFilters, useTally } from '../board'
+import { FOLDED, hasFilters, NO_FILTERS, useTally } from '../board'
 import type { Member, Ticket } from '../api'
-import { ago, cap, clock, firstName, nextAssignee, NEXT_STATUS, PRIORITIES, PRIORITY_LABEL, STATUS_LABEL } from '../lib'
+import { ago, cap, clock, dueLabel, firstName, isClosed, isOpen, isOverdue, nextAssignee, NEXT_STATUS, PRIORITIES, PRIORITY_LABEL, STATUS_LABEL } from '../lib'
 import { openPanel, setFilters, type Filters } from '../route'
 import { advanceLabel, changeTicket, getState, useStore } from '../store'
-import { Avatar, Flap, Kbd, Nobody, Pri, useNow, WhatsApp } from './bits'
+import { Avatar, Code, Due, Flap, Kbd, Labels, Nobody, Pri, useNow, WhatsApp } from './bits'
 import { PersonPicker } from './PersonPicker'
 
 interface Props {
@@ -33,6 +33,7 @@ export function Board({ filters, sections, total, selected, onSelect, showDone, 
     <main className="board" id="board">
       <Tally filters={filters} />
       <QueueBar filters={filters} />
+      <ViewTabs filters={filters} />
       <Toolbar filters={filters} />
       <div className="cols" aria-hidden="true">
         <span>Nr</span>
@@ -64,7 +65,7 @@ export function Board({ filters, sections, total, selected, onSelect, showDone, 
           <div className="empty-state">
             <h2>Nimic pentru filtrele astea</h2>
             <p>Niciun tichet nu se potrivește cu ce ai ales.</p>
-            <button className="btn" onClick={() => setFilters({ q: '', cine: '', cat: '', pri: '', f: '', coada: '' })}>
+            <button className="btn" onClick={() => setFilters({ ...NO_FILTERS, coada: '', v: 'toate' })}>
               Arată tot
             </button>
           </div>
@@ -114,7 +115,7 @@ function Tally({ filters }: { filters: Filters }) {
 // ---------- queues: where you are on the board (Toate · WhatsApp · General · …) ----------
 function QueueBar({ filters }: { filters: Filters }) {
   const queues = useStore((s) => s.queues)
-  const open = useStore((s) => s.tickets.filter((t) => t.status !== 'done').length)
+  const open = useStore((s) => s.tickets.filter(isOpen).length)
   // The WhatsApp intake is "de triat" in the lit numbers above; here are the queues work lives in.
   const sorted = queues.filter((q) => q.kind !== 'intake').sort((a, b) => a.name.localeCompare(b.name, 'ro'))
   return (
@@ -137,10 +138,35 @@ function QueueBar({ filters }: { filters: Filters }) {
   )
 }
 
+// ---------- which statuses: Active · Backlog · Toate (Linear's tabs) ----------
+function ViewTabs({ filters }: { filters: Filters }) {
+  const t = useTally()
+  const tabs: { v: Filters['v']; label: string; n?: number; hint: string }[] = [
+    { v: '', label: 'Active', n: t.open, hint: 'De făcut și În lucru' },
+    { v: 'backlog', label: 'Backlog', n: t.backlog, hint: 'Ce nu e planificat încă' },
+    { v: 'toate', label: 'Toate', hint: 'Toate stările, și cele anulate' },
+  ]
+  return (
+    <nav className="views" aria-label="Ce stări arăt">
+      {tabs.map((tab) => {
+        const on = (filters.v || '') === tab.v
+        return (
+          <button key={tab.label} className={`view${on ? ' on' : ''}`} aria-pressed={on} title={tab.hint} onClick={() => setFilters({ v: tab.v })}>
+            {tab.label}
+            {tab.n != null && <span className="num">{tab.n}</span>}
+          </button>
+        )
+      })}
+    </nav>
+  )
+}
+
 // ---------- search and filters ----------
 function Toolbar({ filters }: { filters: Filters }) {
   const members = useStore((s) => s.members)
   const tickets = useStore((s) => s.tickets)
+  const projects = useStore((s) => s.projects)
+  const labels = useStore((s) => s.labels)
   const [personOpen, setPersonOpen] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const search = useRef<HTMLInputElement>(null)
@@ -150,7 +176,7 @@ function Toolbar({ filters }: { filters: Filters }) {
     return [...seen.entries()].sort((a, b) => a[1].localeCompare(b[1], 'ro'))
   }, [tickets])
   const who = filters.cine === 'nimeni' ? 'Nimeni' : members.find((m) => String(m.id) === filters.cine)?.name
-  const count = [filters.cine, filters.cat, filters.pri].filter(Boolean).length
+  const count = [filters.cine, filters.cat, filters.pri, filters.proiect, filters.eticheta, filters.termen].filter(Boolean).length
 
   return (
     <div className={`toolbar${mobileOpen ? ' open' : ''}`}>
@@ -160,7 +186,7 @@ function Toolbar({ filters }: { filters: Filters }) {
           ref={search}
           id="search"
           type="search"
-          placeholder="Caută: titlu, #număr, om, categorie"
+          placeholder="Caută: titlu, cod (GEN-12), om, proiect, etichetă"
           value={filters.q}
           onChange={(e) => setFilters({ q: e.target.value })}
           onKeyDown={(e) => e.key === 'Escape' && (setFilters({ q: '' }), search.current?.blur())}
@@ -215,8 +241,43 @@ function Toolbar({ filters }: { filters: Filters }) {
           </select>
           <ChevronDown size={14} aria-hidden="true" />
         </label>
+        <label className={`chip select${filters.proiect ? ' on' : ''}`}>
+          <span className="sr-only">Proiect</span>
+          <select value={filters.proiect} onChange={(e) => setFilters({ proiect: e.target.value })}>
+            <option value="">Proiect</option>
+            <option value="fara">Fără proiect</option>
+            {projects.map((p) => (
+              <option key={p.id} value={String(p.id)}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={14} aria-hidden="true" />
+        </label>
+        <label className={`chip select${filters.eticheta ? ' on' : ''}`}>
+          <span className="sr-only">Etichetă</span>
+          <select value={filters.eticheta} onChange={(e) => setFilters({ eticheta: e.target.value })}>
+            <option value="">Etichetă</option>
+            {labels.map((l) => (
+              <option key={l.id} value={String(l.id)}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={14} aria-hidden="true" />
+        </label>
+        <label className={`chip select${filters.termen ? ' on' : ''}`}>
+          <span className="sr-only">Termen</span>
+          <select value={filters.termen} onChange={(e) => setFilters({ termen: e.target.value as Filters['termen'] })}>
+            <option value="">Termen</option>
+            <option value="intarziate">Întârziate</option>
+            <option value="saptamana">În 7 zile</option>
+            <option value="fara">Fără termen</option>
+          </select>
+          <ChevronDown size={14} aria-hidden="true" />
+        </label>
         {hasFilters(filters) && (
-          <button className="textbtn" onClick={() => setFilters({ q: '', cine: '', cat: '', pri: '', f: '' })} title="Coada aleasă rămâne">
+          <button className="textbtn" onClick={() => setFilters(NO_FILTERS)} title="Coada și vederea alese rămân">
             <X size={14} aria-hidden="true" /> Șterge filtrele
           </button>
         )}
@@ -257,9 +318,9 @@ export function Popover({ children, onClose }: { children: React.ReactNode; onCl
 const DONE_KEY = 'tichete.showDone'
 function StatusSection({ section, now, selected, onSelect, showDone, setShowDone, suggestion, showQueue }: { section: Section; now: number; selected: number | null; onSelect: (id: number) => void; showDone: boolean; setShowDone: (v: boolean) => void; suggestion?: Member; showQueue: boolean }) {
   const [limit, setLimit] = useState(30)
-  const done = section.status === 'done'
+  const done = FOLDED.includes(section.status)
   const list = done ? (showDone ? section.tickets.slice(0, limit) : []) : section.tickets
-  if (!section.tickets.length && !done) return null
+  if (!section.tickets.length && (!done || section.status === 'canceled')) return null
   return (
     <section className={`status ${section.status}`} aria-labelledby={`h-${section.status}`}>
       <h2 id={`h-${section.status}`} className="status-head">
@@ -272,7 +333,7 @@ function StatusSection({ section, now, selected, onSelect, showDone, setShowDone
               setShowDone(!showDone)
             }}
           >
-            {STATUS_LABEL.done} <span className="num">{section.tickets.length}</span>
+            {STATUS_LABEL[section.status]} <span className="num">{section.tickets.length}</span>
             <ChevronDown size={18} aria-hidden="true" className="chev" />
           </button>
         ) : (
@@ -300,15 +361,16 @@ export const initialShowDone = () => localStorage.getItem(DONE_KEY) === '1'
 function Row({ t, now, selected, onSelect, suggestion, showQueue }: { t: Ticket; now: number; selected: boolean; onSelect: (id: number) => void; suggestion?: Member; showQueue: boolean }) {
   const fresh = useStore((s) => s.fresh[t.id])
   const intake = useStore((s) => s.queues.find((q) => q.kind === 'intake')?.id)
-  const urgent = t.priority === 'urgent' && t.status !== 'done'
+  const closed = isClosed(t)
+  const urgent = t.priority === 'urgent' && !closed
   const ref = useRef<HTMLLIElement>(null)
   useEffect(() => {
     if (selected) ref.current?.scrollIntoView({ block: 'nearest' })
   }, [selected])
   const next = NEXT_STATUS[t.status]
   return (
-    <li ref={ref} className={`row${urgent ? ' urgent' : ''}${fresh ? ' fresh' : ''}${selected ? ' selected' : ''}${t.status === 'done' ? ' done' : ''}`} onMouseEnter={() => onSelect(t.id)}>
-      <span className="nr num">#{t.id}</span>
+    <li ref={ref} className={`row${urgent ? ' urgent' : ''}${fresh ? ' fresh' : ''}${selected ? ' selected' : ''}${closed ? ' done' : ''}`} onMouseEnter={() => onSelect(t.id)}>
+      <Code t={t} />
       <div className="what">
         <a
           className="row-link"
@@ -324,7 +386,10 @@ function Row({ t, now, selected, onSelect, suggestion, showQueue }: { t: Ticket;
         <span className="meta">
           <Pri p={t.priority} />
           {showQueue && t.queue_name && <span className={t.queue_id === intake ? 'q-intake' : undefined}>{t.queue_id === intake ? 'De triat' : t.queue_name}</span>}
+          {t.project_name && <span className="proj">{t.project_name}</span>}
           {t.category && <span>{cap(t.category)}</span>}
+          <Labels labels={t.labels} />
+          {t.due_date && <Due date={t.due_date} closed={closed} overdue={isOverdue(t)} label={dueLabel(t.due_date)} />}
           {t.source === 'whatsapp' && (
             <span className="wa" title={`Din grupul de WhatsApp, de la ${t.reporter_name}`}>
               <WhatsApp /> {firstName(t.reporter_name) || 'grup'}
@@ -341,11 +406,11 @@ function Row({ t, now, selected, onSelect, suggestion, showQueue }: { t: Ticket;
         ) : (
           <>
             <Nobody />
-            {suggestion && t.status !== 'done' && (
+            {suggestion && !closed && (
               <button
                 className="take"
                 title={`Dă-l celui mai liber voluntar: ${suggestion.name} (${suggestion.open_tickets} deschise)`}
-                onClick={() => void changeTicket(t.id, { assignee_id: suggestion.id }, { undo: `#${t.id} e acum al lui ${firstName(suggestion.name)}` })}
+                onClick={() => void changeTicket(t.id, { assignee_id: suggestion.id }, { undo: `${t.key} e acum al lui ${firstName(suggestion.name)}` })}
               >
                 → {firstName(suggestion.name)}
               </button>
@@ -396,7 +461,7 @@ export function autoAssign(id: number) {
   const t = tickets.find((x) => x.id === id)
   const to = nextAssignee(members, tickets)
   if (!t || !to || t.assignee_id === to.id) return
-  void changeTicket(id, { assignee_id: to.id }, { undo: `#${id} e acum al lui ${firstName(to.name)}` })
+  void changeTicket(id, { assignee_id: to.id }, { undo: `${t.key} e acum al lui ${firstName(to.name)}` })
 }
 
 /** Next status for the selected ticket (keyboard S). */
