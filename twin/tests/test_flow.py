@@ -6,21 +6,42 @@ from fastapi.testclient import TestClient
 
 from twin.main import create_app
 
-EX = Path(__file__).resolve().parents[2] / "contracts" / "examples"
+ROOT = Path(__file__).resolve().parents[2]
+BASELINE = ROOT / "data" / "scenarios" / "attendance-baseline.json"
+
+
+def _run(scenario: str, scale: float = 1.0):
+    ev = json.loads(BASELINE.read_text())
+    ev["scenario"] = scenario
+    for d in ev["payload"]["days"]:
+        d["people"] = round(d["people"] * scale)
+    q = f"/state/batch?kind={{}}&types={{}}&scenario={scenario}&at=2027-07-10T{{}}:00:00Z"
+    with TestClient(create_app()) as c:
+        assert c.post("/events", json=ev).status_code == 202
+        for _ in range(100):  # handlers run as background tasks
+            if c.get(q.format("asset", "gate.forecast.queue", "13")).json()["entities"]:
+                break
+            time.sleep(0.05)
+        zones = c.get(q.format("zone", "zone.forecast.occupancy", "19")).json()["entities"]
+        gates = c.get(q.format("asset", "gate.forecast.queue", "13")).json()["entities"]
+        cap = {z["id"]: z["capacity"] for z in c.app.state.world.zones}
+    return zones, gates, cap
 
 
 def test_attendance_to_occupancy():
-    ev = json.loads((EX / "attendance.forecast.json").read_text())
-    ev["scenario"] = "scn-test"
-    q = "/state/batch?kind=zone&types=zone.forecast.occupancy&scenario=scn-test&at=2027-07-10T19:00:00Z"
-    with TestClient(create_app()) as c:
-        assert c.post("/events", json=ev).status_code == 202
-        for _ in range(50):  # handler runs as a background task
-            ents = c.get(q).json()["entities"]
-            if "zone:main-stage" in ents:
-                break
-            time.sleep(0.05)
-        p = ents["zone:main-stage"]["zone.forecast.occupancy"]["payload"]
-        assert p["capacity"] == 25000 and 0.85 * 25000 <= p["people"] <= 1.05 * 25000
-        assert p["p10"] <= p["people"] <= p["p90"]
-        assert "zone:camping" in ents
+    zones, _, cap = _run("scn-test")
+    p = zones["zone:main-stage"]["zone.forecast.occupancy"]["payload"]
+    assert (
+        p["capacity"] == cap["zone:main-stage"] and p["p10"] <= p["people"] <= p["p90"] and p["density"] > 0
+    )
+    assert 0.95 <= p["people"] / p["capacity"] <= 1.05  # Saturday headliner, baseline 140k
+    assert zones["zone:golden-circle"]["zone.forecast.occupancy"]["payload"]["people"] > 0
+    assert zones["zone:parking"]["zone.forecast.occupancy"]["payload"]["people"] == 0  # arrival hours only
+    over, _, _ = _run("scn-test2", 1.2)  # +20% attendance goes clearly over capacity
+    assert over["zone:main-stage"]["zone.forecast.occupancy"]["payload"]["people"] > 1.15 * p["capacity"]
+
+
+def test_gate_queues_at_opening():
+    _, gates, _ = _run("scn-gates")
+    waits = [g["gate.forecast.queue"]["payload"]["wait_min"] for g in gates.values()]
+    assert gates and max(waits) > 0 and min(waits) >= 0

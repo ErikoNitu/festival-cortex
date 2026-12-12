@@ -9,13 +9,20 @@ from octa_contracts import Envelope, new_event
 HOURS = range(13, 26)  # 13:00Z .. 01:00Z next day
 # fraction of the day's attendance on site per hour (UTC; local = UTC+3)
 PRESENCE = dict(zip(HOURS, [0.25, 0.38, 0.5, 0.62, 0.75, 0.88, 0.95, 1.0, 1.0, 0.92, 0.75, 0.55, 0.3]))
-# rough share of present people per zone kind (stages are handled by softmax, gates by arrival/departure)
-KIND_SHARE = {"stage": 0.55, "food": 0.05, "bar": 0.02, "path": 0.08, "camping": 0.07}
+# share of present people per zone kind, split among the zones of the kind by capacity.
+# Stages are handled by softmax; STAGE_SHARE is calibrated so that, with data/scenarios/attendance-baseline.json,
+# main-stage + golden-circle sit at ~100% of capacity at the Saturday headliner (140k people).
+STAGE_SHARE = 0.62
+KIND_SHARE = {
+    "food": 0.06, "bar": 0.02, "path": 0.06, "camping": 0.03, "vip": 0.01, "leisure": 0.04, "plaza": 0.03,
+    "beach": 0.04,
+}  # fmt: skip
+# parking and bus terminal: people only around arrival (<=15Z) and departure (>=23Z), by share of the day's total
+ARRIVAL_ONLY = {"parking": 0.03, "transport": 0.025}
 FIXED = {"medical": 0.35, "backstage": 0.3}  # fraction of capacity
-TEMP = 0.3  # softmax temperature on artist popularity
+TEMP = 0.13  # softmax temperature on artist popularity
 IDLE_POP = 0.05  # score of a stage with nothing playing
 SPONSOR_SHARE = 0.015  # of the host zone's people
-SLOT_FILL = 0.6  # a lineup slot is "playing" from its start; hours straddling two slots use the later one
 
 
 def _gate_share(h: int) -> float:
@@ -26,6 +33,8 @@ def simulate_day(day: dict, zones: list[dict], slots: list[dict]) -> list[tuple]
     """-> [(time, zone_id, people, p10, p90)] for one `attendance.forecast` day.
 
     `zones` are map properties (zones and sponsors); `slots` have stage, start (datetime), end, popularity.
+    A stage with a `parent` (golden-circle) shares the parent's slot: parent and children compete as one stage
+    in the softmax and split its people by capacity.
     """
     date = datetime.fromisoformat(day["date"]).replace(tzinfo=UTC)
     total = day["people"]
@@ -34,24 +43,35 @@ def simulate_day(day: dict, zones: list[dict], slots: list[dict]) -> list[tuple]
     for z in zones:
         by_kind.setdefault(z["kind"], []).append(z)
     stages = by_kind.get("stage", [])
+    roots = [s for s in stages if not s.get("parent")]
+    members = {r["id"]: [r, *(s for s in stages if s.get("parent") == r["id"])] for r in roots}
     out = []
     for h in HOURS:
         t = date + timedelta(hours=h)
         present = total * PRESENCE[h]
-        pop = {s["id"]: IDLE_POP for s in stages}
+        pop = {r["id"]: IDLE_POP for r in roots}
         for sl in slots:
             if sl["start"] <= t < sl["end"] and sl["stage"] in pop:
                 pop[sl["stage"]] = sl["popularity"]
-        w = {s["id"]: math.exp(pop[s["id"]] / TEMP) * math.sqrt(s["capacity"]) for s in stages}
+        cap = {rid: sum(s["capacity"] for s in m) for rid, m in members.items()}
+        w = {rid: math.exp(pop[rid] / TEMP) * cap[rid] for rid in pop}
         wsum = sum(w.values()) or 1
-        people = {s["id"]: present * KIND_SHARE["stage"] * w[s["id"]] / wsum for s in stages}
+        people = {}
+        for rid, m in members.items():
+            grp = present * STAGE_SHARE * w[rid] / wsum
+            for s in m:
+                people[s["id"]] = grp * s["capacity"] / cap[rid]
         for kind, share in KIND_SHARE.items():
-            if kind == "stage":
-                continue
             grp = by_kind.get(kind, [])
-            cap = sum(z["capacity"] for z in grp) or 1
+            kcap = sum(z["capacity"] for z in grp) or 1
             for z in grp:
-                people[z["id"]] = present * share * z["capacity"] / cap
+                people[z["id"]] = present * share * z["capacity"] / kcap
+        for kind, share in ARRIVAL_ONLY.items():
+            grp = by_kind.get(kind, [])
+            kcap = sum(z["capacity"] for z in grp) or 1
+            on = share * total if h <= 15 or h >= 23 else 0
+            for z in grp:
+                people[z["id"]] = on * z["capacity"] / kcap
         gates = by_kind.get("gate", [])
         gcap = sum(z["capacity"] for z in gates) or 1
         for z in gates:
@@ -64,28 +84,6 @@ def simulate_day(day: dict, zones: list[dict], slots: list[dict]) -> list[tuple]
         for zid, p in people.items():
             out.append((t, zid, round(p), round(p * lo), round(p * hi)))
     return out
-
-
-class _World:
-    """Lazy-loaded map entities and lineup (read once)."""
-
-    def __init__(self, root):
-        self.root = root
-        self._zones = self._slots = None
-
-    @property
-    def zones(self) -> list[dict]:
-        if self._zones is None:
-            feats = self.root_map["features"]
-            self._zones = [f["properties"] for f in feats if f["properties"].get("capacity")]
-        return self._zones
-
-    @property
-    def slots(self) -> list[dict]:
-        if self._slots is None:
-            raw = yaml.safe_load((self.root / "data" / "scenarios" / "lineup.yaml").read_text())["slots"]
-            self._slots = [{**s, "start": _utc(s["start"]), "end": _utc(s["end"])} for s in raw]
-        return self._slots
 
 
 def _utc(v) -> datetime:
@@ -102,19 +100,23 @@ def setup(app) -> None:
         if not cache:
             slots = yaml.safe_load((world.root / "data" / "scenarios" / "lineup.yaml").read_text())["slots"]
             cache["slots"] = [{**s, "start": _utc(s["start"]), "end": _utc(s["end"])} for s in slots]
-            cache["zones"] = [
-                f["properties"] for f in world.map["features"] if f["properties"].get("capacity")
-            ]
+            cache["zones"] = world.zones
         return cache["zones"], cache["slots"]
 
     async def on_attendance(e: Envelope) -> None:
         zones, slots = data()
-        caps = {z["id"]: z["capacity"] for z in zones}
+        info = {z["id"]: (z["capacity"], z.get("usable_m2") or z.get("area_m2")) for z in zones}
         envs = [
             new_event(
                 "zone.forecast.occupancy",
                 zid,
-                {"people": p, "capacity": caps[zid], "p10": p10, "p90": p90},
+                {
+                    "people": p,
+                    "capacity": info[zid][0],
+                    "p10": p10,
+                    "p90": p90,
+                    **({"density": round(p / info[zid][1], 3)} if info[zid][1] else {}),
+                },
                 source="twin",
                 scenario=e.scenario,
                 time=t,
