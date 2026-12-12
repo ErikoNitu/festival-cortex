@@ -26,7 +26,7 @@ import numpy as np
 import yaml
 
 from ..config import LINEUP_PATH, MAP_PATH
-from .graph import VenueGraph, weidmann_speed
+from .graph import CORRIDOR, VenueGraph, weidmann_speed
 
 T0_HOUR = 12  # minute 0 = 12:00Z (15:00 local); gates open at 13:00Z
 T_MIN = 14 * 60  # until 02:00Z next day
@@ -35,7 +35,8 @@ OPEN_MIN = 60
 BASE = {"stage": 0.0, "food": 0.7, "bar": 0.4, "leisure": 0.1, "plaza": -0.2, "beach": 0.3, "camping": -1.2,
         "vip": -0.6}  # fmt: skip
 DWELL = {"stage": 25, "food": 22, "bar": 15, "leisure": 30, "plaza": 10, "beach": 35, "camping": 60, "vip": 30}
-JAM = 4.0  # people/m2: a zone takes nobody else in above this (spillback, as in cell transmission models)
+JAM = 4.0  # people/m2: a walkway takes nobody else in above this (spillback, as in cell transmission models)
+OVERFILL = 1.15  # other zones: stewards stop letting people in a little above the map's safe capacity
 ENTRY_SPLIT = {"zone:gate-north": 0.55, "zone:gate-beach": 0.35, "zone:gate-camping": 0.10}
 
 
@@ -51,11 +52,12 @@ class Actions:
 
 @dataclass
 class Params:
-    beta_pop: float = 4.0  # utility per unit of act popularity
+    beta_pop: float = 6.0  # utility per unit of act popularity (6: ~85% of the main field at the headliner)
     gamma_dist: float = 1.2  # disutility per km
     delta_crowd: float = 3.0  # disutility per unit of density over 80% of the limit
     hazard: float = 0.004  # per minute, chance to leave a destination early
     leave_after_headliner: float = 0.65
+    pull: float = 0.06  # per minute and unit of popularity gap: an act that just started draws people away
 
 
 @dataclass
@@ -138,7 +140,8 @@ def simulate(
     base = np.array([BASE.get(k, -99.0) for k in g.kind])
     dwell_mean = np.array([DWELL.get(k, 10) for k in g.kind], float)
     is_stage = kinds == "stage"
-    limit_people = g.usable_m2 * 2.5  # density limit 2.5 p/m2 for crowding
+    limit_people = g.capacity  # the map's safe capacity (its density limit x usable area)
+    max_people = np.where([k in CORRIDOR for k in g.kind], JAM * g.usable_m2, OVERFILL * g.capacity)
 
     # --- agents ---
     # arrivals: most in the afternoon/evening (minute 60 = 13:00Z), a few late
@@ -190,7 +193,11 @@ def simulate(
 
         # choices: agents at their destination whose stay is over (or who got restless)
         at = inside & ~leaving & (zone == dest)
-        restless = at & (rng.random(A) < p.hazard)
+        # an act that started in the last 15 min pulls people whose current spot is less attractive
+        started = (pop[t] > pop[max(t - 15, 0)]) & (pop[t] > 0)
+        draw = pop[t][started].max() if started.any() else 0.0
+        gap = np.maximum(draw - pop[t, zone], 0)
+        restless = at & (rng.random(A) < p.hazard + p.pull * gap)
         choose = at & ((dwell_until <= t) | restless)
         idx = np.nonzero(choose)[0]
         if len(idx):
@@ -242,7 +249,7 @@ def simulate(
             go_now = rank < cap
             mi, nh, e = mi[go_now], nh[go_now], e[go_now]
             # spillback: a zone admits people only while it has room under the jam density
-            room = np.floor(np.maximum(JAM * g.usable_m2 - count * scale, 0) / scale)
+            room = np.floor(np.maximum(max_people - count * scale, 0) / scale)
             room[[P, G]] = np.inf
             fits = _rank_within(nh) < room[nh]
             mi, nh, e = mi[fits], nh[fits], e[fits]
@@ -307,9 +314,10 @@ def random_actions(g: VenueGraph, rng: np.random.Generator) -> Actions:
 
 def random_params(rng: np.random.Generator) -> Params:
     return Params(
-        beta_pop=float(rng.uniform(3.0, 5.0)),
+        beta_pop=float(rng.uniform(5.0, 7.0)),
         gamma_dist=float(rng.uniform(0.8, 1.6)),
         delta_crowd=float(rng.uniform(2.0, 4.0)),
         hazard=float(rng.uniform(0.002, 0.006)),
         leave_after_headliner=float(rng.uniform(0.55, 0.75)),
+        pull=float(rng.uniform(0.03, 0.09)),
     )
