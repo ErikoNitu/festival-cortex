@@ -2,7 +2,7 @@
 // drawn as a plan (and fed to the 3D close-up later). Equirectangular around the venue's middle is
 // exact enough over 1.5 km.
 import type { Basemap as BasemapGeo, Feature, RegistryType, TwinMap } from './api'
-import { buildBase, type BaseMap } from './basemap'
+import { buildBase, type BaseMap } from './basemap-data'
 
 export type XY = [number, number]
 export interface Zone {
