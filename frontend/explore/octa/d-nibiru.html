@@ -263,13 +263,13 @@
   const app = document.getElementById('app')
   app.innerHTML = `<svg id="m"><defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="7" fill="rgb(255 59 48 / .75)"/></pattern></defs>
     <g id="cam">${L.ground}${L.sea}${L.roads}${L.rail}${L.zones}${L.misc}<g id="occ"></g>${L.alleys}${L.cars}${L.buses}${L.heli}${L.tents}${L.fun}${L.trees}${L.kiosks}${L.stages}${L.labels}<g id="occpill"></g><g id="inc"></g><g id="pins">${L.pins}</g>${L.entr}${L.badges}</g></svg>
-    <div class="ui tl"><div class="pillbtn" role="group" aria-label="Tema"><button id="tz">Zi</button><button id="tn">Noapte</button></div><label class="chk"><input type="checkbox" id="occt" checked> Ocupare</label></div>
+    <div class="ui tl"><div class="pillbtn" role="group" aria-label="Tema"><button id="tz">Zi</button><button id="tn">Noapte</button></div><label class="chk"><input type="checkbox" id="occt" checked> Ocupare</label><div class="pillbtn"><button aria-pressed="true">2D</button><button id="to3d">3D</button></div></div>
     <div class="ui tr">Nibiru · Beach, Please! 2027</div>
     <div class="ui legend"><b>Locații</b>${Object.entries(LET).map(([id, l]) => `<span><i>${l}</i>${esc(Z[id].p.name)}</span>`).join('')}</div>
     <div class="ui zoom"><button id="zi" aria-label="Mărește">+</button><button id="zo" aria-label="Micșorează">−</button><button id="zf" aria-label="Încadrează" style="font-size:20px">⤢</button></div>`
   const svg = document.getElementById('m'), cam = document.getElementById('cam'), tip = document.getElementById('tip')
   const setTema = (t) => { tema = t; document.body.className = t; app.className = t; document.getElementById('tz').setAttribute('aria-pressed', t === 'zi'); document.getElementById('tn').setAttribute('aria-pressed', t === 'noapte'); const u = new URL(location); u.searchParams.set('tema', t); history.replaceState(null, '', u) }
-  document.getElementById('tz').onclick = () => setTema('zi'); document.getElementById('tn').onclick = () => setTema('noapte'); setTema(tema)
+  document.getElementById('to3d').onclick = () => (location.href = './d-nibiru-3d.html?tema=' + tema); document.getElementById('tz').onclick = () => setTema('zi'); document.getElementById('tn').onclick = () => setTema('noapte'); setTema(tema)
 
   // ---------- data overlays ----------
   const occ = {}
