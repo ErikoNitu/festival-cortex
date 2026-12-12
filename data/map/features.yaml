@@ -20,7 +20,8 @@ zones:
     ui_id: z-main
     surface: grass
     parent_of: [zone:golden-circle]
-    px: [[640, 782], [700, 712], [755, 700], [795, 765], [815, 840], [800, 880], [745, 880], [700, 860], [640, 855]]
+    px: [[698, 640], [700, 600], [735, 590], [790, 595], [805, 620], [852, 664], [900, 705], [906, 770], [895, 815],
+      [850, 870], [815, 950], [700, 968], [610, 955], [570, 905], [575, 860], [645, 858], [645, 800], [696, 790]]
     aliases: [main stage, scena mare, scena principala, scena principală, bariera din stânga la main stage,
       bariera din stanga, bariera main stage, fata scenei, în fața scenei, pelusa main stage]
   - id: zone:golden-circle
@@ -28,7 +29,7 @@ zones:
     name: Golden Circle
     parent: zone:main-stage
     surface: grass
-    px: [[648, 808], [700, 790], [745, 800], [770, 840], [760, 870], [700, 858], [648, 852]]
+    px: [[652, 818], [700, 806], [760, 812], [820, 835], [830, 862], [790, 886], [745, 882], [700, 862], [652, 854]]
     aliases: [golden circle, pit, fosa, fosa main stage, front stage, pit main stage]
   - id: zone:vip-main
     kind: vip
@@ -52,14 +53,14 @@ zones:
     stage_order: 3
     ui_id: z-forest
     surface: paving
-    px: [[865, 885], [940, 862], [1005, 900], [1010, 965], [990, 1000], [900, 1005], [860, 960]]
+    px: [[850, 880], [940, 855], [1010, 890], [1020, 960], [1005, 1030], [900, 1062], [840, 1000]]
     aliases: [essence, essence stage, scena essence, scena verde, scena 3, stage 3, scena mica, scena mică]
   - id: zone:hype-stage
     kind: stage
     name: Hype Stage
     stage_order: 4
     surface: paving
-    px: [[1000, 950], [1075, 925], [1130, 960], [1135, 1075], [1075, 1112], [1010, 1090], [995, 1010]]
+    px: [[1000, 950], [1075, 925], [1170, 960], [1175, 1075], [1075, 1112], [1010, 1090], [995, 1010]]
     usable_factor: 0.6
     aliases: [hype, hype stage, scena hype, scena 4, stage 4]
   - id: zone:beach-stage
@@ -68,7 +69,7 @@ zones:
     stage_order: 5
     surface: paving
     source: estimate
-    px: [[1190, 640], [1270, 640], [1345, 650], [1365, 740], [1300, 760], [1215, 740], [1185, 690]]
+    px: [[1150, 610], [1270, 615], [1370, 640], [1385, 780], [1300, 800], [1190, 770], [1140, 690]]
     aliases: [beach stage, scena plajei, scena de la plaja, scena de la plajă, scena 5, stage 5]
   - id: zone:food-court-1
     kind: food
@@ -82,21 +83,21 @@ zones:
     name: Food Court 2 (NE stalls)
     ui_id: z-food-b
     surface: paving
-    px: [[1040, 570], [1100, 550], [1180, 590], [1215, 615], [1205, 635], [1140, 615], [1060, 600]]
+    px: [[1000, 555], [1100, 525], [1215, 590], [1250, 625], [1230, 660], [1140, 640], [1040, 610]]
     aliases: [food court 2, zona de mâncare 2, zona de mancare 2, foodcourt 2, food court sud]
   - id: zone:food-court-3
     kind: food
     name: Food Court 3 (west)
     surface: paving
     source: estimate
-    px: [[700, 640], [745, 628], [772, 690], [728, 722], [698, 700]]
+    px: [[695, 500], [780, 480], [830, 525], [800, 590], [715, 585]]
     aliases: [food court 3, zona de mâncare 3, zona de mancare 3, foodcourt 3, food court arena]
   - id: zone:bar-main
     kind: bar
     name: Main Bar
     surface: grass
     source: estimate
-    px: [[815, 815], [850, 800], [872, 850], [850, 890], [815, 872]]
+    px: [[912, 800], [945, 790], [960, 835], [930, 868], [905, 845]]
     aliases: [bar main, barul de la main stage, barul mare, bar principal, main bar]
   - id: zone:fun-park
     kind: leisure
@@ -116,7 +117,7 @@ zones:
     kind: plaza
     name: Central Plaza
     surface: paving
-    px: [[1060, 790], [1110, 765], [1160, 790], [1170, 840], [1130, 880], [1080, 870], [1055, 830]]
+    px: [[1000, 800], [1060, 760], [1160, 785], [1200, 830], [1190, 900], [1120, 925], [1040, 900], [1000, 850]]
     aliases: [plaza, piata centrala rotonda, piațeta centrală, central plaza, fantana, fântâna]
   - id: zone:gate-north
     kind: gate
@@ -203,21 +204,21 @@ zones:
     kind: path
     name: West Promenade
     surface: paving
-    width_m: 24
+    width_m: 55
     line_px: [[690, 430], [655, 500], [600, 600], [555, 700], [520, 800], [510, 900], [540, 980], [600, 1030]]
     aliases: [aleea de la cale ferata, aleea vest, promenada vest, west path, aleea de langa calea ferata]
   - id: zone:path-central
     kind: path
     name: Central Promenade
     surface: paving
-    width_m: 28
-    line_px: [[800, 545], [880, 600], [950, 690], [1030, 790], [1050, 860]]
+    width_m: 65
+    line_px: [[770, 470], [800, 545], [880, 600], [950, 690], [1030, 790], [1050, 860]]
     aliases: [aleea centrală, aleea centrala, aleea principală, aleea principala, central path, main path]
   - id: zone:path-beach
     kind: path
     name: Beach Promenade (Faleza)
     surface: paving
-    width_m: 32
+    width_m: 60
     line_px: [[1380, 700], [1340, 800], [1290, 900], [1250, 1000], [1210, 1090], [1190, 1170]]
     aliases: [faleza, aleea de la plajă, aleea plajei, promenada, beach path, boardwalk]
 
@@ -228,7 +229,7 @@ sponsors:
   - {id: sponsor:telecom-1, name: Telecom Lounge, zone: zone:path-central, brand_category: telecom,
      box: [905, 600, 40, 30],
      aliases: [standul telecom, telecom, stand telecom]}
-  - {id: sponsor:beer-1, name: Beer Garden, zone: zone:bar-main, brand_category: beer, box: [838, 840, 40, 34],
+  - {id: sponsor:beer-1, name: Beer Garden, zone: zone:bar-main, brand_category: beer, box: [932, 832, 40, 34],
      aliases: [standul de bere, beer stand, stand bere, beer garden]}
   - {id: sponsor:bank-1, name: Bank Activation, zone: zone:food-court-1, brand_category: bank, box: [1030, 745, 40, 28],
      aliases: [standul băncii, standul bancii, bank stand, stand banca]}
@@ -256,7 +257,7 @@ assets:
      scanners: 8, fast_lane: false, direction: both, source: estimate}
 
   # stages
-  - {kind: stage_structure, id: stage-main, name: Main Stage, zone: zone:main-stage, px: [700, 905], width_m: 80,
+  - {kind: stage_structure, id: stage-main, name: Main Stage, zone: zone:main-stage, px: [715, 896], width_m: 80,
      depth_m: 30, pa_kw: 600, screens: 3}
   - {kind: stage_structure, id: stage-arena, name: Arena Stage, zone: zone:arena, px: [622, 765], width_m: 40,
      depth_m: 18, pa_kw: 300, screens: 2, source: estimate}
@@ -460,7 +461,7 @@ assets:
   - {kind: fence, id: fence-medical-1, name: Medical Fence, fence_type: heras, zone: zone:medical-1, ring_of: zone:medical-1}
   - {kind: fence, id: fence-golden, name: Golden Circle Barrier, fence_type: crowd-barrier, zone: zone:golden-circle, ring_of: zone:golden-circle}
   - {kind: fence, id: fence-front-main, name: Main Stage Front Barrier, fence_type: front-of-stage, zone: zone:main-stage,
-     line_px: [[640, 855], [700, 860], [745, 880], [800, 880]], source: estimate}
+     line_px: [[650, 858], [700, 866], [745, 888], [790, 892]], source: estimate}
   - {kind: fence, id: fence-front-hype, name: Hype Stage Front Barrier, fence_type: front-of-stage, zone: zone:hype-stage,
      line_px: [[1000, 950], [1075, 925], [1130, 960]], source: estimate}
   - {kind: fence, id: fence-front-essence, name: Essence Front Barrier, fence_type: front-of-stage, zone: zone:essence-stage,
