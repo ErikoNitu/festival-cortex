@@ -77,9 +77,8 @@ Ascultă `task.acknowledged` (`WS /ws?types=task.acknowledged&scenario=live`): a
 Tichetele sunt incidente raportate de echipă din altă parte decât brain-ul. Cerem să fie primite ca atare.
 
 ### 2. `incident.reported`: categoria „other”
-Lista de categorii e fixă (medical, security, crowd, technical, logistics, lost-found, artist). Tichetele au
-categorii libere (ex. „design”, „marketing”); acum le punem pe cele care nu se potrivesc în `logistics`, ceea
-ce e inexact. Propunere: adăugați `other` în listă. Maparea noastră e în `app/octa.py` (`CATEGORIES`).
+Rezolvat: aplicația de tichete mapează acum pe enum-ul existent (`other` există deja; lost-found devine
+`lost-person`, restul necunoscut devine `other`). Maparea e în `app/octa.py` (`CATEGORIES`).
 
 ### 3. `incident.reported`: zona `unknown`
 Tichetele nu cunosc harta; trimitem `zone: "unknown"`, la fel cum face brain-ul când nu poate rezolva zona.

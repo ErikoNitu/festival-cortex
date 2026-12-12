@@ -1,6 +1,6 @@
 """Twin state server.
 
-Plugin hooks: for each of `flow`, `gates`, `dispatch`, `livesim` (if the module exists) we call
+Plugin hooks: for each of `flow`, `gates`, `dispatch`, `livesim`, `inventory` (if the module exists) we call
 `module.setup(app)` at import time. In setup, use `app.state.{store,bus,world,publish}`:
 `app.state.bus.on("attendance.forecast", handler)`, `app.include_router(...)`, and
 `app.state.startup.append(async_fn)` / `app.state.shutdown.append(async_fn)` for background work.
@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 from octa_contracts import Envelope
 from pydantic import ValidationError
 
-from . import dispatch, flow, gates, livesim
+from . import dispatch, flow, gates, inventory, livesim
 from .bus import Bus
 from .store import Store
 from .world import World
@@ -186,7 +186,7 @@ def create_app(world: World | None = None, db_path: str | Path | None = None) ->
             if (s := store.series(*k))
         ]
 
-    for mod in (flow, gates, dispatch, livesim):
+    for mod in (flow, gates, dispatch, livesim, inventory):
         mod.setup(app)
     return app
 

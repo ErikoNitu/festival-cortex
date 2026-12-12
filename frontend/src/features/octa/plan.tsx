@@ -5,6 +5,7 @@ import { models, twin, type Campaign, type Envelope, type Learning, type Scenari
 import type { Layer } from './layers'
 import { setRoute, type OctaRoute } from './route'
 import { loadScenarios, toast, useOcta } from './store'
+import { Inventory } from './inventory'
 import { Row, Section, Tabs, ZoneRows } from './ui'
 import { unmangle, type World } from './world'
 
@@ -86,6 +87,7 @@ export function PlanBoard({
           ['vanzari', 'Vânzări'],
           ['achizitii', 'Achiziții'],
           ['buget', 'Buget'],
+          ['inventar', 'Inventar'],
           ['energie', 'Energie'],
         ]}
       />
@@ -107,6 +109,7 @@ export function PlanBoard({
       {tab === 'vanzari' && <Sales route={route} />}
       {tab === 'achizitii' && <Procurement route={route} hovered={hovered} onHover={onHover} />}
       {tab === 'buget' && <Budget route={route} />}
+      {tab === 'inventar' && <Inventory route={route} hovered={hovered} onHover={onHover} world={world} />}
       {tab === 'energie' && <Energy world={world} route={route} hovered={hovered} onHover={onHover} />}
     </>
   )
