@@ -2,196 +2,477 @@ name: saturday-headliner
 start: 2027-07-10T17:00:00Z
 end: 2027-07-10T21:00:00Z
 tick_minutes: 5
+# Real scale (v2 ids). ASSUMED capacities: zone:main-stage ~45,000, zone:golden-circle ~6,000; main-stage and golden-circle
+# peak at 62,000 / 9,200 around 19:10Z (headliner). Retune the numbers once data/map/festival.geojson capacities are final.
 occupancy:
   - time: 2027-07-10T17:00:00Z
     zones:
-      "zone:main-stage": 14000
-      "zone:stage-2": 5000
-      "zone:stage-3": 3000
-      "zone:gate-north": 2600
-      "zone:gate-south": 2200
-      "zone:gate-beach": 1500
-      "zone:food-court-1": 900
-      "zone:food-court-2": 800
-      "zone:bar-main": 700
-      "zone:camping": 11000
-      "zone:backstage": 220
+      "zone:main-stage": 28000
+      "zone:golden-circle": 3500
+      "zone:vip-main": 500
+      "zone:arena": 14000
+      "zone:essence-stage": 6000
+      "zone:hype-stage": 5000
+      "zone:beach-stage": 4000
+      "zone:food-court-1": 3500
+      "zone:food-court-2": 2200
+      "zone:food-court-3": 1500
+      "zone:bar-main": 1600
+      "zone:fun-park": 3500
+      "zone:sports-court": 300
+      "zone:plaza-central": 3000
+      "zone:gate-north": 4200
+      "zone:gate-beach": 2400
+      "zone:gate-camping": 800
+      "zone:camping": 26000
+      "zone:parking": 11000
+      "zone:bus-terminal": 700
+      "zone:beach": 9000
+      "zone:backstage-main": 500
+      "zone:backstage-south": 250
       "zone:medical-1": 40
       "zone:medical-2": 20
-      "zone:path-central": 1800
-      "zone:path-beach": 1400
-      "sponsor:energy-drink-1": 150
-      "sponsor:telecom-1": 100
-      "sponsor:beer-1": 200
-      "sponsor:bank-1": 70
-  - time: 2027-07-10T17:30:00Z
+      "zone:path-west": 2500
+      "zone:path-central": 4500
+      "zone:path-beach": 3500
+      "sponsor:energy-drink-1": 600
+      "sponsor:telecom-1": 400
+      "sponsor:beer-1": 700
+      "sponsor:bank-1": 250
+      "sponsor:retail-1": 400
+      "sponsor:soft-drink-1": 500
+  - time: 2027-07-10T17:20:00Z
     zones:
-      "zone:main-stage": 17500
-      "zone:stage-2": 5500
-      "zone:stage-3": 3500
-      "zone:gate-north": 3200
-      "zone:gate-south": 2800
-      "zone:gate-beach": 1900
-      "zone:food-court-1": 1100
-      "zone:food-court-2": 1000
-      "zone:bar-main": 900
-      "zone:camping": 10200
-      "zone:backstage": 260
+      "zone:main-stage": 32000
+      "zone:golden-circle": 4070
+      "zone:vip-main": 570
+      "zone:arena": 13330
+      "zone:essence-stage": 5670
+      "zone:hype-stage": 4830
+      "zone:beach-stage": 3830
+      "zone:food-court-1": 3930
+      "zone:food-court-2": 2530
+      "zone:food-court-3": 1670
+      "zone:bar-main": 1830
+      "zone:fun-park": 3400
+      "zone:sports-court": 320
+      "zone:plaza-central": 3130
+      "zone:gate-north": 3730
+      "zone:gate-beach": 2130
+      "zone:gate-camping": 730
+      "zone:camping": 24670
+      "zone:parking": 11170
+      "zone:bus-terminal": 630
+      "zone:beach": 8500
+      "zone:backstage-main": 550
+      "zone:backstage-south": 270
       "zone:medical-1": 50
-      "zone:medical-2": 25
-      "zone:path-central": 2200
-      "zone:path-beach": 1700
-      "sponsor:energy-drink-1": 200
-      "sponsor:telecom-1": 140
-      "sponsor:beer-1": 280
-      "sponsor:bank-1": 90
+      "zone:medical-2": 20
+      "zone:path-west": 2670
+      "zone:path-central": 4830
+      "zone:path-beach": 3670
+      "sponsor:energy-drink-1": 700
+      "sponsor:telecom-1": 470
+      "sponsor:beer-1": 830
+      "sponsor:bank-1": 280
+      "sponsor:retail-1": 450
+      "sponsor:soft-drink-1": 580
+  - time: 2027-07-10T17:40:00Z
+    zones:
+      "zone:main-stage": 36000
+      "zone:golden-circle": 4630
+      "zone:vip-main": 630
+      "zone:arena": 12670
+      "zone:essence-stage": 5330
+      "zone:hype-stage": 4670
+      "zone:beach-stage": 3670
+      "zone:food-court-1": 4370
+      "zone:food-court-2": 2870
+      "zone:food-court-3": 1830
+      "zone:bar-main": 2070
+      "zone:fun-park": 3300
+      "zone:sports-court": 330
+      "zone:plaza-central": 3270
+      "zone:gate-north": 3270
+      "zone:gate-beach": 1870
+      "zone:gate-camping": 670
+      "zone:camping": 23330
+      "zone:parking": 11330
+      "zone:bus-terminal": 570
+      "zone:beach": 8000
+      "zone:backstage-main": 600
+      "zone:backstage-south": 280
+      "zone:medical-1": 50
+      "zone:medical-2": 30
+      "zone:path-west": 2830
+      "zone:path-central": 5170
+      "zone:path-beach": 3830
+      "sponsor:energy-drink-1": 800
+      "sponsor:telecom-1": 530
+      "sponsor:beer-1": 970
+      "sponsor:bank-1": 320
+      "sponsor:retail-1": 500
+      "sponsor:soft-drink-1": 670
   - time: 2027-07-10T18:00:00Z
     zones:
-      "zone:main-stage": 22500
-      "zone:stage-2": 5200
-      "zone:stage-3": 3300
-      "zone:gate-north": 2400
-      "zone:gate-south": 2100
-      "zone:gate-beach": 1400
-      "zone:food-court-1": 1300
-      "zone:food-court-2": 1200
-      "zone:bar-main": 1100
-      "zone:camping": 9500
-      "zone:backstage": 300
-      "zone:medical-1": 70
+      "zone:main-stage": 40000
+      "zone:golden-circle": 5200
+      "zone:vip-main": 700
+      "zone:arena": 12000
+      "zone:essence-stage": 5000
+      "zone:hype-stage": 4500
+      "zone:beach-stage": 3500
+      "zone:food-court-1": 4800
+      "zone:food-court-2": 3200
+      "zone:food-court-3": 2000
+      "zone:bar-main": 2300
+      "zone:fun-park": 3200
+      "zone:sports-court": 350
+      "zone:plaza-central": 3400
+      "zone:gate-north": 2800
+      "zone:gate-beach": 1600
+      "zone:gate-camping": 600
+      "zone:camping": 22000
+      "zone:parking": 11500
+      "zone:bus-terminal": 500
+      "zone:beach": 7500
+      "zone:backstage-main": 650
+      "zone:backstage-south": 300
+      "zone:medical-1": 60
       "zone:medical-2": 30
-      "zone:path-central": 2400
-      "zone:path-beach": 1800
-      "sponsor:energy-drink-1": 260
-      "sponsor:telecom-1": 180
-      "sponsor:beer-1": 350
-      "sponsor:bank-1": 110
-  - time: 2027-07-10T18:30:00Z
+      "zone:path-west": 3000
+      "zone:path-central": 5500
+      "zone:path-beach": 4000
+      "sponsor:energy-drink-1": 900
+      "sponsor:telecom-1": 600
+      "sponsor:beer-1": 1100
+      "sponsor:bank-1": 350
+      "sponsor:retail-1": 550
+      "sponsor:soft-drink-1": 750
+  - time: 2027-07-10T18:20:00Z
     zones:
-      "zone:main-stage": 28500
-      "zone:stage-2": 3500
-      "zone:stage-3": 2500
-      "zone:gate-north": 1500
-      "zone:gate-south": 1300
-      "zone:gate-beach": 800
-      "zone:food-court-1": 800
-      "zone:food-court-2": 700
-      "zone:bar-main": 1050
-      "zone:camping": 8300
-      "zone:backstage": 340
-      "zone:medical-1": 95
-      "zone:medical-2": 35
-      "zone:path-central": 1700
-      "zone:path-beach": 1500
-      "sponsor:energy-drink-1": 300
-      "sponsor:telecom-1": 170
-      "sponsor:beer-1": 390
-      "sponsor:bank-1": 90
+      "zone:main-stage": 46290
+      "zone:golden-circle": 6340
+      "zone:vip-main": 770
+      "zone:arena": 10290
+      "zone:essence-stage": 4290
+      "zone:hype-stage": 3840
+      "zone:beach-stage": 3010
+      "zone:food-court-1": 4140
+      "zone:food-court-2": 2770
+      "zone:food-court-3": 1710
+      "zone:bar-main": 2560
+      "zone:fun-park": 2710
+      "zone:sports-court": 290
+      "zone:plaza-central": 3060
+      "zone:gate-north": 2230
+      "zone:gate-beach": 1290
+      "zone:gate-camping": 490
+      "zone:camping": 19140
+      "zone:parking": 11640
+      "zone:bus-terminal": 440
+      "zone:beach": 6360
+      "zone:backstage-main": 690
+      "zone:backstage-south": 300
+      "zone:medical-1": 80
+      "zone:medical-2": 40
+      "zone:path-west": 2660
+      "zone:path-central": 4790
+      "zone:path-beach": 3490
+      "sponsor:energy-drink-1": 990
+      "sponsor:telecom-1": 570
+      "sponsor:beer-1": 1210
+      "sponsor:bank-1": 340
+      "sponsor:retail-1": 490
+      "sponsor:soft-drink-1": 790
+  - time: 2027-07-10T18:40:00Z
+    zones:
+      "zone:main-stage": 52570
+      "zone:golden-circle": 7490
+      "zone:vip-main": 840
+      "zone:arena": 8570
+      "zone:essence-stage": 3570
+      "zone:hype-stage": 3190
+      "zone:beach-stage": 2530
+      "zone:food-court-1": 3490
+      "zone:food-court-2": 2340
+      "zone:food-court-3": 1430
+      "zone:bar-main": 2810
+      "zone:fun-park": 2230
+      "zone:sports-court": 240
+      "zone:plaza-central": 2710
+      "zone:gate-north": 1660
+      "zone:gate-beach": 970
+      "zone:gate-camping": 370
+      "zone:camping": 16290
+      "zone:parking": 11790
+      "zone:bus-terminal": 390
+      "zone:beach": 5210
+      "zone:backstage-main": 740
+      "zone:backstage-south": 300
+      "zone:medical-1": 100
+      "zone:medical-2": 50
+      "zone:path-west": 2310
+      "zone:path-central": 4070
+      "zone:path-beach": 2970
+      "sponsor:energy-drink-1": 1070
+      "sponsor:telecom-1": 540
+      "sponsor:beer-1": 1330
+      "sponsor:bank-1": 320
+      "sponsor:retail-1": 440
+      "sponsor:soft-drink-1": 840
   - time: 2027-07-10T19:00:00Z
     zones:
-      "zone:main-stage": 30000
-      "zone:stage-2": 2500
-      "zone:stage-3": 1800
-      "zone:gate-north": 900
-      "zone:gate-south": 800
-      "zone:gate-beach": 500
-      "zone:food-court-1": 500
-      "zone:food-court-2": 450
-      "zone:bar-main": 900
-      "zone:camping": 7600
-      "zone:backstage": 360
+      "zone:main-stage": 58860
+      "zone:golden-circle": 8630
+      "zone:vip-main": 910
+      "zone:arena": 6860
+      "zone:essence-stage": 2860
+      "zone:hype-stage": 2530
+      "zone:beach-stage": 2040
+      "zone:food-court-1": 2830
+      "zone:food-court-2": 1910
+      "zone:food-court-3": 1140
+      "zone:bar-main": 3070
+      "zone:fun-park": 1740
+      "zone:sports-court": 180
+      "zone:plaza-central": 2370
+      "zone:gate-north": 1090
+      "zone:gate-beach": 660
+      "zone:gate-camping": 260
+      "zone:camping": 13430
+      "zone:parking": 11930
+      "zone:bus-terminal": 330
+      "zone:beach": 4070
+      "zone:backstage-main": 780
+      "zone:backstage-south": 300
       "zone:medical-1": 120
-      "zone:medical-2": 40
-      "zone:path-central": 1200
-      "zone:path-beach": 1100
-      "sponsor:energy-drink-1": 260
-      "sponsor:telecom-1": 130
-      "sponsor:beer-1": 360
-      "sponsor:bank-1": 60
-  - time: 2027-07-10T19:30:00Z
+      "zone:medical-2": 60
+      "zone:path-west": 1970
+      "zone:path-central": 3360
+      "zone:path-beach": 2460
+      "sponsor:energy-drink-1": 1160
+      "sponsor:telecom-1": 510
+      "sponsor:beer-1": 1440
+      "sponsor:bank-1": 310
+      "sponsor:retail-1": 380
+      "sponsor:soft-drink-1": 880
+  - time: 2027-07-10T19:20:00Z
     zones:
-      "zone:main-stage": 30500
-      "zone:stage-2": 2300
-      "zone:stage-3": 1700
-      "zone:gate-north": 700
-      "zone:gate-south": 600
-      "zone:gate-beach": 400
-      "zone:food-court-1": 450
-      "zone:food-court-2": 400
-      "zone:bar-main": 850
-      "zone:camping": 7400
-      "zone:backstage": 350
-      "zone:medical-1": 125
-      "zone:medical-2": 38
-      "zone:path-central": 1100
-      "zone:path-beach": 1000
-      "sponsor:energy-drink-1": 230
-      "sponsor:telecom-1": 120
-      "sponsor:beer-1": 340
-      "sponsor:bank-1": 55
+      "zone:main-stage": 60000
+      "zone:golden-circle": 8800
+      "zone:vip-main": 930
+      "zone:arena": 6800
+      "zone:essence-stage": 2900
+      "zone:hype-stage": 2560
+      "zone:beach-stage": 2080
+      "zone:food-court-1": 2760
+      "zone:food-court-2": 1880
+      "zone:food-court-3": 1120
+      "zone:bar-main": 3080
+      "zone:fun-park": 1640
+      "zone:sports-court": 170
+      "zone:plaza-central": 2320
+      "zone:gate-north": 820
+      "zone:gate-beach": 500
+      "zone:gate-camping": 200
+      "zone:camping": 12400
+      "zone:parking": 12000
+      "zone:bus-terminal": 310
+      "zone:beach": 3700
+      "zone:backstage-main": 780
+      "zone:backstage-south": 300
+      "zone:medical-1": 120
+      "zone:medical-2": 60
+      "zone:path-west": 1880
+      "zone:path-central": 3240
+      "zone:path-beach": 2360
+      "sponsor:energy-drink-1": 1160
+      "sponsor:telecom-1": 500
+      "sponsor:beer-1": 1440
+      "sponsor:bank-1": 300
+      "sponsor:retail-1": 370
+      "sponsor:soft-drink-1": 880
+  - time: 2027-07-10T19:40:00Z
+    zones:
+      "zone:main-stage": 56000
+      "zone:golden-circle": 8000
+      "zone:vip-main": 890
+      "zone:arena": 8400
+      "zone:essence-stage": 3700
+      "zone:hype-stage": 3280
+      "zone:beach-stage": 2640
+      "zone:food-court-1": 3280
+      "zone:food-court-2": 2240
+      "zone:food-court-3": 1360
+      "zone:bar-main": 2840
+      "zone:fun-park": 1920
+      "zone:sports-court": 210
+      "zone:plaza-central": 2560
+      "zone:gate-north": 860
+      "zone:gate-beach": 500
+      "zone:gate-camping": 200
+      "zone:camping": 13200
+      "zone:parking": 12000
+      "zone:bus-terminal": 330
+      "zone:beach": 4100
+      "zone:backstage-main": 740
+      "zone:backstage-south": 290
+      "zone:medical-1": 110
+      "zone:medical-2": 50
+      "zone:path-west": 2040
+      "zone:path-central": 3720
+      "zone:path-beach": 2680
+      "sponsor:energy-drink-1": 1080
+      "sponsor:telecom-1": 500
+      "sponsor:beer-1": 1320
+      "sponsor:bank-1": 300
+      "sponsor:retail-1": 410
+      "sponsor:soft-drink-1": 840
   - time: 2027-07-10T20:00:00Z
     zones:
-      "zone:main-stage": 29500
-      "zone:stage-2": 2600
-      "zone:stage-3": 2000
+      "zone:main-stage": 52000
+      "zone:golden-circle": 7200
+      "zone:vip-main": 850
+      "zone:arena": 10000
+      "zone:essence-stage": 4500
+      "zone:hype-stage": 4000
+      "zone:beach-stage": 3200
+      "zone:food-court-1": 3800
+      "zone:food-court-2": 2600
+      "zone:food-court-3": 1600
+      "zone:bar-main": 2600
+      "zone:fun-park": 2200
+      "zone:sports-court": 250
+      "zone:plaza-central": 2800
       "zone:gate-north": 900
-      "zone:gate-south": 800
       "zone:gate-beach": 500
-      "zone:food-court-1": 700
-      "zone:food-court-2": 650
-      "zone:bar-main": 950
-      "zone:camping": 7700
-      "zone:backstage": 330
-      "zone:medical-1": 110
-      "zone:medical-2": 36
-      "zone:path-central": 1500
-      "zone:path-beach": 1300
-      "sponsor:energy-drink-1": 260
-      "sponsor:telecom-1": 150
-      "sponsor:beer-1": 380
-      "sponsor:bank-1": 70
-  - time: 2027-07-10T20:30:00Z
+      "zone:gate-camping": 200
+      "zone:camping": 14000
+      "zone:parking": 12000
+      "zone:bus-terminal": 350
+      "zone:beach": 4500
+      "zone:backstage-main": 700
+      "zone:backstage-south": 280
+      "zone:medical-1": 100
+      "zone:medical-2": 40
+      "zone:path-west": 2200
+      "zone:path-central": 4200
+      "zone:path-beach": 3000
+      "sponsor:energy-drink-1": 1000
+      "sponsor:telecom-1": 500
+      "sponsor:beer-1": 1200
+      "sponsor:bank-1": 300
+      "sponsor:retail-1": 450
+      "sponsor:soft-drink-1": 800
+  - time: 2027-07-10T20:20:00Z
     zones:
-      "zone:main-stage": 18000
-      "zone:stage-2": 5500
-      "zone:stage-3": 3800
-      "zone:gate-north": 2600
-      "zone:gate-south": 2300
-      "zone:gate-beach": 1600
-      "zone:food-court-1": 1400
-      "zone:food-court-2": 1300
-      "zone:bar-main": 700
-      "zone:camping": 9000
-      "zone:backstage": 260
+      "zone:main-stage": 47330
+      "zone:golden-circle": 6470
+      "zone:vip-main": 770
+      "zone:arena": 12670
+      "zone:essence-stage": 5500
+      "zone:hype-stage": 4830
+      "zone:beach-stage": 3800
+      "zone:food-court-1": 4130
+      "zone:food-court-2": 2800
+      "zone:food-court-3": 1770
+      "zone:bar-main": 2400
+      "zone:fun-park": 2400
+      "zone:sports-court": 270
+      "zone:plaza-central": 2970
+      "zone:gate-north": 830
+      "zone:gate-beach": 470
+      "zone:gate-camping": 200
+      "zone:camping": 16670
+      "zone:parking": 11830
+      "zone:bus-terminal": 430
+      "zone:beach": 5000
+      "zone:backstage-main": 650
+      "zone:backstage-south": 270
+      "zone:medical-1": 90
+      "zone:medical-2": 40
+      "zone:path-west": 2400
+      "zone:path-central": 4530
+      "zone:path-beach": 3270
+      "sponsor:energy-drink-1": 970
+      "sponsor:telecom-1": 520
+      "sponsor:beer-1": 1130
+      "sponsor:bank-1": 300
+      "sponsor:retail-1": 470
+      "sponsor:soft-drink-1": 770
+  - time: 2027-07-10T20:40:00Z
+    zones:
+      "zone:main-stage": 42670
+      "zone:golden-circle": 5730
+      "zone:vip-main": 680
+      "zone:arena": 15330
+      "zone:essence-stage": 6500
+      "zone:hype-stage": 5670
+      "zone:beach-stage": 4400
+      "zone:food-court-1": 4470
+      "zone:food-court-2": 3000
+      "zone:food-court-3": 1930
+      "zone:bar-main": 2200
+      "zone:fun-park": 2600
+      "zone:sports-court": 280
+      "zone:plaza-central": 3130
+      "zone:gate-north": 770
+      "zone:gate-beach": 430
+      "zone:gate-camping": 200
+      "zone:camping": 19330
+      "zone:parking": 11670
+      "zone:bus-terminal": 520
+      "zone:beach": 5500
+      "zone:backstage-main": 600
+      "zone:backstage-south": 260
       "zone:medical-1": 80
-      "zone:medical-2": 30
-      "zone:path-central": 2800
-      "zone:path-beach": 2100
-      "sponsor:energy-drink-1": 330
-      "sponsor:telecom-1": 210
-      "sponsor:beer-1": 300
-      "sponsor:bank-1": 110
+      "zone:medical-2": 40
+      "zone:path-west": 2600
+      "zone:path-central": 4870
+      "zone:path-beach": 3530
+      "sponsor:energy-drink-1": 930
+      "sponsor:telecom-1": 530
+      "sponsor:beer-1": 1070
+      "sponsor:bank-1": 300
+      "sponsor:retail-1": 480
+      "sponsor:soft-drink-1": 730
   - time: 2027-07-10T21:00:00Z
     zones:
-      "zone:main-stage": 9000
-      "zone:stage-2": 6500
-      "zone:stage-3": 4200
-      "zone:gate-north": 3400
-      "zone:gate-south": 3000
-      "zone:gate-beach": 2200
-      "zone:food-court-1": 1200
-      "zone:food-court-2": 1100
-      "zone:bar-main": 500
-      "zone:camping": 10000
-      "zone:backstage": 200
-      "zone:medical-1": 60
-      "zone:medical-2": 25
-      "zone:path-central": 2600
-      "zone:path-beach": 1900
-      "sponsor:energy-drink-1": 250
-      "sponsor:telecom-1": 180
-      "sponsor:beer-1": 230
-      "sponsor:bank-1": 100
+      "zone:main-stage": 38000
+      "zone:golden-circle": 5000
+      "zone:vip-main": 600
+      "zone:arena": 18000
+      "zone:essence-stage": 7500
+      "zone:hype-stage": 6500
+      "zone:beach-stage": 5000
+      "zone:food-court-1": 4800
+      "zone:food-court-2": 3200
+      "zone:food-court-3": 2100
+      "zone:bar-main": 2000
+      "zone:fun-park": 2800
+      "zone:sports-court": 300
+      "zone:plaza-central": 3300
+      "zone:gate-north": 700
+      "zone:gate-beach": 400
+      "zone:gate-camping": 200
+      "zone:camping": 22000
+      "zone:parking": 11500
+      "zone:bus-terminal": 600
+      "zone:beach": 6000
+      "zone:backstage-main": 550
+      "zone:backstage-south": 250
+      "zone:medical-1": 70
+      "zone:medical-2": 40
+      "zone:path-west": 2800
+      "zone:path-central": 5200
+      "zone:path-beach": 3800
+      "sponsor:energy-drink-1": 900
+      "sponsor:telecom-1": 550
+      "sponsor:beer-1": 1000
+      "sponsor:bank-1": 300
+      "sponsor:retail-1": 500
+      "sponsor:soft-drink-1": 700
 staff:
   - time: 2027-07-10T17:20:00Z
     id: staff:ana-pop
@@ -211,7 +492,7 @@ staff:
   - time: 2027-07-10T17:45:00Z
     id: staff:marius-iancu
     available: false
-    zone: zone:backstage
+    zone: zone:backstage-main
     note: "pregătește scena headliner"
   - time: 2027-07-10T17:45:00Z
     id: staff:mihai-paun
@@ -238,6 +519,11 @@ staff:
     available: false
     zone: zone:main-stage
     note: "intervenție de rutină la bariera dreaptă"
+  - time: 2027-07-10T18:30:00Z
+    id: staff:daria-moldovan
+    available: true
+    zone: zone:golden-circle
+    note: "la bariera golden circle"
   - time: 2027-07-10T18:40:00Z
     id: staff:ana-pop
     available: true
@@ -256,7 +542,7 @@ staff:
   - time: 2027-07-10T19:00:00Z
     id: staff:marius-iancu
     available: true
-    zone: zone:backstage
+    zone: zone:backstage-main
     note: "liber"
   - time: 2027-07-10T19:00:00Z
     id: staff:mihai-paun
@@ -281,7 +567,7 @@ staff:
   - time: 2027-07-10T20:05:00Z
     id: staff:teodora-dobre
     available: false
-    zone: zone:gate-south
+    zone: zone:gate-camping
     note: "coordonează ieșirea"
   - time: 2027-07-10T20:10:00Z
     id: staff:maria-diaconu
@@ -296,7 +582,7 @@ staff:
   - time: 2027-07-10T20:45:00Z
     id: staff:teodora-dobre
     available: true
-    zone: zone:gate-south
+    zone: zone:gate-camping
     note: "liber"
   - time: 2027-07-10T20:50:00Z
     id: staff:andrei-preda
@@ -305,4 +591,5 @@ staff:
     note: "liber"
 notes:
   - "incident at 2027-07-10T19:10:00Z near zone:main-stage comes via WhatsApp, not from this file"
-  - "headliner Solaris 18:30Z-20:00Z; main-stage depășește capacitatea (25000) între ~18:30 și 20:00"
+  - "headliner 18:30Z-20:00Z (data/scenarios/lineup.yaml); main-stage and golden-circle exceed capacity ~18:30-20:00 (assumed caps 45000 / 6000)"
+  - "medics near main stage available before 19:10Z: ana-pop, ioana-ciobanu, maria-diaconu, daria-moldovan (golden-circle)"
