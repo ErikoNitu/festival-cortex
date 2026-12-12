@@ -203,7 +203,7 @@ def test_v1_database_is_upgraded(tmp_path, make_app):
     _, db, _ = make_app()
     with db.connect() as c:
         rows = {r["title"]: r["queue_name"] for r in db.list_tickets(c)}
-        assert c.execute("PRAGMA user_version").fetchone()[0] == 4  # v3 projects and labels, v4 Octa ids
+        assert c.execute("PRAGMA user_version").fetchone()[0] == 5  # v3 projects and labels, v4 Octa ids, v5 zone
     assert rows == {"vechi web": "General", "vechi wa": "WhatsApp"}
     with db.connect() as c:
         keys = {t["title"]: t["key"] for t in db.list_tickets(c)}

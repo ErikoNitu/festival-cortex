@@ -7,6 +7,7 @@ import { Avatar, Labels, Pri } from './bits'
 import { LabelPicker } from './LabelPicker'
 import { Panel } from './Panel'
 import { PersonPicker } from './PersonPicker'
+import { useZones } from '../zones'
 
 type Who = { kind: 'auto' } | { kind: 'nobody' } | { kind: 'member'; id: number }
 
@@ -26,6 +27,8 @@ export function NewTicket() {
   const [description, setDescription] = useState('')
   const [priority, setPriority] = useState<Priority>('medium')
   const [category, setCategory] = useState('')
+  const [zone, setZone] = useState('')
+  const zones = useZones()
   const [who, setWho] = useState<Who>({ kind: 'auto' })
   // From the Backlog view a new ticket goes to the backlog; from a project filter, into that project.
   const [status, setStatus] = useState<'todo' | 'backlog'>(filters.v === 'backlog' ? 'backlog' : 'todo')
@@ -54,6 +57,7 @@ export function NewTicket() {
       project_id: projectId,
       label_ids: labelIds,
       due_date: due || null,
+      zone: zone || null,
     })
     setBusy(false)
     if (!t) return
@@ -82,6 +86,17 @@ export function NewTicket() {
               {targets.map((q) => (
                 <option key={q.id} value={q.id}>
                   {q.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span className="label">Zonă</span>
+            <select className="input select-input" value={zone} onChange={(e) => setZone(e.target.value)}>
+              <option value="">Ghicită din text</option>
+              {zones.map((z) => (
+                <option key={z.id} value={z.id}>
+                  {z.name}
                 </option>
               ))}
             </select>

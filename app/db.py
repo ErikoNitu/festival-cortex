@@ -116,6 +116,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS tickets_incident ON tickets(incident_id);
 CREATE INDEX IF NOT EXISTS tickets_task ON tickets(task_id);
 """
 
+# v5: where on the festival map a ticket happens (a zone id from the twin's map, e.g. zone:main-stage).
+# Guessed from the text when the ticket is made, corrected by hand from the board; NULL = unknown.
+SCHEMA_V5 = """
+ALTER TABLE tickets ADD COLUMN zone TEXT;
+"""
+
 TICKET_SELECT = """
 SELECT t.*, q.key || '-' || t.number AS key, m.name AS assignee_name, m.staff_id AS assignee_staff_id, q.name AS queue_name,
        u.name AS created_by_name, p.name AS project_name
@@ -168,6 +174,8 @@ def init() -> None:
             conn.commit()
         if version < 4:
             conn.executescript("BEGIN;" + SCHEMA_V4 + "PRAGMA user_version = 4; COMMIT;")
+        if version < 5:
+            conn.executescript("BEGIN;" + SCHEMA_V5 + "PRAGMA user_version = 5; COMMIT;")
         # Give older rows their Octa ids (cheap, idempotent).
         for (tid,) in conn.execute("SELECT id FROM tickets WHERE incident_id IS NULL").fetchall():
             conn.execute("UPDATE tickets SET incident_id = ? WHERE id = ?", (new_incident_id(), tid))
@@ -356,8 +364,8 @@ def create_ticket(conn: sqlite3.Connection, **fields) -> dict:
         """
         INSERT INTO tickets (title, description, priority, category, status, queue_id, number,
                              assignee_id, project_id, due_date, reporter_name, reporter_jid,
-                             source, created_by, created_at, updated_at, incident_id, task_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                             source, created_by, created_at, updated_at, incident_id, task_id, zone)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             fields["title"],
@@ -378,6 +386,7 @@ def create_ticket(conn: sqlite3.Connection, **fields) -> dict:
             ts,
             new_incident_id(),
             new_task_id() if fields.get("assignee_id") else None,
+            fields.get("zone"),
         ),
     )
     if fields.get("label_ids"):
@@ -403,7 +412,7 @@ def update_ticket(conn: sqlite3.Connection, ticket_id: int, changes: dict) -> "d
     if not current:
         return None
     allowed = {"title", "description", "priority", "category", "status", "assignee_id", "queue_id",
-               "project_id", "due_date"}
+               "project_id", "due_date", "zone"}
     label_ids = changes.get("label_ids")
     changes = {k: v for k, v in changes.items() if k in allowed}
     if "assignee_id" in changes and changes["assignee_id"] != current["assignee_id"]:

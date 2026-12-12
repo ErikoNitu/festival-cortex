@@ -41,6 +41,15 @@ export interface Ticket {
   /** The volunteer accepted the task (task.acknowledged from the twin), with an ETA in minutes. */
   ack_at?: string | null
   ack_eta_min?: number | null
+  /** Where on the festival map it happens (zone:main-stage): guessed from the text, corrected here. */
+  zone?: string | null
+}
+
+/** A zone of the festival map (from the twin, through app/octa.py). */
+export interface Zone {
+  id: string
+  name: string
+  kind: string
 }
 
 /** A volunteer: gets tickets, has no account. */
@@ -103,7 +112,7 @@ export interface InviteRow {
   expires_at: string
 }
 
-export type TicketChanges = Partial<Pick<Ticket, 'title' | 'description' | 'priority' | 'category' | 'status' | 'assignee_id' | 'queue_id' | 'project_id' | 'due_date'>> & {
+export type TicketChanges = Partial<Pick<Ticket, 'title' | 'description' | 'priority' | 'category' | 'status' | 'assignee_id' | 'queue_id' | 'project_id' | 'due_date' | 'zone'>> & {
   label_ids?: number[]
 }
 export interface NewTicket {
@@ -118,6 +127,8 @@ export interface NewTicket {
   project_id: number | null
   label_ids: number[]
   due_date: string | null
+  /** omitted or null: the server guesses it from the text */
+  zone?: string | null
 }
 
 /** A WhatsApp line the twin saw (app/octa.py): private chats only; groups become tickets. */
@@ -202,6 +213,7 @@ export const api = {
   queues: () => call<Queue[]>('GET', '/api/queues'),
   createTicket: (t: NewTicket) => call<Ticket>('POST', '/api/tickets', t),
   patchTicket: (id: number, changes: TicketChanges) => call<Ticket>('PATCH', `/api/tickets/${id}`, changes),
+  zones: () => call<Zone[]>('GET', '/api/zones'),
   createQueue: (name: string) => call<Queue>('POST', '/api/queues', { name }),
   renameQueue: (id: number, name: string) => call<Queue>('PATCH', `/api/queues/${id}`, { name }),
   setQueueKey: (id: number, key: string) => call<Queue>('PATCH', `/api/queues/${id}`, { key }),
