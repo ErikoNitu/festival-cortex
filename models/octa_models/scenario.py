@@ -31,6 +31,7 @@ from .derived import food, occupancy_fallback, power, procurement, risk, sponsor
 from .derived.budget import budget_proposal
 from .derived.field_risk import adjust_risk
 from .derived.staffing import staffing_summary, zone_staffing
+from . import learning
 from .feedback import FieldStore
 from .mapdata import load_lineup_2027, load_map
 
@@ -181,6 +182,7 @@ class ScenarioState:
     error: str | None = None
     layers: dict[str, pd.DataFrame] = field(default_factory=dict)
     budget: dict | None = None
+    recs: list | None = None
 
 
 class Engine:
@@ -255,8 +257,10 @@ class Engine:
         fstats = self.field.stats()
         rk = adjust_risk(rk, fstats)  # closed tasks from the field update the risk per zone
         stf = zone_staffing(occ_df, self.zones, rk, fstats)
+        corr = learning.load_corrections().get("factors", {})
         recs = procurement.recommend(occ_df, pw, st.sales["attendance_days"], self.as_of,
-                                     ED.fest_start, self.calib, self.zones)
+                                     ED.fest_start, self.calib, self.zones, corr)
+        st.recs = recs
         evs = (
             _rows_to_events(pw, "zone.power", sid, ["kw", "p90_kw"])
             + _rows_to_events(fd, "zone.food_demand", sid,
@@ -284,6 +288,7 @@ class Engine:
         st.budget = budget
         evs.append(new_event("budget.proposal", FESTIVAL_ENTITY, _jsonable(budget),
                              scenario=sid, time=now))
+        summary["sizing_corrections"] = {k: round(v, 3) for k, v in corr.items()}
         summary["budget"] = {k: budget[k] for k in ("total_eur", "contingency_eur",
                                                      "total_if_late_eur", "savings_eur",
                                                      "next_approval_by")}
@@ -337,6 +342,21 @@ class Engine:
                 self.run_derived(st.id, occ, st.occupancy_source or "fallback")
                 done.append(st.id)
         return done
+
+    def learning_inputs(self) -> tuple[dict, dict, dict, dict, dict]:
+        """(base_need, ordered, unit_price, emergency_mult, predicted) from the baseline
+        recommendation. base_need removes the current correction (raw rules, p50)."""
+        st = self.scenarios.get("baseline")
+        if st is None or not st.recs:
+            st = self.run_full_sync("baseline")
+        corr = learning.load_corrections().get("factors", {})
+        ordered = {r["entity"]: float(r["quantity"]) for r in st.recs}
+        predicted = {r["entity"]: float(r.get("need_p50") or r["quantity"]) for r in st.recs}
+        base = {i: q / corr.get(i, 1.0) for i, q in predicted.items()}
+        price = {r["entity"]: float(r["loss_breakdown"]["base_price_eur"]) / max(float(r["quantity"]), 1)
+                 for r in st.recs}
+        mult = {i: procurement.ITEM_RULES[i]["emergency_mult"] for i in ordered}
+        return base, ordered, price, mult, predicted
 
     def run_full_sync(self, scenario_id: str | None = None, **kw) -> ScenarioState:
         """Sales + fallback occupancy + derived, synchronously (CLI / tests / no twin)."""

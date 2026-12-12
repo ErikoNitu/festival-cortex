@@ -39,6 +39,7 @@ următoarea publicare.
   `delta_vs_baseline`, rezumat. Cu `?layers=all` întoarce și straturile calculate.
 - `GET /budget/{id}` → propunerea de buget pre-event pentru directorul general (și evenimentul `budget.proposal`).
 - `POST /feedback/tasks`, `POST /feedback/pull`, `GET /feedback` → bucla tichete închise → model (mai jos).
+- `POST /learning/post-event`, `GET /learning`, `POST /learning/simulate`, `GET /learning.png` → învățarea de după eveniment din tichetele de lipsă.
 - `GET /scenarios` · `GET /backtest` (cifre) · `GET /backtest.png` (grafic) · `GET /health`.
 
 ## Lanțul unui scenariu
@@ -153,6 +154,47 @@ curățenie și echipe de intervenție. p90 folosește ocuparea p90.
 - **Economia** (în `scenario.completed.summary.staffing`): ore-om prognozate față de un
   personal fix, cu fiecare zonă la vârful ei toată ziua, plus costul (tarife orare pe rol,
   presupuse).
+
+## După eveniment: tichetele de lipsă învață modelul (`learning.py`)
+
+Tichetele care semnalează echipament lipsă sunt **negative reinforcement** pentru modelul de
+achiziții. Exemple: „s-au terminat prelungitoarele la food court 2, mai trebuie 30”, „nu ajung
+gardurile la main stage, mai trebuie 60 m”, „lipsă bride metalice”. Fiecare tichet de acest fel
+spune că modelul a comandat prea puțin din itemul respectiv. Inventarul de după demontare („au
+rămas 300 m de cablu nefolosit”) spune invers.
+
+1. **La ingestie** (tichete, twin, `POST /feedback/tasks`), textul trece prin `extract_signals`:
+   itemul vine din cuvinte cheie, iar cantitatea e numărul de după „mai trebuie”, „lipsesc”, „au
+   rămas”. Dacă textul nu are cifră, folosim un număr implicit de unități per tichet. Textul nu se
+   păstrează; păstrăm doar `shortage` și `overstock` pe item.
+2. **După festival**, `POST /learning/post-event` calculează nevoia implicită per item:
+   cumpărat + lipsă − rămas. Factorul de corecție se mută spre nevoie implicită / nevoia p50
+   prezisă de model (`m ← m·(implicit/prezis)^0.7`, limitat la [0.5, 3]). Rezultatul se salvează
+   în `artifacts/sizing_corrections.json`, cu istoricul pe ediții.
+3. **La ediția următoare**, `procurement.recommend` înmulțește nevoia cu factorul. Rationale-ul
+   spune „Corectat x1.31 după tichetele de lipsă de la ediția trecută”, iar `GET /learning` arată
+   factorii și dovezile.
+
+Pentru că nevoia implicită se compară cu predicția p50, nu cu ce s-a cumpărat, marja de siguranță
+a newsvendor-ului nu e „dezvățată” când rămâne marfă.
+
+### Demonstrația pe o lume falsă (`learning.simulate`, `POST /learning/simulate`)
+Într-o lume sintetică, regulile de bază subestimează realitatea: cabluri ×1.35, prelungitoare ×1.5,
+bride ×1.6, garduri ×1.25 etc. Factorii sunt ascunși modelului. La fiecare ediție simulată se
+comandă după model, apare nevoia reală, iar lipsurile și surplusul devin **tichete scrise ca
+text**, care trec prin exact același pipeline ca tichetele reale. Rezultatul e în
+`reports/learning_loop.{json,png}`:
+
+| ediție | tichete „lipsă” | cheltuieli de urgență | eroare de dimensionare |
+|---|---|---|---|
+| 2027 | 48 | 105k EUR | 16.4% |
+| 2028 | 38 | 78k EUR | 9.1% |
+| 2029 | 9 | 5k EUR | 6.6% |
+| 2030 | 1 | 1.3k EUR | 3.1% |
+
+Factorii învățați ajung lângă cei ascunși (prelungitoare 1.51 față de 1.5, bride 1.56 față de 1.6,
+cabluri 1.31 față de 1.35). Surplusul crește puțin, prin marja de siguranță, dar risipa totală
+(urgență + surplus) scade de la 134k la 51k EUR.
 
 ## Rulare în Docker
 

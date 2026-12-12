@@ -241,7 +241,7 @@ def _fmt_date(d: dt.date) -> str:
 
 def recommend(occ_df: pd.DataFrame, power_df: pd.DataFrame | None, attendance_days: list[dict],
               as_of: dt.date, fest_start: dt.date, calib: dict | None = None,
-              zones: dict | None = None) -> list[dict]:
+              zones: dict | None = None, corrections: dict | None = None) -> list[dict]:
     """One recommendation per item. Returns payload dicts with an extra "entity" key.
 
     occ_df: occupancy rows [zone, time, ..., people, capacity, p10, p90]; zone kinds come from
@@ -268,6 +268,12 @@ def recommend(occ_df: pd.DataFrame, power_df: pd.DataFrame | None, attendance_da
     layout = planned_layout()
     n50 = needs(peak50, caps, kinds, att50, kw50, layout["fences_by_zone"])
     n90 = needs(peak90, caps, kinds, att90, kw90, layout["fences_by_zone"])
+    # post-event learning: shortage tickets from past editions scale the need (learning.py)
+    corrections = corrections or {}
+    for item, f in corrections.items():
+        if item in n50:
+            n50[item] *= f
+            n90[item] *= f
 
     days_now = (fest_start - as_of).days
     cal_items = calib.get("procurement", {})
@@ -330,6 +336,12 @@ def recommend(occ_df: pd.DataFrame, power_df: pd.DataFrame | None, attendance_da
             f"(preț de urgență x{ce_mult:.1f}, transport urgent, risc de stoc epuizat) ar "
             f"costa {_fmt_eur(late_cost)}, adică {_fmt_eur(savings)} în plus."
         )
+        f = corrections.get(item, 1.0)
+        if abs(f - 1.0) >= 0.02:
+            rationale += (f" Corectat x{f:.2f} după tichetele de "
+                          f"{'lipsă' if f > 1 else 'surplus'} de la ediția trecută.")
+        meta["sizing_correction"] = round(f, 3)
+        meta["need_p50"] = round(mu, 1)
         if meta["category"] == "consumabile":
             rationale += " Dimensionat din planul hărții (generatoare, tablouri, standuri, " \
                          "camere, ecrane), plus pierderile zilnice din cele 5 zile."
