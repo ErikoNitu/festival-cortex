@@ -286,8 +286,25 @@
     label(...at(dn39, 0.52), 'DN 39', 's', ang) + label(...at(costin, 0.66), 'STR. EMIL COSTINESCU', 's', ang) + label(...at(offset(shore, -70), 0.55), 'MAREA NEAGRA', 's', ang)
   // letter badges + legend
   const LET = { 'zone:main-stage': 'A', 'zone:arena': 'B', 'zone:essence-stage': 'C', 'zone:hype-stage': 'D', 'zone:beach-stage': 'E', 'zone:fun-park': 'F', 'zone:golden-circle': 'G', 'zone:vip-main': 'V' }
+
+  // badge anchors: the official stage building inside the zone, else the zone centroid; nudged apart
+  const stageB = OF.bld.filter((b) => b.p.model === 'stage').map((b) => { const bb = bbox(b.ring); return [(bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2] })
+  const bpos = {}
+  for (const id of Object.keys(LET)) {
+    const z = Z[id], s = HAVE && stageB.find((c) => inPoly(z.ring, c[0], c[1])), a = !HAVE && A.find((q) => q.zone === id && q.asset_kind === 'stage_structure')
+    let p = s ? [s[0], s[1], 1] : a ? [a.xy[0], a.xy[1], 1] : [z.c[0], z.c[1], 0]
+    for (let t = 0; t < 6 && Object.values(bpos).some((q) => dist(q, p) < 26); t++) p = [p[0] + 22, p[1] + 22, p[2]]
+    bpos[id] = p
+  }
+  const pillPosFor = (occ) => { // greedy: biggest zone first, first free spot around its centroid, else no pill
+    const taken = Object.values(bpos).map((p) => [p[0], p[1]]), out = {}
+    const zs = Object.values(Z).filter((z) => z.p.kind !== 'path' && z.p.kind !== 'beach' && occ[z.p.id] && occ[z.p.id].people / occ[z.p.id].capacity > 0.01 && z.p.area_m2 > 1200).sort((a, b) => b.p.area_m2 - a.p.area_m2)
+    for (const z of zs) for (const [dx, dy] of [[0, 0], [0, 24], [0, -24], [28, 0], [-28, 0], [28, 24], [-28, 24], [28, -24], [-28, -24]]) { const p = [z.c[0] + dx, z.c[1] + dy]; if (taken.every((q) => dist(q, p) > 28)) { out[z.p.id] = p; taken.push(p); break } }
+    return out
+  }
+  const venueB = (() => { const r = Object.values(Z).filter((z) => ['stage', 'food', 'bar', 'leisure', 'plaza', 'gate', 'backstage', 'medical', 'vip', 'sponsor', 'path'].includes(z.p.kind) && z.p.id !== 'zone:gate-camping').flatMap((z) => z.ring); return bbox(r) })()
   const badge = (x, y, l) => `<g transform="translate(${f1(x)} ${f1(y)})"><g class="ps"><circle class="badge" r="11"/><text class="badgetx" y="4.3">${l}</text></g></g>`
-  L.badges = Object.entries(LET).map(([id, l]) => { const a = A.find((q) => q.zone === id && q.asset_kind === 'stage_structure'), z = Z[id]; return badge(...(a ? [a.xy[0], a.xy[1]] : [z.c[0], z.c[1] - 10]), l) }).join('')
+  L.badges = Object.entries(LET).map(([id, l]) => badge(bpos[id][0], bpos[id][1], l)).join('')
 
 
   // ---------- official map (surfaces, rail, buildings, props) ----------
@@ -376,6 +393,7 @@
   ])
   for (const [id, l] of Object.entries(ob.entities || {})) { const e = l['zone.forecast.occupancy']; if (e?.payload.capacity) occ[id] = e.payload }
   const color = (v) => (v > 1 ? 'rgb(255 59 48 / .58)' : v >= 0.85 ? `rgb(255 ${Math.round(176 - ((v - 0.85) / 0.15) * 60)} 32 / ${(0.5 + ((v - 0.85) / 0.15) * 0.06).toFixed(2)})` : `rgb(var(--occlo) / ${(v * 0.16).toFixed(3)})`)
+  const pillPos = pillPosFor(occ)
   const drawOcc = () => {
     const on = document.getElementById('occt').checked
     let pills = ''
@@ -383,7 +401,7 @@
       const o = occ[z.p.id], v = o ? o.people / o.capacity : null
       let s = `<path class="occ" data-id="${z.p.id}" d="${D(z.ring, true)}" style="${on && v != null ? `fill:${color(v)}` : ''}"/>`
       if (on && v > 1) s += `<path d="${D(z.ring, true)}" fill="url(#hatch)" opacity=".55" pointer-events="none"/>`
-      if (on && v > 0.01 && z.p.area_m2 > 1200) { const t = Math.round(v * 100) + '%', w = 10 + t.length * 6.4, py = LET[z.p.id] && !A.some((q) => q.zone === z.p.id && q.asset_kind === 'stage_structure') ? 18 : 0; pills += `<g transform="translate(${f1(z.c[0])} ${f1(z.c[1] + py)})" pointer-events="none"><g class="ps"><rect class="pill" x="${-w / 2}" y="-9" width="${w}" height="18" rx="9"/><text class="pilltx" y="4">${t}</text></g></g>` }
+      if (on && pillPos[z.p.id]) { const t = Math.round(v * 100) + '%', w = 10 + t.length * 6.4, pp = pillPos[z.p.id]; pills += `<g transform="translate(${f1(pp[0])} ${f1(pp[1])})" pointer-events="none"><g class="ps"><rect class="pill" x="${-w / 2}" y="-9" width="${w}" height="18" rx="9"/><text class="pilltx" y="4">${t}</text></g></g>` }
       return s
     }).join('')
     document.getElementById('occpill').innerHTML = pills
@@ -405,7 +423,7 @@
   const OFB = HAVE ? (() => { const pts = [...OF.bld.flatMap((b) => b.ring), ...OF.prop.map((p) => p.xy)]; return { x0: Math.min(...pts.map((p) => p[0])) - 30, x1: Math.max(...pts.map((p) => p[0])) + 30, y0: Math.min(...pts.map((p) => p[1])) - 30, y1: Math.max(...pts.map((p) => p[1])) + 110 } })() : null
   let k = 1, tx = 0, ty = 0, drag = null
   const apply = () => { cam.setAttribute('transform', `translate(${f1(tx)} ${f1(ty)}) scale(${k})`); svg.style.setProperty('--ps', 1 / k); svg.classList.toggle('lod1', k > 1.5); svg.classList.toggle('lod2', k > 3) }
-  const fit = () => { const r = svg.getBoundingClientRect(), b = HAVE ? OFB : { x0: -540, x1: shore[Math.floor(shore.length * 0.6)][0] + 90, y0: -500, y1: 350 }; k = Math.min(r.width / (b.x1 - b.x0), r.height / (b.y1 - b.y0)) * 0.97; tx = (r.width - k * (b.x1 + b.x0)) / 2; ty = (r.height - k * (b.y1 + b.y0)) / 2; apply() }
+  const fit = () => { const r = svg.getBoundingClientRect(), b = HAVE ? { x0: venueB.x0 - 30, x1: venueB.x1 + 30, y0: venueB.y0 - 30, y1: venueB.y1 + 40 } : { x0: -540, x1: shore[Math.floor(shore.length * 0.6)][0] + 90, y0: -500, y1: 350 }; k = Math.min(r.width / (b.x1 - b.x0), r.height / (b.y1 - b.y0)) * 0.97; tx = (r.width - k * (b.x1 + b.x0)) / 2; ty = (r.height - k * (b.y1 + b.y0)) / 2; apply() }
   const zoomAt = (px, py, f) => { const nk = Math.max(0.5, Math.min(14, k * f)); tx = px - ((px - tx) / k) * nk; ty = py - ((py - ty) / k) * nk; k = nk; apply() }
   svg.addEventListener('wheel', (e) => { e.preventDefault(); const r = svg.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0015)) }, { passive: false })
   svg.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, tx, ty }; svg.setPointerCapture(e.pointerId); svg.classList.add('drag') })

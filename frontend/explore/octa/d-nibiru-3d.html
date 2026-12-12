@@ -456,8 +456,25 @@
 
   // ---------- html labels: badges, accesses ----------
   const LET = { 'zone:main-stage': 'A', 'zone:arena': 'B', 'zone:essence-stage': 'C', 'zone:hype-stage': 'D', 'zone:beach-stage': 'E', 'zone:fun-park': 'F', 'zone:golden-circle': 'G', 'zone:vip-main': 'V' }
+
+  // badge anchors: the official stage building inside the zone, else the zone centroid; nudged apart
+  const stageB = OF.bld.filter((b) => b.p.model === 'stage').map((b) => { const bb = bbox(b.ring); return [(bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2] })
+  const bpos = {}
+  for (const id of Object.keys(LET)) {
+    const z = Z[id], s = HAVE && stageB.find((c) => inPoly(z.ring, c[0], c[1])), a = !HAVE && A.find((q) => q.zone === id && q.asset_kind === 'stage_structure')
+    let p = s ? [s[0], s[1], 1] : a ? [a.xy[0], a.xy[1], 1] : [z.c[0], z.c[1], 0]
+    for (let t = 0; t < 6 && Object.values(bpos).some((q) => dist(q, p) < 26); t++) p = [p[0] + 22, p[1] + 22, p[2]]
+    bpos[id] = p
+  }
+  const pillPosFor = (occ) => { // greedy: biggest zone first, first free spot around its centroid, else no pill
+    const taken = Object.values(bpos).map((p) => [p[0], p[1]]), out = {}
+    const zs = Object.values(Z).filter((z) => z.p.kind !== 'path' && z.p.kind !== 'beach' && occ[z.p.id] && occ[z.p.id].people / occ[z.p.id].capacity > 0.01 && z.p.area_m2 > 1200).sort((a, b) => b.p.area_m2 - a.p.area_m2)
+    for (const z of zs) for (const [dx, dy] of [[0, 0], [0, 24], [0, -24], [28, 0], [-28, 0], [28, 24], [-28, 24], [28, -24], [-28, -24]]) { const p = [z.c[0] + dx, z.c[1] + dy]; if (taken.every((q) => dist(q, p) > 28)) { out[z.p.id] = p; taken.push(p); break } }
+    return out
+  }
+  const venueB = (() => { const r = Object.values(Z).filter((z) => ['stage', 'food', 'bar', 'leisure', 'plaza', 'gate', 'backstage', 'medical', 'vip', 'sponsor', 'path'].includes(z.p.kind) && z.p.id !== 'zone:gate-camping').flatMap((z) => z.ring); return bbox(r) })()
   const html = (cls, text, x, y, z) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = text; const o = new CSS2DObject(d); o.position.set(x, y, z); scene.add(o); return o }
-  for (const [id, l] of Object.entries(LET)) { const a = A.find((q) => q.zone === id && q.asset_kind === 'stage_structure'), z = Z[id]; const [x, y] = a ? a.xy : [z.c[0], z.c[1] - 10]; html('badge3', l, x, Y + (a ? 30 : 6), y) }
+  for (const [id, l] of Object.entries(LET)) html('badge3', l, bpos[id][0], Y + (bpos[id][2] ? 30 : 8), bpos[id][1])
   for (const [i, a] of ['asset:gate-north-main', 'asset:gate-beach-main'].map(asset).entries()) {
     const g = new THREE.Group(); g.position.set(a.xy[0], Y, a.xy[1]); scene.add(g)
     const pm = new THREE.MeshStandardMaterial({ color: '#E0157A', roughness: 0.4, emissive: '#E0157A', emissiveIntensity: 0.25 })
@@ -478,13 +495,13 @@
   ])
   for (const [id, l] of Object.entries(ob.entities || {})) { const e = l['zone.forecast.occupancy']; if (e?.payload.capacity) occ[id] = e.payload }
   const occColor = (v) => v > 1 ? [new THREE.Color('#FF3B30'), 0.42] : v >= 0.85 ? [new THREE.Color().setRGB(1, (176 - ((v - 0.85) / 0.15) * 60) / 255, 32 / 255, THREE.SRGBColorSpace), 0.42] : [new THREE.Color(night() ? '#ffffff' : '#7B2D6B'), v * 0.2]
-  const occMeshes = [], occPills = []
+  const occMeshes = [], occPills = [], pillPos = pillPosFor(occ)
   for (const z of Object.values(Z)) {
     if (z.p.kind === 'path' || z.p.kind === 'beach') continue
     const o = occ[z.p.id], v = o ? o.people / o.capacity : null; if (v == null) continue
     const m = new THREE.Mesh(slab(z.ring, Y + 0.5, 0.5), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false })); m.userData = { z, v }; m.renderOrder = 3; scene.add(m); occMeshes.push(m)
     if (HAVE) { const ln = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(z.ring.map((p) => new THREE.Vector3(p[0], Y + 1.1, p[1]))), new THREE.LineBasicMaterial({ transparent: true, opacity: 0.4 })); onTheme(() => ln.material.color.set(night() ? '#ffffff' : '#5a1446')); scene.add(ln); m.userData.ln = ln }
-    if (v > 0.01 && z.p.area_m2 > 1200) { const py = LET[z.p.id] ? 30 : 0; const el = html('opill', Math.round(v * 100) + '%', z.c[0], Y + 12, z.c[1] + py); occPills.push(el) }
+    if (pillPos[z.p.id]) { const el = html('opill', Math.round(v * 100) + '%', pillPos[z.p.id][0], Y + 12, pillPos[z.p.id][1]); occPills.push(el) }
   }
   const paintOcc = () => { const on = document.getElementById('occt').checked; for (const m of occMeshes) { const [c, a] = occColor(m.userData.v); m.material.color.copy(c); m.material.opacity = a; m.visible = on; if (m.userData.ln) m.userData.ln.visible = on } occPills.forEach((p) => (p.visible = on, p.element.style.display = on ? '' : 'none')) }
   const rings = []
@@ -521,9 +538,9 @@
   const view = (tx, tz, d, az = 0.0, pol = 0.85) => { controls.target.set(tx, 0, tz); camera.position.set(tx + Math.sin(az) * Math.sin(pol) * d, Math.cos(pol) * d, tz + Math.cos(az) * Math.sin(pol) * d); controls.update() }
   const fit = () => {
     const a = innerWidth / innerHeight, vf = (camera.fov * Math.PI) / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * a), pol = 0.85
-    const w = HAVE ? (X1 - X0) * 0.68 : 1040, dep = (HAVE ? (Z1 - Z0) * 0.8 : 800) * Math.cos(pol) * 1.4 // wide, foreshortened depth
+    const w = HAVE ? (venueB.x1 - venueB.x0) * 1.05 : 1040, dep = (HAVE ? (venueB.y1 - venueB.y0) : 800) * Math.cos(pol) * 1.4 // wide, foreshortened depth
     const d = Math.max(w / 2 / Math.tan(hf / 2), (dep + 160) / 2 / Math.tan(vf / 2)) * 1.0
-    view(cx + 10, cz - 55 + (HAVE ? 110 : 0), d * 1.06, 0, pol)
+    if (HAVE) view((venueB.x0 + venueB.x1) / 2, (venueB.y0 + venueB.y1) / 2 - 25, d * 1.0, 0, pol); else view(cx + 10, cz - 55, d * 1.06, 0, pol)
   }
   const resize = () => { renderer.setSize(innerWidth, innerHeight, false); labelR.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix() }
 
