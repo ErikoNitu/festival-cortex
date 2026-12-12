@@ -50,6 +50,8 @@ export type ToolContext = {
   confirmed: Set<string>;
   /** JID-urile coordonatorilor (pentru anunțuri). */
   organizerJids: Set<string>;
+  /** Echipa (coordonatorii din harta de telefoane): și lor li se pot da task-uri. */
+  team: { id: string; name: string; jid: string }[];
 };
 
 const PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const;
@@ -69,25 +71,27 @@ type Ticket = {
   created_by_you: boolean;
   assigned_to_you: boolean;
 };
-type Volunteer = { id: string; name: string; open_tickets: number };
+type Volunteer = { id: string; name: string; kind: "volunteer" | "organizer"; open_tickets?: number };
 
 declare const festival: {
   /** Volunteers: never pass assignee_id (the ticket goes to the organizers' queue). */
   create_ticket(args: { title: string; description: string; location: string; priority: Priority; assignee_id?: string; deadline?: string }): Promise<Ticket>;
-  /** Organizers only. */
+  /** Organizers only. assignee_id: an id from find_available_volunteers, or simply the person's name ("Matei"). */
   assign_ticket(args: { ticket_id: string; assignee_id: string }): Promise<Ticket>;
   /** Needs the user's "da" to "#<ref> <title>. Confirmi? da/nu" in this turn. */
   mark_done(args: { ticket_id: string; note?: string }): Promise<Ticket>;
   /** Only tickets the user created. Needs the user's "da" to "#<ref> <title>. Confirmi? da/nu" in this turn. */
   cancel_ticket(args: { ticket_id: string }): Promise<Ticket>;
   list_my_tickets(): Promise<Ticket[]>;
-  /** Organizers only, to choose an assignee. location/role are accepted but not filtered on yet. */
+  /** Organizers only, to choose an assignee: volunteers and the other organizers (kind "organizer").
+   *  location/role are accepted but not filtered on yet. */
   find_available_volunteers(args?: { location?: string; role?: string }): Promise<Volunteer[]>;
 };`;
 
 /** Erori cu mesaj pentru model: spune ce să-i răspundă omului, fără să dezvăluie altceva. */
 class Refused extends Error {}
 
+const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 function ticketNumber(ref: unknown, all: Ticket[]): Ticket | undefined {
@@ -119,6 +123,31 @@ export function makeTools(ctx: ToolContext): Fns {
     const t = ticketNumber(ref, await backend.tickets());
     if (!t || !canSee(t)) throw new Refused(`Nu găsesc tichetul ${String(ref ?? '')} printre tichetele tale.`);
     return t;
+  }
+
+  /** Cui i se dă: un coordonator din echipă (`staff:…`, doar mesaj) sau un voluntar (asignat în aplicație). */
+  async function target(id: unknown): Promise<{ org: ToolContext['team'][number] } | { member: Member }> {
+    const raw = String(id ?? '').trim();
+    if (raw && !/^(staff:|vol-|\d+$)/.test(raw)) {
+      // Un nume („Matei”, „Paul Burca”): prenumele ajunge dacă e un singur om cu el.
+      const q = fold(raw);
+      const people = [
+        ...ctx.team.filter((o) => o.jid !== who.jid).map((o) => ({ id: o.id, name: o.name })),
+        ...(await backend.members()).filter((m) => Boolean(m.active)).map((m) => ({ id: `vol-${m.id}`, name: m.name })),
+      ];
+      const exact = people.filter((p) => fold(p.name) === q);
+      const found = exact.length ? exact : people.filter((p) => fold(p.name).split(/\s+/).includes(q) || fold(p.name).startsWith(`${q} `));
+      if (found.length !== 1) {
+        throw new Refused(found.length ? `Sunt mai mulți: ${found.map((p) => p.name).join(', ')}. Întreabă care.` : `Nu găsesc pe nimeni cu numele „${raw}”.`);
+      }
+      return target(found[0].id);
+    }
+    if (raw.startsWith('staff:')) {
+      const org = ctx.team.find((o) => o.id === String(id));
+      if (!org) throw new Refused('Nu există coordonatorul ales. Alege unul din lista oamenilor disponibili.');
+      return { org };
+    }
+    return { member: await volunteer(id) };
   }
 
   async function volunteer(id: unknown): Promise<Member> {
@@ -174,10 +203,15 @@ export function makeTools(ctx: ToolContext): Fns {
       const deadline = /^\d{4}-\d{2}-\d{2}$/.test(str(a.deadline, 10)) ? str(a.deadline, 10) : null;
       const description = `${str(a.description, 2000)}\n\nLocație: ${location}`.trim();
       let to: Member | undefined;
+      let org: ToolContext['team'][number] | undefined;
       if (a.assignee_id !== undefined && a.assignee_id !== null && a.assignee_id !== '') {
         if (!isOrg) throw new Refused('Voluntarii nu pot asigna tichete; tichetul merge la coordonatori.');
-        to = await volunteer(a.assignee_id);
-        await checkForVolunteer({ title, description }, to);
+        const x = await target(a.assignee_id);
+        if ('org' in x) org = x.org;
+        else {
+          to = x.member;
+          await checkForVolunteer({ title, description }, to);
+        }
       }
       const queues = await backend.queues();
       const queue = queues.find((q) => q.kind === 'intake') ?? queues[0];
@@ -194,6 +228,7 @@ export function makeTools(ctx: ToolContext): Fns {
         source: 'whatsapp',
       });
       if (to) await sendTask(t, to);
+      else if (org) await hooks.notify(org.jid, taskText(t));
       else if (!isOrg) {
         const loc = LOCATION.exec(t.description)?.[1] ?? '';
         await hooks.notifyOrganizers(`🆕 #${t.key} ${t.title}\nDe la voluntar: ${who.name} · ${loc} · prioritate ${PRIORITY_RO[t.priority] ?? t.priority}`);
@@ -205,7 +240,13 @@ export function makeTools(ctx: ToolContext): Fns {
       if (!isOrg) throw new Refused('Doar coordonatorii pot asigna tichete.');
       const t = await visible(a.ticket_id);
       if (t.status === 'done' || t.status === 'canceled') throw new Refused(`#${t.key} e deja închis.`);
-      const to = await volunteer(a.assignee_id);
+      const x = await target(a.assignee_id);
+      // Coordonatorii nu sunt membri în aplicația de tichete: primesc taskul pe WhatsApp, fără asignare acolo.
+      if ('org' in x) {
+        await hooks.notify(x.org.jid, taskText(t));
+        return view(t);
+      }
+      const to = x.member;
       await checkForVolunteer(t, to);
       const updated = await backend.update(t.id, { assignee_id: to.id });
       await sendTask(updated, to);
@@ -246,11 +287,13 @@ export function makeTools(ctx: ToolContext): Fns {
 
     async find_available_volunteers() {
       if (!isOrg) throw new Refused('Nu pot oferi informații despre alți voluntari.');
-      return (await backend.members())
+      const volunteers = (await backend.members())
         .filter((m) => Boolean(m.active) && m.whatsapp_jid && parseJidInput(m.whatsapp_jid))
         .sort((x, y) => (x.open_tickets ?? 0) - (y.open_tickets ?? 0))
         .slice(0, 10)
-        .map((m) => ({ id: `vol-${m.id}`, name: m.name, open_tickets: m.open_tickets ?? 0 }));
+        .map((m) => ({ id: `vol-${m.id}`, name: m.name, kind: 'volunteer', open_tickets: m.open_tickets ?? 0 }));
+      const team = ctx.team.filter((o) => o.jid !== who.jid).map((o) => ({ id: o.id, name: o.name, kind: 'organizer' }));
+      return [...volunteers, ...team];
     },
   };
 
