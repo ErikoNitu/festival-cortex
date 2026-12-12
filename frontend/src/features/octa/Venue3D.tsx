@@ -64,7 +64,7 @@ export function Venue3D({ world, readings, marks, people, selected, hovered, onH
       {state === 'failed' && <p className="o3d-note">Vederea 3D nu merge pe acest dispozitiv (WebGL). Harta 2D rămâne.</p>}
       <div className="o3d-marks">
         {marks
-          ?.filter((m) => m.look === 'pin' || m.look === 'count')
+          ?.filter((m) => m.look === 'pin' || m.look === 'count' || m.look === 'dot' || m.look === 'hollow')
           .map((m) => (
             // placed each frame by the scene from data-at (plan metres); the pin's tip is at (0,0)
             <svg
@@ -78,7 +78,14 @@ export function Venue3D({ world, readings, marks, people, selected, hovered, onH
               onPointerLeave={() => onHover(null)}
               onClick={() => onSelect(m.id)}
             >
-              {m.look === 'pin' ? <Pin m={m} /> : <CountBubble m={m} />}
+              {m.look === 'pin' ? (
+                <Pin m={m} />
+              ) : m.look === 'count' ? (
+                <CountBubble m={m} />
+              ) : (
+                // a person (volunteer, staff): filled when free, a ring when not
+                <circle className={`hit o3d-person ${m.look}`} r={3.5} />
+              )}
               {m.label && <title>{m.label}</title>}
             </svg>
           ))}
