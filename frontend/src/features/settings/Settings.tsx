@@ -278,7 +278,7 @@ function PersonasTab() {
               <span className="t">{p.name}</span>
               <span className="c">
                 {p.note}
-                {!p.authorised && <span className="on-paper-needs"> · needs written permission before it can be used</span>}
+                {!p.authorised && <> · <span className="on-paper-needs">needs written permission before it can be used</span></>}
               </span>
             </span>
             <input type="checkbox" style={{ width: 22, height: 22 }} checked={p.enabled} disabled={!p.authorised} onChange={(e) => set(p.id, e.target.checked)} aria-label={`${p.name} on`} />

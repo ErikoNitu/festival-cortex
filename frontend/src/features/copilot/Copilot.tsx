@@ -71,7 +71,7 @@ export function Copilot() {
           <p style={{ margin: '4px 0 0', color: 'var(--on-ink-2)' }}>Answers come from what is happening right now. Cortex can also hand out work, but only after you confirm.</p>
         )}
         {turns.map((t) =>
-          t.kind === 'q' ? <div key={t.id} className="q">{t.text}</div> : t.kind === 'error' ? <p key={t.id} role="alert" style={{ color: 'var(--signal)', margin: 0 }}>{t.text}</p> : <Answer key={t.id} turn={t} />,
+          t.kind === 'q' ? <div key={t.id} className="q">{t.text}</div> : t.kind === 'error' ? <p key={t.id} role="alert" style={{ color: 'var(--ink)', fontWeight: 650, margin: 0 }}>{t.text}</p> : <Answer key={t.id} turn={t} />,
         )}
         {busy && <p className="thinking" style={{ margin: 0 }}>Looking through incidents, tasks and people…</p>}
         {!busy && (

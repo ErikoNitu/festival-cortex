@@ -113,8 +113,8 @@ function Track({ p }: { p: Project }) {
         <button className="link" onClick={() => open({ type: 'project', id: p.id })}><span className="sign">{p.name}</span></button>
         <span className="muted num">
           {s.done}/{s.total} done · {lookup.person(d, p.ownerId)?.name} · deadline {until(p.deadline, now)}
-          {s.status === 'delayed' && <span className="on-paper-needs"> · behind</span>}
-          {s.status === 'at_risk' && <span className="on-paper-needs"> · at risk</span>}
+          {s.status === 'delayed' && <> · <span className="on-paper-needs">behind</span></>}
+          {s.status === 'at_risk' && <> · <span className="on-paper-needs">at risk</span></>}
         </span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} style={{ maxWidth: W }} role="group" aria-label={`Tasks in ${p.name}, in the order they can happen`}>
@@ -137,7 +137,10 @@ function Track({ p }: { p: Project }) {
               {t.status === 'done' ? (
                 <circle cx={x} cy={y} r="8" fill="var(--ink)" />
               ) : (
-                <circle cx={x} cy={y} r="8" fill="var(--paper)" stroke={late ? 'var(--signal)' : 'var(--ink)'} strokeWidth={t.status === 'pending' ? 1.5 : 3.5} />
+                <>
+                  <circle cx={x} cy={y} r="8" fill="var(--paper)" stroke="var(--ink)" strokeWidth={t.status === 'pending' ? 1.5 : 3.5} />
+                  {late && <circle cx={x} cy={y} r="12.5" fill="none" stroke="var(--ink)" strokeWidth="1.2" strokeDasharray="2.5 2" />}
+                </>
               )}
               <text x={x - 8} y={y + 30} style={t.status === 'done' ? { fill: 'var(--ink-2)' } : undefined}>{short(t.title)}</text>
               <text x={x - 8} y={y + 48} className={late ? 'lbl-late' : ''} style={late ? undefined : { fill: 'var(--ink-2)' }}>

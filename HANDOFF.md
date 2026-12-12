@@ -226,7 +226,7 @@ POST /app/session    { guestId }    →  AppHome
   - `time`: big clock digits, for a moment.
   - `status`: `{ text, done }` follows a live record. "Received → Team on it → Fixed" for a report; "Asked → On it → Done" for a request.
   - `source`: **required on every answer.** Where it comes from and when, e.g. `INC-2043, 21:14` or `Festival rules, updated 2 Jul`.
-  - `ink`: `blue | yellow | white | signal`. **`signal` (the orange) means "act now / a person is needed": emergencies only.** Use it for nothing else, or it stops meaning anything.
+  - `ink`: `blue | yellow | white | signal`. The names are kept for compatibility; the app draws them in the festival's palette: `yellow` green (the persona, answers, "for you"), `blue` white, `white` dark, `signal` white with hazard stripes and a pulse. **`signal` means "act now / a person is needed": emergencies only.** Use it for nothing else, or it stops meaning anything.
   - `actions`: see [§4.3](#43-actions-offered-on-an-answer).
 - **`AppAnswer`.** The `question`, a `sticker` (or a `fallback` when Cortex cannot answer) and a `source`.
 - **`AppGuide`.** Everything the modules need, already filtered for this guest:
@@ -279,7 +279,7 @@ Today's stand-in is deterministic (`mock/concierge.ts`), and the AI version shou
 | From the app | Becomes | Notes |
 |---|---|---|
 | `report` (problem on a place, from the 2D or 3D map) | An `Incident` with `source: 'app'`, or one more entry in `publicReports` of an open incident nearby (correlation, §2.5) | Classify and route as for WhatsApp. The console counts `reporterIds` + `publicReports` as "N reports". |
-| Safety alert action | An incident at **critical**, category medical or crowd & safety | Skip the queue; this is the orange path. |
+| Safety alert action | An incident at **critical**, category medical or crowd & safety | Skip the queue; this is the urgent path (white, hazard stripes, pulse). |
 | `request` (artist, partner, supplier) | A `Task` with `requestedBy` set, in the department `kindId` maps to | Shows in the console under Requests; status flows back to the portal. |
 | `requestAssistance` | A WhatsApp message to a person who goes to the guest's place, with the need | The mock sends it to whoever is on shift at the info point; route it to the access team when you have one. |
 | `reportLost` | A lost item record; the info point is told on WhatsApp | If something similar was handed in, the answer offers it with an "It's mine" action (`claim:<itemId>`). |

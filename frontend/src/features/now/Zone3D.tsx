@@ -72,8 +72,8 @@ export interface Zone3DProps {
   onUnavailable?: () => void
 }
 
-const INK = '#1d2433'
-const SIGNAL = '#ff4f1a'
+const INK = '#ffffff'
+const SIGNAL = '#ffffff'
 const FOV = 30
 const ENTER_MS = 1600
 const EXIT_MS = 1150
@@ -305,7 +305,7 @@ function createWorld(host: HTMLDivElement, live: { current: Zone3DProps }) {
   const look = createLook({ renderer, scene, camera, hemi, sun, rim })
 
   // The island's shadow on the paper far below.
-  const floorMat = new THREE.ShadowMaterial({ opacity: 0, color: 0x1d2433 })
+  const floorMat = new THREE.ShadowMaterial({ opacity: 0, color: 0x000000 })
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), floorMat)
   floor.rotation.x = -Math.PI / 2
   floor.receiveShadow = true

@@ -156,7 +156,7 @@ function ShiftLine({ scope, onOpen }: { scope: string[] | null; onOpen: () => vo
     <div className="now-stats" style={{ position: 'fixed', top: 'calc(var(--top-h) + 16px)', left: 28, zIndex: 10, maxWidth: 480, padding: '4px 8px', marginLeft: -8 }}>
       <p className="num" style={{ margin: 0, fontSize: 15 }}>
         <strong>{s.open} open</strong>
-        {s.critical ? <span className="on-paper-needs">, {s.critical} critical</span> : null}
+        {s.critical ? <>, <span className="on-paper-needs">{s.critical} critical</span></> : null}
         <span className="muted"> · {s.resolved} closed today · {duration(s.avgResponse)} to respond · {duration(s.avgResolution)} to fix</span>
       </p>
       <button className="textbtn small" style={{ marginTop: 6 }} onClick={onOpen}>Shift report</button>

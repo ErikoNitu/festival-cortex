@@ -10,7 +10,7 @@ export function Start() {
         <div className="wordmark">
           <CortexMark size={20} /> Cortex
         </div>
-        <h1 className="display">Thousands of people. One operational brain.</h1>
+        <h1 className="display">Thousands of people. One operational <em className="hi">brain.</em></h1>
         <p className="lead start-lead">Fans, parents, artists, partners, suppliers and the people running the festival, connected through one brain that knows what is happening right now.</p>
         <nav className="start-ways" aria-label="Ways in">
           <Link className="start-way" to="/sign-in/console">

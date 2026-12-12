@@ -74,7 +74,7 @@ export function TaskSheet({ id }: { id: string }) {
             {deps.map((x) => (
               <div key={x.id}>
                 <Ref r={{ type: 'task', id: x.id }} />{' '}
-                <span className={x.status !== 'done' && x.dueAt && x.dueAt < now ? 'on-paper-needs small' : 'muted small'}>· {x.status === 'done' ? 'done' : x.dueAt && x.dueAt < now ? until(x.dueAt, now) : taskPhrase(d, x)}</span>
+                <span className="muted small">· </span><span className={x.status !== 'done' && x.dueAt && x.dueAt < now ? 'on-paper-needs small' : 'muted small'}>{x.status === 'done' ? 'done' : x.dueAt && x.dueAt < now ? until(x.dueAt, now) : taskPhrase(d, x)}</span>
               </div>
             ))}
             {holds.length > 0 && <div className="muted small" style={{ marginTop: 6 }}>Holding up</div>}
@@ -127,7 +127,7 @@ export function ProjectSheet({ id }: { id: string }) {
           {p.milestones.map((m) => (
             <li key={m.id}>
               <time>{clock(m.dueAt)}</time>
-              <span>{m.name}{m.done ? <span className="muted"> · done</span> : m.dueAt < now ? <span className="on-paper-needs"> · {until(m.dueAt, now)}</span> : null}</span>
+              <span>{m.name}{m.done ? <span className="muted"> · done</span> : m.dueAt < now ? <> · <span className="on-paper-needs">{until(m.dueAt, now)}</span></> : null}</span>
             </li>
           ))}
         </ol>

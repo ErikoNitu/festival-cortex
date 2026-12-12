@@ -7,8 +7,8 @@ import * as THREE from 'three'
 
 export const GROUPS = ['Fans', 'Parents', 'Artists', 'Partners', 'Suppliers', 'Staff'] as const
 
-const INK = new THREE.Color('#1D2433')
-const SIGNAL = new THREE.Color('#FF4F1A')
+const INK = new THREE.Color('#FFFFFF')
+const SIGNAL = new THREE.Color('#FFFFFF')
 const N = 5200
 /** Where reports end up: the front of the brain, on top. */
 const DECIDE = new THREE.Vector3(1.02, 0.5, 0)
