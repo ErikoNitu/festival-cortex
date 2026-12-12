@@ -616,6 +616,10 @@ def selfcheck(gj, zones, sponsors, geo):
         )
         for lon, lat in pts:
             assert dist_m((lon, lat), (LON0, LAT0)) < 2000, f"{f['properties']['id']} outside 2 km box"
+    cov = venue_coverage(gj)
+    assert cov >= 0.70, f"zones cover only {cov:.0%} of the venue polygon"
+    big = sorted((p["capacity"], k) for k, p in props.items() if p.get("kind") == "stage")
+    assert big[-1][1] == "zone:main-stage" and big[-1][0] >= 1.5 * big[-2][0], "main stage must dominate"
     # walking graph connected
     n = len(gj["walk_graph"]["nodes"])
     adj = [[] for _ in range(n)]
@@ -649,12 +653,34 @@ def selfcheck(gj, zones, sponsors, geo):
     assert len(props) == len(gj["features"]), "duplicate ids"
 
 
+def venue_coverage(gj):
+    """Share of the OSM venue polygon (8 m grid samples) lying inside at least one zone polygon."""
+    rings = [
+        f["geometry"]["coordinates"][0]
+        for f in gj["features"]
+        if f["geometry"]["type"] == "Polygon"
+        and f["properties"]["kind"] not in ("sponsor", "parking", "camping", "beach", "transport")
+    ]
+    outline = json.loads((MAP / "osm" / "nibiru-venue.json").read_text())["elements"]
+    outline = [(q["lon"], q["lat"]) for e in outline if e["id"] == 1366545872 for q in e["geometry"]]
+    xs, ys = [q[0] for q in outline], [q[1] for q in outline]
+    tot = hit = 0
+    for i in range(int((max(xs) - min(xs)) * KX / 8)):
+        for j in range(int((max(ys) - min(ys)) * KY / 8)):
+            pt = (min(xs) + i * 8 / KX, min(ys) + j * 8 / KY)
+            if in_poly(pt, outline):
+                tot += 1
+                hit += any(in_poly(pt, r) for r in rings)
+    return hit / tot
+
+
 def summary(gj, geo):
     props = [f["properties"] for f in gj["features"]]
     print(
         "georef: m/px %.3f, residuals (m): %s, rms %.1f m"
         % (geo.m_per_px, ", ".join("%s %.1f" % r for r in geo.residuals), geo.rms)
     )
+    print("venue coverage by zones: %.0f%%" % (100 * venue_coverage(gj)))
     print("\nzone                      area_m2  usable_m2  capacity")
     for p in props:
         if p["kind"] != "asset":
