@@ -233,6 +233,7 @@ if (config.alertJid && config.ticketsToken) {
 // ── Twin ─────────────────────────────────────────────────────────────────────────────
 const twin = config.twinUrl ? new TwinClient(config.twinUrl) : undefined;
 let phones = Phones.load(config.phonesFile);
+if (phones.error) log.error({ err: phones.error }, 'harta de telefoane nu se poate citi: nimeni nu primește task-uri');
 // Task-urile trimise: mesajul WhatsApp -> task, și ultimul task al fiecărui om (pentru răspunsuri fără reply).
 const taskByMsg = new Map<string, string>();
 const lastTask = new Map<string, { task: string; at: number }>();
@@ -306,7 +307,8 @@ if (twin) {
   // Harta de telefoane se poate schimba fără restart.
   fs.watchFile(config.phonesFile, { interval: 10_000 }, () => {
     phones = Phones.load(config.phonesFile);
-    log.info({ people: phones.byStaff.size }, 'harta de telefoane reîncărcată');
+    if (phones.error) log.error({ err: phones.error }, 'harta de telefoane nu se poate citi');
+    else log.info({ people: phones.byStaff.size }, 'harta de telefoane reîncărcată');
   });
   twin.subscribe(['task.assigned', 'outbound.message'], (e) => void safe('twin event', onTwinEvent)(e), (up, err) =>
     up ? log.info('twin: abonat la task-uri') : log.warn({ err }, 'twin: conexiune pierdută, reîncerc'));
