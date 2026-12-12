@@ -37,6 +37,7 @@ test('decide: numit > mic și clar la voluntarul liber > critic/neclar la coordo
 function fake() {
   const created: Record<string, unknown>[] = [];
   const sent: { jid: string; text: string }[] = [];
+  const delivered: number[] = [];
   const backend: Backend = {
     tickets: async () => [],
     members: async () => MEMBERS,
@@ -52,8 +53,9 @@ function fake() {
     notify: async (jid: string, text: string) => void sent.push({ jid, text }),
     coordinators: (area: string) => (area === 'urgenta' ? [ORGS[1].jid] : ORGS.map((o) => o.jid)),
     organizers: ORGS,
+    delivered: (id: number) => void delivered.push(id),
   };
-  return { created, sent, deps };
+  return { created, sent, delivered, deps };
 }
 const FROM = { name: 'Alex', jid: SENDER[0], ids: SENDER };
 
@@ -66,6 +68,7 @@ test('dispatch: task mic -> asignat voluntarului, care primește doar sarcina', 
   assert.equal(f.created[0].reporter_jid, SENDER[0]);
   assert.match(String(f.created[0].description), /Locație: Poarta 2$/);
   assert.equal(f.sent.length, 1);
+  assert.deepEqual(f.delivered, [12]);
   assert.equal(f.sent[0].jid, '40700000002@s.whatsapp.net');
   assert.match(f.sent[0].text, /Sarcină nouă de la coordonator/);
   assert.doesNotMatch(f.sent[0].text, /Alex/);
