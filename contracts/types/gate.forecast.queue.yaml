@@ -1,0 +1,27 @@
+type: gate.forecast.queue
+version: 1
+owner: twin
+entity_kind: asset
+description: Coada prognozată la o poartă, pe oră, din curba de sosiri și debitul benzilor (asset:gate-*).
+payload:
+  arrivals_per_hour:
+    type: number
+    min: 0
+    required: true
+  capacity_per_hour:
+    type: number
+    min: 0
+    required: true
+  queue_people:
+    type: number
+    min: 0
+    required: true
+  wait_min:
+    type: number
+    min: 0
+    required: true
+display:
+  layer: points
+  value: wait_min
+  scale: green-red
+  unit: min

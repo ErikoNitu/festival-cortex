@@ -78,6 +78,7 @@ octa/
 | `task` | `task:01JF...` (ULID) | creat la asignare |
 | `item` | `item:fences`, `item:toilets`, `item:generators` | `models/` |
 | `doc` | `doc:procedures/medical` | `knowledge/` |
+| `asset` | `asset:gate-north-1`, `asset:toilets-07`, `asset:cctv-042` | `data/map/festival.geojson` (porți, toalete, baruri, generatoare, garduri, camere...) |
 
 O zonă are în GeoJSON cel puțin: `id`, `kind` (`stage`, `gate`, `food`, `camping`, `medical`, `sponsor`, `backstage`, `path`), `name`, `capacity`.
 
@@ -149,7 +150,7 @@ Plus un exemplu valid în `contracts/examples/<type>.json`. Twin-ul expune regis
 | `task.assigned` | frontend | `task:*` | `assignee, incident?, text, due?` |
 | `task.acknowledged` | brain | `task:*` | `by, eta_min?, accepted` |
 | `zone.occupancy` | twin | `zone:*` | `people, capacity` (scenario `live`) |
-| `zone.forecast.occupancy` | twin | `zone:*` | `people, capacity, p10, p90` |
+| `zone.forecast.occupancy` | twin | `zone:*` | `people, capacity, p10, p90, density?` |
 | `attendance.forecast` | models | `festival:bp2027` | `days[{date, people, p10, p90}]` |
 | `sales.forecast` | models | `festival:bp2027` | `curve[{date, sold, p10, p90}], revenue_eur` |
 | `zone.power` | models | `zone:*` | `kw, p90_kw` |
@@ -159,6 +160,7 @@ Plus un exemplu valid în `contracts/examples/<type>.json`. Twin-ul expune regis
 | `procurement.recommendation` | models | `item:*` | `quantity, order_by, cost_now_eur, cost_late_eur, rationale` |
 | `scenario.completed` | models | `festival:bp2027` | `scenario, summary` |
 | `knowledge.updated` | brain | `doc:*` | `path, summary` |
+| `gate.forecast.queue` | twin | `asset:gate-*` | `arrivals_per_hour, capacity_per_hour, queue_people, wait_min` |
 
 Lanțul unui scenariu what-if: frontend `POST models/scenarios/sales` → models publică `attendance.forecast` și `sales.forecast` cu `scenario=scn-...` → twin rulează simularea de flux și publică `zone.forecast.occupancy` → models calculează straturile derivate (`zone.power`, `zone.risk`, `procurement.recommendation`...) → models publică `scenario.completed` → frontend citește straturile din twin.
 
