@@ -36,6 +36,7 @@ function PersonPicker({ departmentId, zoneId, value, onChange }: { departmentId:
               </span>
               <span className="small muted">
                 {p.availability === 'on_shift' ? (here ? 'In the zone' : lookup.zone(d, p.zoneId)?.name ?? 'On shift') : cap(p.availability)}
+                {p.id.startsWith('staff:') && ' · reached on real WhatsApp'}
               </span>
             </span>
             <span className={`small num ${load >= 3 ? 'on-paper-needs' : 'muted'}`}>{load ? `${load} open` : 'free'}</span>

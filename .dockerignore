@@ -1,0 +1,8 @@
+# Contextul de build al twin-ului e rădăcina repo-ului: trimitem doar ce copiază Dockerfile-ul.
+*
+!contracts/
+!data/
+!twin/
+**/__pycache__
+**/*.egg-info
+data/twin.db*

@@ -90,6 +90,6 @@ export function createHttpApi(baseUrl: string, wsUrl: string): CortexApi {
       addPerson: (guestId, name, role) => call('POST', '/app/people', { guestId, name, role }),
       message: (guestId, text) => call('POST', '/app/messages', { guestId, text }),
     },
-    simulation: { runScenario() {}, setAmbient() {}, injectInbound() {}, reset() {}, setVenue() {} },
+    simulation: { runScenario() {}, setAmbient() {}, injectInbound() {}, addPeople() {}, reset() {}, setVenue() {} },
   }
 }

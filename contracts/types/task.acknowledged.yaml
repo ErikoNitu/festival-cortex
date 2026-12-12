@@ -1,0 +1,15 @@
+type: task.acknowledged
+version: 1
+owner: gateway
+entity_kind: task
+description: Raspunsul persoanei la un task (OK, ETA sau refuz). Il publica SeiiBot cand omul raspunde pe WhatsApp (nu exista brain, vezi docs/handoff-integrare.md D3).
+payload:
+  by:
+    type: string
+    required: true
+  accepted:
+    type: boolean
+    required: true
+  eta_min:
+    type: integer
+    min: 0
