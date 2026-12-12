@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 import re
 import threading
 from pathlib import Path
@@ -30,7 +31,9 @@ import numpy as np
 
 from .config import ARTIFACTS_DIR, SEED
 
-CORRECTIONS_PATH = ARTIFACTS_DIR / "sizing_corrections.json"
+# Learned corrections must survive redeploys: in the container this points into the volume.
+CORRECTIONS_PATH = Path(os.environ.get("OCTA_CORRECTIONS",
+                                       ARTIFACTS_DIR / "sizing_corrections.json"))
 ETA = 0.7  # < 1: smooths edition-to-edition noise
 M_MIN, M_MAX = 0.5, 3.0
 

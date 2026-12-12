@@ -94,6 +94,7 @@ Coeficienții sunt învățați din istoric de `calibrate.py` și salvați în `
 | `weather.py` | (intrare) | climatologie orară pentru 2027 |
 | `procurement.py` | `procurement.recommendation` | dimensionare din vârful p90 (1 m de gard la 43 de oameni peste 80% din capacitate, minus barierele deja în plan, 1 toaletă la 100 de oameni, generatoare din kW de vârf, pază, ambulanțe); newsvendor cu informație care se îmbunătățește (σ scade spre festival, prețul urcă, timp minim de livrare, preț de urgență în ultima săptămână) |
 | `consumables.py` | (în procurement) | cabluri de alimentare, prelungitoare, fibră optică, cabluri de semnal, bride de plastic și metalice, dimensionate din planul hărții (generatoare și tablouri cu zonele pe care le alimentează, standuri, baruri, camere, ecrane, porți, POS) + pierderi zilnice în cele 5 zile |
+| `consumables.py` → kituri | (în procurement) | `kit_by_zone` (kitul de pregătit pe fiecare zonă) și `by_type` pentru cabluri (63A pe scene, backstage și VIP; 32A pe celelalte alimentări; 16A pe tururile finale), adunate la cantitatea recomandată |
 | `budget.py` | `budget.proposal` | liniile de buget pe departament pentru aprobarea directorului general: cost la timp, rezervă până la p90, „aprobă până pe”, cost dacă se aprobă târziu (defalcat) |
 | `staffing.py`, `field_risk.py` | `zone.staffing`, `zone.risk` | personal pe zone și ore; risc ajustat din tichetele închise (vezi mai jos) |
 | `occupancy_fallback.py` | (intrare) | ocupare pe zone din profilurile istorice, folosită doar până răspunde twin-ul |
@@ -195,6 +196,26 @@ text**, care trec prin exact același pipeline ca tichetele reale. Rezultatul e 
 Factorii învățați ajung lângă cei ascunși (prelungitoare 1.51 față de 1.5, bride 1.56 față de 1.6,
 cabluri 1.31 față de 1.35). Surplusul crește puțin, prin marja de siguranță, dar risipa totală
 (urgență + surplus) scade de la 134k la 51k EUR.
+
+### Demo în 30 de secunde (`make demo-learning`)
+```bash
+make -C models demo-learning                                              # local
+make -C models demo-learning URL=https://mountainthankyou.alexmicu.site/models   # producție
+```
+Scriptul trimite 6 tichete închise, de exemplu „s-au terminat prelungitoarele la food court 2, mai
+trebuie 120” sau „lipsesc 2500 m de cablu”. Apoi rulează învățarea de după eveniment și arată
+recomandarea înainte și după: prelungitoarele trec de la 745 la 880 de bucăți (×1.18), iar motivul
+spune de ce. La final șterge tichetele demo și restaurează corecțiile de dinainte
+(`DELETE /feedback/demo`, `PUT /learning`).
+
+### Tichetele din aplicația de tichete ajung singure
+Aplicația de tichete (`app/octa.py`) publică deja fiecare tichet în twin ca `incident.reported`,
+cu textul, și fiecare tichet închis ca `incident.updated{status: resolved}`. Models ascultă aceste
+evenimente pe WS, deci nu are nevoie de cont în aplicația de tichete. Zona (care vine `unknown`)
+se ghicește din text. Dacă models a fost oprit când s-a raportat un incident, raportul se recuperează
+din `GET /state` al twin-ului. La pornire, incidentele rezolvate între timp se citesc din
+`/state/batch` (backfill). Corecțiile învățate stau în volum (`OCTA_CORRECTIONS`), deci
+supraviețuiesc deploy-urilor.
 
 ## Rulare în Docker
 

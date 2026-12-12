@@ -1,7 +1,7 @@
 // Înainte: "what if". Run a scenario, then read what it changes: money, crowds per zone and hour,
 // what to buy and by when, power. Everything comes from models (via the twin's layers).
 import { useEffect, useMemo, useState } from 'react'
-import { models, twin, type Campaign, type Envelope, type ScenarioSummary } from './api'
+import { models, twin, type Campaign, type Envelope, type Learning, type ScenarioSummary } from './api'
 import type { Layer } from './layers'
 import { setRoute, type OctaRoute } from './route'
 import { loadScenarios, toast, useOcta } from './store'
@@ -85,6 +85,7 @@ export function PlanBoard({
           ['scenarii', 'Scenarii'],
           ['vanzari', 'Vânzări'],
           ['achizitii', 'Achiziții'],
+          ['buget', 'Buget'],
           ['energie', 'Energie'],
         ]}
       />
@@ -105,6 +106,7 @@ export function PlanBoard({
       {tab === 'scenarii' && <Scenarios route={route} />}
       {tab === 'vanzari' && <Sales route={route} />}
       {tab === 'achizitii' && <Procurement route={route} hovered={hovered} onHover={onHover} />}
+      {tab === 'buget' && <Budget route={route} />}
       {tab === 'energie' && <Energy world={world} route={route} hovered={hovered} onHover={onHover} />}
     </>
   )
@@ -471,9 +473,10 @@ function Procurement({ route, hovered, onHover }: { route: OctaRoute; hovered?: 
       </div>
       <ul className="olist">
         {sorted.map((e) => {
-          const p = e.payload as { quantity: number; unit?: string; quantity_p90?: number; order_by?: string; cost_now_eur?: number; cost_late_eur?: number; savings_eur?: number; rationale?: string }
+          const p = e.payload as { quantity: number; unit?: string; quantity_p90?: number; order_by?: string; cost_now_eur?: number; cost_late_eur?: number; savings_eur?: number; rationale?: string; label?: string }
           const days = p.order_by ? Math.ceil((Date.parse(p.order_by) - Date.now()) / 86400000) : null
-          const name = NAME[e.entity] ?? e.entity.replace('item:', '').replace(/-/g, ' ')
+          const label = p.label ? unmangle(p.label) : ''
+          const name = NAME[e.entity] ?? (label ? label[0].toUpperCase() + label.slice(1) : e.entity.replace('item:', '').replace(/-/g, ' '))
           return (
             <Row
               key={e.entity}
@@ -511,6 +514,131 @@ function Procurement({ route, hovered, onHover }: { route: OctaRoute; hovered?: 
           )
         })}
       </ul>
+    </div>
+  )
+}
+
+// ---------- Buget: the pre-event budget the general director approves ----------
+type BudgetLine = {
+  item: string
+  label?: string
+  department: string
+  quantity: number
+  unit?: string
+  cost_eur: number
+  contingency_eur: number
+  approve_by: string
+  cost_if_late_eur: number
+  savings_eur: number
+  loss_breakdown?: Record<string, number>
+}
+type BudgetPayload = {
+  lines: BudgetLine[]
+  by_department: Record<string, { cost_eur: number; contingency_eur: number; savings_eur: number; lines: number }>
+  total_eur: number
+  contingency_eur: number
+  total_if_late_eur: number
+  savings_eur: number
+}
+const LOSS: Record<string, string> = {
+  base_price_eur: 'preț normal',
+  rush_price_eur: 'suprapreț de urgență',
+  rush_logistics_eur: 'transport urgent',
+  stockout_risk_eur: 'risc de stoc epuizat',
+  flat_staffing_eur: 'personal fix la vârf',
+}
+const noop = () => {}
+const ITEM_NAME: Record<string, string> = { 'item:security-crews': 'echipe de pază', 'staff:shifts': 'personal pe ture' }
+function Budget({ route }: { route: OctaRoute }) {
+  const up = useOcta((s) => s.modelsUp)
+  const [b, setB] = useState<BudgetPayload | null | undefined>(undefined)
+  const [learn, setLearn] = useState<Learning | null>(null)
+  useEffect(() => {
+    twin
+      .state('festival:bp2027', route.scenario)
+      .then((s) => setB((s.layers['budget.proposal']?.payload as BudgetPayload | undefined) ?? null))
+      .catch(() => setB(null))
+    models.learning().then(setLearn).catch(() => setLearn(null))
+  }, [route.scenario])
+  if (b === null)
+    return up === false ? (
+      <ModelsDown />
+    ) : (
+      <div className="oempty">
+        <b>Nicio propunere de buget încă</b>
+        <p>Modelele o calculează odată cu achizițiile, pentru fiecare scenariu.</p>
+      </div>
+    )
+  if (!b) return null
+  const n = (v?: number) => Math.round(v ?? 0).toLocaleString('ro-RO')
+  const depts = Object.entries(b.by_department).sort((x, y) => y[1].cost_eur - x[1].cost_eur)
+  const corrected = Object.entries(learn?.factors ?? {}).filter(([, f]) => Math.abs(f - 1) >= 0.02)
+  return (
+    <div className="oscroll">
+      <Section title="Propunere de buget pre-event">
+        <p className="orow-detail">
+          <b className="num">{eur(b.total_eur)}</b> dacă se aprobă la timp (plus rezervă <span className="num">{eur(b.contingency_eur)}</span>) față de{' '}
+          <b className="num">{eur(b.total_if_late_eur)}</b> dacă totul se decide în ultimul moment: <b className="num">{eur(b.savings_eur)}</b> economie.
+        </p>
+      </Section>
+      <Section title="Pe departamente">
+        <ul className="olist">
+          {depts.map(([d, v]) => (
+            <Row key={d} id={`dept:${d}`} sel={false} hov={false} onHover={noop} onOpen={noop} title={<>{d[0].toUpperCase() + d.slice(1)}</>} meta={<span className="num">{eur(v.cost_eur)} · economie {eur(v.savings_eur)}</span>} side={<span className="num">{v.lines} linii</span>} />
+          ))}
+        </ul>
+      </Section>
+      <Section title="Linii de aprobat, după termen">
+        <ul className="olist">
+          {b.lines.map((l) => {
+            const name = ITEM_NAME[l.item] ?? (l.label ? unmangle(l.label) : l.item)
+            const sel = route.sel === `budget:${l.item}`
+            return (
+              <Row
+                key={l.item}
+                id={`budget:${l.item}`}
+                sel={sel}
+                hov={false}
+                onHover={noop}
+                onOpen={() => setRoute({ sel: sel ? '' : `budget:${l.item}` })}
+                title={
+                  <>
+                    {name[0].toUpperCase() + name.slice(1)} · <span className="num">{n(l.quantity)}</span> {l.unit}
+                  </>
+                }
+                meta={
+                  <span className="num">
+                    {eur(l.cost_eur)} la timp · {eur(l.cost_if_late_eur)} târziu
+                  </span>
+                }
+                side={
+                  <span className="odue num">
+                    <b>{new Date(l.approve_by).toLocaleDateString('ro-RO', { day: 'numeric', month: 'long', timeZone: 'UTC' })}</b>
+                    <small>aprobă până pe</small>
+                  </span>
+                }
+              >
+                <p className="orow-detail">
+                  {l.department}: dacă se aprobă târziu,{' '}
+                  {Object.entries(l.loss_breakdown ?? {})
+                    .filter(([, v]) => v > 0)
+                    .map(([k, v]) => `${LOSS[k] ?? k} ${eur(v)}`)
+                    .join(' + ')}
+                  . Rezervă până la p90: {eur(l.contingency_eur)}.
+                </p>
+              </Row>
+            )
+          })}
+        </ul>
+      </Section>
+      <Section title="Învățat din tichetele de lipsă">
+        <p className="orow-detail">
+          {corrected.length
+            ? 'Corecții aplicate la ediția asta: ' + corrected.map(([i, f]) => `${i.replace('item:', '').replace(/-/g, ' ')} ×${f.toFixed(2)}`).join(', ') + '.'
+            : 'Încă nicio corecție: după festival, tichetele de tip „s-au terminat prelungitoarele” măresc cantitățile pentru ediția următoare.'}
+        </p>
+        <img src="/models/learning.png" alt="Pe o lume simulată: cheltuielile de urgență și tichetele de lipsă scad ediție după ediție" style={{ width: '100%', borderRadius: 6 }} />
+      </Section>
     </div>
   )
 }

@@ -2,7 +2,7 @@
 UV ?= uv
 RUN = $(UV) run --python 3.12
 
-.PHONY: sync seed seed-quick train backtest serve test lint
+.PHONY: sync seed seed-quick train backtest serve test lint demo-learning
 
 sync:
 	$(UV) sync --python 3.12
@@ -27,3 +27,7 @@ test:
 
 lint:
 	$(RUN) ruff check octa_models tests
+
+URL ?= http://localhost:8001
+demo-learning:        ## tichete de lipsă -> învățare după eveniment -> recomandare corectată
+	$(RUN) python -m octa_models.demo_learning --url $(URL)

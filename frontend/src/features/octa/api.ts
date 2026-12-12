@@ -152,7 +152,13 @@ export const twin = {
   simStop: () => post<{ running: boolean }>('/twin/sim/stop', {}),
 }
 
+export interface Learning {
+  factors: Record<string, number>
+  history: { edition: number | string; at: string; evidence: Record<string, { shortage: number; overstock: number; shortage_tickets: number; overstock_tickets: number }> }[]
+}
+
 export const models = {
+  learning: () => get<Learning>('/models/learning'),
   health: () => get<{ status: string; error?: string | null; baseline?: string | null }>('/models/health'),
   list: () => get<ScenarioSummary[]>('/models/scenarios'),
   get: (id: string) => get<ScenarioSummary>(`/models/scenarios/${encodeURIComponent(id)}`),
