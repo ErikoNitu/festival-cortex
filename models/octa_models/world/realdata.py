@@ -19,6 +19,7 @@ Usage: python -m octa_models.world.realdata --lyon DIR --juelich DIR [--device c
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 from pathlib import Path
 
@@ -40,7 +41,7 @@ def read_traj(path: Path, cols: dict[str, int], unit: float) -> np.ndarray:
 def density_speed(traj: np.ndarray, fps: float, device: str, every_s: float = 0.5, dt_s: float = 0.5):
     """Per person and sampled frame: (local density p/m2, speed m/s). kNN density on the GPU."""
     ids, frames = traj[:, 0].astype(np.int64), traj[:, 1].astype(np.int64)
-    step, lag = max(int(round(fps * every_s)), 1), max(int(round(fps * dt_s)), 1)
+    step, lag = max(round(fps * every_s), 1), max(round(fps * dt_s), 1)
     # index (id, frame) -> position, to difference positions over +-lag frames
     key = ids * 10_000_000 + frames
     order = np.argsort(key)
@@ -76,7 +77,7 @@ def fit_weidmann(rho: np.ndarray, v: np.ndarray, device: str) -> dict:
     """v(rho) = v0 * (1 - exp(-gamma * (1/rho - 1/rho_max))), least squares on density-bin medians."""
     bins = np.arange(0.2, 6.01, 0.2)
     mid, med, q10, q90, n = [], [], [], [], []
-    for a, b in zip(bins[:-1], bins[1:]):
+    for a, b in itertools.pairwise(bins):
         s = (rho >= a) & (rho < b)
         if s.sum() >= 200:
             mid.append((a + b) / 2), med.append(np.median(v[s])), n.append(int(s.sum()))
@@ -126,7 +127,7 @@ def entrance_flow(path: Path, fps: float) -> dict:
     ends = np.array([t[t[:, 0] == pid, 1].max() for pid in np.unique(t[:, 0])]) / fps
     ends = np.sort(ends)
     a, b = int(len(ends) * 0.15), int(len(ends) * 0.85)
-    return {"people": int(len(ends)), "per_s": round((b - a) / max(ends[b - 1] - ends[a], 1e-6), 3)}
+    return {"people": len(ends), "per_s": round((b - a) / max(ends[b - 1] - ends[a], 1e-6), 3)}
 
 
 def main() -> None:
