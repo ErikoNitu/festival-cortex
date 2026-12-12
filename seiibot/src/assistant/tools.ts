@@ -96,8 +96,8 @@ type CrowdPeak = { zone: string; peak_people: number; peak_density: number; peak
 type CrowdSim = { day: string; total: number; top_crowded: CrowdPeak[]; mass_err_max: number; elapsed_ms: number };
 
 declare const festival: {
-  /** Volunteers: never pass assignee_id (the ticket goes to the organizers' queue). */
-  create_ticket(args: { title: string; description: string; location: string; priority: Priority; assignee_id?: string; deadline?: string }): Promise<Ticket>;
+  /** Without assignee_id the best free volunteer who fits (carry_kg/skills/languages, walking time, load) gets it automatically. Volunteers: never pass assignee_id. */
+  create_ticket(args: { title: string; description: string; location: string; priority: Priority; assignee_id?: string; deadline?: string; carry_kg?: number; skills?: string[]; languages?: string[] }): Promise<Ticket & { sent_to?: string | null }>;
   /** Organizers only. assignee_id: an id from find_available_volunteers, or simply the person's name ("Matei"). */
   assign_ticket(args: { ticket_id: string; assignee_id: string }): Promise<Ticket>;
   /** Needs the user's "da" to "#<ref> <title>. Confirmi? da/nu" in this turn. */
@@ -230,6 +230,23 @@ export function makeTools(ctx: ToolContext): Fns {
     }
   }
 
+  /** Cel mai potrivit voluntar liber, cu WhatsApp, care nu e chiar cel care scrie; undefined = nimeni. */
+  async function autoPick(location: string, needs: ReturnType<typeof parseNeeds>, t: { title: string; description: string }): Promise<Member | undefined> {
+    const near = hooks.near ? await hooks.near(location).catch(() => undefined) : undefined;
+    const all = (await backend.members()).filter(
+      (m) => Boolean(m.active) && m.whatsapp_jid && parseJidInput(m.whatsapp_jid) && parseJidInput(m.whatsapp_jid) !== who.jid && fits(m, needs),
+    );
+    for (const m of rank(all, near)) {
+      try {
+        await checkForVolunteer(t, m);
+        return m;
+      } catch {
+        return undefined; // descrierea are date personale: nu o trimitem nimănui automat
+      }
+    }
+    return undefined;
+  }
+
   async function sendTask(t: Ticket, to: Member): Promise<void> {
     hooks.delivered(t.id);
     await hooks.notify(parseJidInput(to.whatsapp_jid!)!, taskText(t), `vol-${to.id}`);
@@ -258,6 +275,9 @@ export function makeTools(ctx: ToolContext): Fns {
           to = x.member;
           await checkForVolunteer({ title, description }, to);
         }
+      } else {
+        // Nimeni numit: îl dăm singuri celui mai potrivit voluntar liber, ca în grup (profil, mers, încărcare).
+        to = await autoPick(location, parseNeeds({ carry_kg: a.carry_kg, skills: a.skills, languages: a.languages }), { title, description });
       }
       const queues = await backend.queues();
       const queue = queues.find((q) => q.kind === 'intake') ?? queues[0];
@@ -273,16 +293,22 @@ export function makeTools(ctx: ToolContext): Fns {
         reporter_jid: who.jid,
         source: 'whatsapp',
       });
-      if (to) await sendTask(t, to);
-      else if (org) {
+      if (to) {
+        await sendTask(t, to);
+        hooks.watch?.(t, to);
+      } else if (org) {
         hooks.delivered(t.id);
         await hooks.notify(org.jid, taskText(t), org.id);
       }
-      else if (!isOrg) {
+      if (!isOrg) {
         const loc = LOCATION.exec(t.description)?.[1] ?? '';
-        await hooks.notifyOrganizers(`🆕 #${t.key} ${t.title}\nDe la voluntar: ${who.name} · ${loc} · prioritate ${PRIORITY_RO[t.priority] ?? t.priority}`);
+        await hooks.notifyOrganizers(
+          `🆕 #${t.key} ${t.title}\nDe la voluntar: ${who.name} · ${loc} · prioritate ${PRIORITY_RO[t.priority] ?? t.priority}` +
+            (to ? `\nDat automat lui ${to.name}.` : '\nNimeni liber care să poată: trebuie dat cuiva.'),
+        );
       }
-      return view(t);
+      // Coordonatorul află cui a plecat; voluntarul care a raportat nu (nu aflăm nimic despre alți voluntari).
+      return isOrg ? { ...view(t), sent_to: to?.name ?? org?.name ?? null } : view(t);
     },
 
     async assign_ticket(a) {
