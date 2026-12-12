@@ -4,6 +4,8 @@
 import { Maximize2, Minus, Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CrowdCanvas } from './CrowdCanvas'
+import { setRoute, useRoute } from './route'
+import { Venue3D } from './Venue3D'
 import type { Reading } from './layers'
 import { CountBubble, Pin } from './pins'
 import { useSim } from './sim'
@@ -35,9 +37,32 @@ interface Props {
   onSelect: (id: string) => void
   caption?: React.ReactNode
   overlay?: React.ReactNode
+  /** people per zone (the occupancy layer), walked in by the 3D view */
+  people?: Record<string, number>
 }
 
-export function OctaMap({ world, readings, marks = [], selected, hovered, onHover, onSelect, caption, overlay }: Props) {
+export function OctaMap(props: Props) {
+  const is3d = useRoute().view === '3d'
+  const toggle = (
+    <button className="chip o3d-toggle" onClick={() => setRoute({ view: is3d ? '' : '3d' })} aria-pressed={is3d} title={is3d ? 'Înapoi la plan' : 'Festivalul în 3D, cu oamenii'}>
+      {is3d ? '2D' : '3D'}
+    </button>
+  )
+  if (!is3d) return <Plan2D {...props} toggle={toggle} />
+  const { world, readings, marks, people, selected, hovered, onHover, onSelect, caption, overlay } = props
+  return (
+    <div className="omap">
+      <Venue3D world={world} readings={readings} marks={marks} people={people} selected={selected} hovered={hovered} onHover={onHover} onSelect={onSelect} />
+      <SimHud />
+      <SimSummary />
+      {toggle}
+      {overlay}
+      {caption && <div className="omap-caption">{caption}</div>}
+    </div>
+  )
+}
+
+function Plan2D({ world, readings, marks = [], selected, hovered, onHover, onSelect, caption, overlay, toggle }: Props & { toggle: React.ReactNode }) {
   const { box } = world
   const [view, setView] = useState(box)
   const svgRef = useRef<SVGSVGElement>(null)
@@ -167,12 +192,12 @@ export function OctaMap({ world, readings, marks = [], selected, hovered, onHove
             const r = readings[z.id]
             const [x, y] = z.center
             return (
-              <g key={`l-${z.id}`} className={`olabel${r?.over ? ' over' : ''}`} transform={`translate(${x} ${y}) scale(${k})`}>
-                <text y={-8} textAnchor="middle" className="oname">
-                  {z.name}
+              <g key={`l-${z.id}`} className={`olabel${r?.over ? ' over' : r?.warn ? ' warn' : ''}`} transform={`translate(${x} ${y}) scale(${k})`}>
+                <text y={-10} textAnchor="middle" className="oname">
+                  {z.name.replace(/\s*\(.*\)/, '')}
                 </text>
                 {r && (
-                  <text y={14} textAnchor="middle" className="oval">
+                  <text y={18} textAnchor="middle" className="oval">
                     {r.text}
                   </text>
                 )}
@@ -221,6 +246,7 @@ export function OctaMap({ world, readings, marks = [], selected, hovered, onHove
           <Maximize2 size={16} strokeWidth={1.75} />
         </button>
       </div>
+      {toggle}
       {overlay}
       {caption && <div className="omap-caption">{caption}</div>}
     </div>
