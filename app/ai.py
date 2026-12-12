@@ -16,7 +16,7 @@ log = logging.getLogger("tickets.ai")
 
 MODEL = os.environ.get("CLAUDE_MODEL", "claude-opus-5-5")
 # Used instead of the Anthropic API when OPENROUTER_API_KEY is set.
-OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "anthropic/claude-haiku-5.5")
+OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "deepseek/deepseek-v4-flash")
 
 SYSTEM = """You turn messages from a team's WhatsApp group into tickets for their tracker.
 The team is running a festival project; messages are usually in Romanian.
