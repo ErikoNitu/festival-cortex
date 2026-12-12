@@ -105,8 +105,9 @@ export interface CortexApi {
     setAmbient(on: boolean): void
     /** Pretend an employee sent a WhatsApp message (for demos and testing). */
     injectInbound(personId: string, text: string, kind?: 'text' | 'voice' | 'image', intent?: 'ack' | 'question'): void
-    /** Add people who are not in the seed (staff reached on WhatsApp through the twin). Existing ids are left as they are. */
-    addPeople(people: Person[]): void
+    /** Add people who are not in the seed (staff reached on WhatsApp through the twin). Existing ids are left as they
+     *  are, unless `refresh`: then their name and title are updated (a saved demo keeps the old ones otherwise). */
+    addPeople(people: Person[], refresh?: boolean): void
     /** Throw away demo changes and start from the seed again. */
     reset(): void
     /** Run the demo on another site (e.g. 'beach-please', 'nibiru'). Restarts from that site's seed. */

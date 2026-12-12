@@ -9,14 +9,15 @@ import type { Message, Person, Role, ServerEvent } from './types'
 
 type Envelope = { id: string; type: string; entity: string; time: string; payload: Record<string, unknown> }
 
-/** People reachable on WhatsApp (the phone map lives only on the SeiiBot server). */
+/** The team, reachable on WhatsApp: each is a staff:* id from staff.yaml (the phone map lives only on the SeiiBot
+ *  server), shown under their own name. */
 export const WHATSAPP_STAFF: { id: string; name: string; role: string }[] = [
-  { id: 'staff:selly', name: 'Selly Marinescu', role: 'coordonator' },
-  { id: 'staff:ruxandra-vlad', name: 'Ruxandra Vlad', role: 'coordonator' },
-  { id: 'staff:carina-niculescu-3', name: 'Carina Niculescu', role: 'transport' },
-  { id: 'staff:sinziana-ciobanu', name: 'Sînziana Ciobanu', role: 'artist-relations' },
-  { id: 'staff:ana-pop', name: 'Ana Pop', role: 'medic' },
-  { id: 'staff:stefan-albu', name: 'Stefan Albu', role: 'paza' },
+  { id: 'staff:selly', name: 'Alex Micu', role: 'coordonator' },
+  { id: 'staff:ruxandra-vlad', name: 'Matei Mihut', role: 'coordonator' },
+  { id: 'staff:carina-niculescu-3', name: 'Eriko', role: 'transport' },
+  { id: 'staff:sinziana-ciobanu', name: 'Ioan Urs', role: 'artist-relations' },
+  { id: 'staff:ana-pop', name: 'Octavian Stanescu', role: 'medic' },
+  { id: 'staff:stefan-albu', name: 'Paul Burca', role: 'paza' },
 ]
 
 /** staff.yaml role -> the console's department (the seed's ids). */
@@ -95,7 +96,7 @@ export function createHybridApi(twinUrl: string): CortexApi {
   let after = sessionStorage.getItem('cortex.mock.v1') ? sessionStorage.getItem(AFTER_KEY) ?? '' : ''
   const seen = new Set<string>()
 
-  api.simulation.addPeople(WHATSAPP_STAFF.map((s) => toPerson(s.id, s.name, s.role)))
+  api.simulation.addPeople(WHATSAPP_STAFF.map((s) => toPerson(s.id, s.name, s.role)), true)
 
   // Duplicates within a page are caught by `seen`; across reloads, the replay asks only for what is after the watermark.
   const apply = (e: Envelope) => {
