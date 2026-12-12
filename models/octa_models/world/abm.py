@@ -58,6 +58,15 @@ class Params:
     hazard: float = 0.004  # per minute, chance to leave a destination early
     leave_after_headliner: float = 0.65
     pull: float = 0.06  # per minute and unit of popularity gap: an act that just started draws people away
+    rain: bool = False  # everyone ~10% slower, the beach empties
+
+
+# What slows walking besides density (multipliers on the speed-density curve measured at Lyon):
+TERRAIN = {"beach": 0.7, "camping": 0.85, "parking": 0.95, "leisure": 0.95}  # sand ~0.7 of paved speed
+GROUP_SHARE, GROUP_SLOW = 0.6, 0.88  # most festival-goers walk in groups of 2-5, at the slowest member's pace
+NIGHT_SLOW = 0.9  # after midnight local (21:00Z): tired, drunk, dark
+RAIN_SLOW = 0.9
+COUNTERFLOW = 0.15  # an edge loses up to 15% of its throughput to people walking the other way
 
 
 @dataclass
@@ -143,9 +152,17 @@ def simulate(
     limit_people = g.capacity  # the map's safe capacity (its density limit x usable area)
     max_people = np.where([k in CORRIDOR for k in g.kind], JAM * g.usable_m2, OVERFILL * g.capacity)
 
+    terrain = np.array([TERRAIN.get(k, 1.0) for k in g.kind])
+    edge_index = {(int(s), int(d)): i for i, (s, d) in enumerate(zip(g.src, g.dst))}
+    reverse = np.array([edge_index.get((int(d), int(s)), i) for i, (s, d) in enumerate(zip(g.src, g.dst))])
+    if p.rain:
+        base = base + np.where(kinds == "beach", -1.5, 0)
+
     # --- agents ---
     # arrivals: most in the afternoon/evening (minute 60 = 13:00Z), a few late
     arrive = np.clip(rng.normal(270, 110, A), OPEN_MIN, 600).astype(np.int64)
+    # own pace: individual spread around the crowd curve, slower if walking with a group
+    pace = np.clip(rng.lognormal(0, 0.15, A), 0.6, 1.5) * np.where(rng.random(A) < GROUP_SHARE, GROUP_SLOW, 1.0)
     entry_ids = list(ENTRY_SPLIT)
     entry = rng.choice([g.index[z] for z in entry_ids], A, p=list(ENTRY_SPLIT.values()))
     camper = entry == g.index["zone:gate-camping"]
@@ -245,7 +262,12 @@ def simulate(
             order = rng.permutation(len(mi))
             mi, cur, nh, e = mi[order], cur[order], nh[order], e[order]
             rank = _rank_within(e)
-            cap = np.maximum(np.round(g.throughput[e] / scale), 1)
+            # counterflow: people heading the other way on the same link take part of its capacity
+            want = np.bincount(e, minlength=len(g.src)).astype(float)
+            opp = want[reverse]
+            frac = np.divide(opp, want + opp, out=np.zeros_like(want), where=(want + opp) > 0)
+            thr = g.throughput * (1 - COUNTERFLOW * 2 * np.minimum(frac, 1 - frac))
+            cap = np.maximum(np.round(thr[e] / scale), 1)
             go_now = rank < cap
             mi, nh, e = mi[go_now], nh[go_now], e[go_now]
             # spillback: a zone admits people only while it has room under the jam density
@@ -253,7 +275,8 @@ def simulate(
             room[[P, G]] = np.inf
             fits = _rank_within(nh) < room[nh]
             mi, nh, e = mi[fits], nh[fits], e[fits]
-            speed = weidmann_speed(density[nh])
+            speed = weidmann_speed(density[nh]) * terrain[nh] * pace[mi]
+            speed = speed * (NIGHT_SLOW if t >= 540 else 1.0) * (RAIN_SLOW if p.rain else 1.0)
             walk = np.ceil(g.length_m[e] / speed / 60).astype(np.int64)
             zone[mi] = nh
             busy[mi] = t + np.maximum(walk, 1)
@@ -292,23 +315,27 @@ def _slot_end(pop: np.ndarray, t: int, nodes: np.ndarray) -> np.ndarray:
 
 
 def random_actions(g: VenueGraph, rng: np.random.Generator) -> Actions:
-    """Random interventions for training: a closed walkway, a closed gate, a moved headliner."""
+    """Random interventions for training: closed walkways (any zone-zone link, stage entries included),
+    a closed gate, moved acts on any stage (mostly the main one)."""
     a = Actions()
-    walk_edges = [
+    links = [
         (g.ids[s], g.ids[d])
         for s, d in zip(g.src, g.dst)
-        if s < d and g.kind[s] in ("path", "plaza") and g.kind[d] not in ("pending", "gone")
+        if s < d and g.kind[s] not in ("pending", "gone") and g.kind[d] not in ("pending", "gone")
     ]
-    if rng.random() < 0.35 and walk_edges:
-        x, y = walk_edges[rng.integers(len(walk_edges))]
-        s = int(rng.integers(120, 660))
-        a.closed_edges.append((x, y, s, s + int(rng.integers(30, 150))))
+    if rng.random() < 0.55:
+        for _ in range(1 + int(rng.random() < 0.3)):
+            x, y = links[rng.integers(len(links))]
+            s = int(rng.integers(60, 720))
+            a.closed_edges.append((x, y, s, s + int(rng.integers(20, 180))))
     if rng.random() < 0.25:
         z = ["zone:gate-north", "zone:gate-beach", "zone:gate-camping"][rng.integers(3)]
         s = int(rng.integers(60, 700))
         a.closed_gates.append((z, s, s + int(rng.integers(20, 90))))
-    if rng.random() < 0.25:
-        a.shift["zone:main-stage"] = int(rng.choice([-60, -30, 30, 60]))
+    if rng.random() < 0.45:
+        stages = [z for z, k in zip(g.ids, g.kind) if k == "stage" and z != "zone:golden-circle"]
+        z = "zone:main-stage" if rng.random() < 0.6 else stages[rng.integers(len(stages))]
+        a.shift[z] = int(rng.choice([-1, 1]) * rng.choice([15, 30, 45, 60, 90]))
     return a
 
 
@@ -320,4 +347,5 @@ def random_params(rng: np.random.Generator) -> Params:
         hazard=float(rng.uniform(0.002, 0.006)),
         leave_after_headliner=float(rng.uniform(0.55, 0.75)),
         pull=float(rng.uniform(0.03, 0.09)),
+        rain=bool(rng.random() < 0.15),
     )

@@ -543,14 +543,27 @@ def patch_ticket(ticket_id: int, body: TicketPatch, user: dict = Manager):
 
 # ---------- volunteers (managers only) ----------
 
+class Profile(BaseModel):
+    """What a volunteer can do; the bot only sends them tasks that fit."""
+
+    max_carry_kg: int = Field(10, ge=0, le=80)
+    skills: list[str] = Field(default_factory=list, max_length=20)
+    languages: list[str] = Field(default_factory=lambda: ["ro"], max_length=10)
+    limits: list[str] = Field(default_factory=list, max_length=10)
+    home_zone: Optional[str] = Field(None, max_length=60)
+    note: str = Field("", max_length=300)
+
+
 class VolunteerIn(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     whatsapp_jid: Optional[str] = Field(None, max_length=100)
+    profile: Optional[Profile] = None
 
 
 class VolunteerPatch(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=100)
     active: Optional[bool] = None
+    profile: Optional[Profile] = None
 
 
 @app.get("/api/volunteers")
@@ -564,24 +577,31 @@ def add_volunteer(body: VolunteerIn, user: dict = Manager):
     with db.connect() as conn:
         try:
             cur = conn.execute(
-                "INSERT INTO members (name, whatsapp_jid, staff_id) VALUES (?, ?, ?)",
-                (body.name.strip(), (body.whatsapp_jid or "").strip() or None, db.unique_staff_id(conn, body.name.strip())),
+                "INSERT INTO members (name, whatsapp_jid, staff_id, profile) VALUES (?, ?, ?, ?)",
+                (
+                    body.name.strip(),
+                    (body.whatsapp_jid or "").strip() or None,
+                    db.unique_staff_id(conn, body.name.strip()),
+                    body.profile.model_dump_json() if body.profile else None,
+                ),
             )
         except sqlite3.IntegrityError:
             raise HTTPException(409, "Există deja un voluntar cu acest număr de WhatsApp.")
-        return dict(conn.execute("SELECT * FROM members WHERE id = ?", (cur.lastrowid,)).fetchone())
+        return db.member_dict(conn.execute("SELECT * FROM members WHERE id = ?", (cur.lastrowid,)).fetchone())
 
 
 @app.patch("/api/volunteers/{volunteer_id}")
 def patch_volunteer(volunteer_id: int, body: VolunteerPatch, user: dict = Manager):
     changes = body.model_dump(exclude_unset=True)
+    if "profile" in changes:
+        changes["profile"] = body.profile.model_dump_json() if body.profile else None
     with db.connect() as conn:
         for key, value in changes.items():
             conn.execute(f"UPDATE members SET {key} = ? WHERE id = ?", (value, volunteer_id))
         row = conn.execute("SELECT * FROM members WHERE id = ?", (volunteer_id,)).fetchone()
     if not row:
         raise HTTPException(404, "Nu există voluntarul.")
-    return dict(row)
+    return db.member_dict(row)
 
 
 # ---------- messages: private WhatsApp conversations, through the twin (managers only) ----------
