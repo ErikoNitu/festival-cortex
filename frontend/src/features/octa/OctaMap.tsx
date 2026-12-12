@@ -1,0 +1,223 @@
+// The map says where (DESIGN.md §0.5). Zones painted with direction A's treatment: white fill by
+// load, the value written in the zone, hatching over the limit. Board and map share one selection:
+// hovering or clicking a zone lights its row, and the other way round.
+import { Maximize2, Minus, Plus } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { Reading } from './layers'
+import { lineD, pathD, type World, type XY } from './world'
+
+export interface Mark {
+  id: string
+  at: XY
+  /** urgent: inverted pill, pulsing (severity 5); strong: white disc; ring; dot; square (gates) */
+  look: 'urgent' | 'strong' | 'ring' | 'dot' | 'square' | 'hollow'
+  label?: string
+  size?: number
+}
+
+interface Props {
+  world: World
+  readings: Record<string, Reading | null>
+  marks?: Mark[]
+  /** the selected zone, incident, person… (green) */
+  selected?: string
+  /** pointed at on the board (white outline) */
+  hovered?: string
+  onHover: (id: string | null) => void
+  onSelect: (id: string) => void
+  caption?: React.ReactNode
+  overlay?: React.ReactNode
+}
+
+export function OctaMap({ world, readings, marks = [], selected, hovered, onHover, onSelect, caption, overlay }: Props) {
+  const { box } = world
+  const [view, setView] = useState(box)
+  const svgRef = useRef<SVGSVGElement>(null)
+  const drag = useRef<{
+    x: number
+    y: number
+    v: typeof box
+    moved: boolean
+  } | null>(null)
+  useEffect(() => setView(box), [box])
+
+  // Zoom at the pointer; drag to move (a drag never selects).
+  const toWorld = (cx: number, cy: number) => {
+    const r = svgRef.current!.getBoundingClientRect()
+    const s = Math.min(r.width / view.w, r.height / view.h)
+    const ox = r.left + (r.width - view.w * s) / 2
+    const oy = r.top + (r.height - view.h * s) / 2
+    return { x: view.x + (cx - ox) / s, y: view.y + (cy - oy) / s, s }
+  }
+  const zoom = (f: number, cx?: number, cy?: number) => {
+    const r = svgRef.current!.getBoundingClientRect()
+    const p = toWorld(cx ?? r.left + r.width / 2, cy ?? r.top + r.height / 2)
+    const w = Math.min(box.w * 1.2, Math.max(120, view.w / f))
+    const h = (w / view.w) * view.h
+    setView({
+      x: p.x - ((p.x - view.x) * w) / view.w,
+      y: p.y - ((p.y - view.y) * h) / view.h,
+      w,
+      h,
+    })
+  }
+  useEffect(() => {
+    const el = svgRef.current
+    if (!el) return
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault()
+      zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX, e.clientY)
+    }
+    el.addEventListener('wheel', wheel, { passive: false })
+    return () => el.removeEventListener('wheel', wheel)
+  })
+
+  // Bring the selected zone into view if it is outside.
+  useEffect(() => {
+    const z = selected ? world.zoneById[selected] : undefined
+    if (!z) return
+    const [x, y] = z.center
+    if (x < view.x || x > view.x + view.w || y < view.y || y > view.y + view.h) setView((v) => ({ ...v, x: x - v.w / 2, y: y - v.h / 2 }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected])
+
+  const zones = useMemo(() => [...world.zones].sort((a, b) => b.area - a.area), [world])
+  const k = view.w / box.w // label scale follows zoom
+  const fill = (id: string) => {
+    const r = readings[id]
+    if (!r) return 'transparent'
+    if (r.over) return 'url(#octa-hatch)'
+    return `rgb(255 255 255 / ${(0.05 + Math.min(1, Math.max(0, r.level)) * 0.55).toFixed(2)})`
+  }
+
+  return (
+    <div className="omap">
+      <svg
+        ref={svgRef}
+        viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
+        preserveAspectRatio="xMidYMid meet"
+        role="group"
+        aria-label="Harta festivalului"
+        onPointerDown={(e) => {
+          drag.current = { x: e.clientX, y: e.clientY, v: view, moved: false }
+        }}
+        onPointerMove={(e) => {
+          const d = drag.current
+          if (!d || !(e.buttons & 1)) return
+          const r = svgRef.current!.getBoundingClientRect()
+          const s = Math.min(r.width / view.w, r.height / view.h)
+          if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) d.moved = true
+          if (d.moved)
+            setView({
+              ...d.v,
+              x: d.v.x - (e.clientX - d.x) / s,
+              y: d.v.y - (e.clientY - d.y) / s,
+            })
+        }}
+        onPointerUp={() => setTimeout(() => (drag.current = null))}
+        onPointerLeave={() => onHover(null)}
+      >
+        <defs>
+          <pattern id="octa-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="9" height="9" fill="rgb(255 255 255 / 0.55)" />
+            <rect width="4" height="9" fill="#050505" />
+          </pattern>
+        </defs>
+        <g className="octx">
+          {world.context.rings.map((r, i) => (
+            <path key={i} d={pathD(r)} />
+          ))}
+          {world.context.rail && <path d={lineD(world.context.rail)} strokeDasharray="2 3" />}
+          {world.context.coast && <path className="coast" d={lineD(world.context.coast)} />}
+        </g>
+        {zones
+          .filter((z) => z.kind === 'path')
+          .map((z) => (
+            <path key={z.id} className="opath" d={pathD(z.ring)} />
+          ))}
+        {world.sponsors.map((z) => (
+          <path key={z.id} className="osponsor" d={pathD(z.ring)} />
+        ))}
+        {zones
+          .filter((z) => z.kind !== 'path')
+          .map((z) => (
+            <path
+              key={z.id}
+              d={pathD(z.ring)}
+              className={`ozone${selected === z.id ? ' sel' : ''}${hovered === z.id ? ' hov' : ''}`}
+              style={{ fill: fill(z.id) }}
+              onPointerEnter={() => onHover(z.id)}
+              onClick={() => !drag.current?.moved && onSelect(z.id)}
+            >
+              <title>{z.name}</title>
+            </path>
+          ))}
+        {zones
+          .filter((z) => z.kind !== 'path' && (z.area > 5000 || readings[z.id]?.over || selected === z.id || hovered === z.id))
+          .map((z) => {
+            const r = readings[z.id]
+            const [x, y] = z.center
+            return (
+              <g key={`l-${z.id}`} className={`olabel${r?.over ? ' over' : ''}`} transform={`translate(${x} ${y}) scale(${k})`}>
+                <text y={-8} textAnchor="middle" className="oname">
+                  {z.name}
+                </text>
+                {r && (
+                  <text y={14} textAnchor="middle" className="oval">
+                    {r.text}
+                  </text>
+                )}
+              </g>
+            )
+          })}
+        {marks.map((m) => (
+          <g
+            key={m.id}
+            className={`omark ${m.look}${selected === m.id ? ' sel' : ''}${hovered === m.id ? ' hov' : ''}`}
+            transform={`translate(${m.at[0]} ${m.at[1]}) scale(${k})`}
+            onPointerEnter={() => onHover(m.id)}
+            onClick={(e) => {
+              e.stopPropagation()
+              if (!drag.current?.moved) onSelect(m.id)
+            }}
+          >
+            {m.look === 'urgent' ? (
+              <>
+                <circle r={22} className="halo" />
+                <rect x={-28} y={-11} width={56} height={22} rx={11} />
+                <text y={5} textAnchor="middle">
+                  {m.label}
+                </text>
+              </>
+            ) : m.look === 'strong' ? (
+              <circle r={m.size ?? 8} />
+            ) : m.look === 'ring' ? (
+              <circle r={m.size ?? 8} className="ringc" />
+            ) : m.look === 'square' ? (
+              <rect x={-(m.size ?? 6)} y={-(m.size ?? 6)} width={(m.size ?? 6) * 2} height={(m.size ?? 6) * 2} />
+            ) : m.look === 'hollow' ? (
+              <circle r={m.size ?? 3} className="ringc" />
+            ) : (
+              <circle r={m.size ?? 3} />
+            )}
+            <circle r={18} className="hit" />
+            {m.label && m.look !== 'urgent' && <title>{m.label}</title>}
+          </g>
+        ))}
+      </svg>
+      <div className="omap-tools">
+        <button className="icon-btn" onClick={() => zoom(1.4)} aria-label="Mărește">
+          <Plus size={18} strokeWidth={1.75} />
+        </button>
+        <button className="icon-btn" onClick={() => zoom(1 / 1.4)} aria-label="Micșorează">
+          <Minus size={18} strokeWidth={1.75} />
+        </button>
+        <button className="icon-btn" onClick={() => setView(box)} aria-label="Încadrează tot festivalul" title="Încadrează">
+          <Maximize2 size={16} strokeWidth={1.75} />
+        </button>
+      </div>
+      {overlay}
+      {caption && <div className="omap-caption">{caption}</div>}
+    </div>
+  )
+}

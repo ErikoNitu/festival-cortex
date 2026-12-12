@@ -76,6 +76,8 @@ class ClosedTask(BaseModel):
     category: str = ""
     zone: str | None = Field(None, description="zone id or a name/alias from the map")
     priority: str = "medium"
+    source: str = Field("api", description="'tickets' when pushed by the ticket app (dedups "
+                                            "with the poller)")
     created_at: str
     resolved_at: str | None = None
     duration_min: float | None = None
@@ -149,6 +151,13 @@ async def _incident_listener() -> None:
     """Resolved incidents in the twin -> field log -> model."""
     eng = rt.engine
     assert eng is not None
+    try:  # incidents resolved while we were down (restart, first deploy)
+        n = await asyncio.to_thread(eng.field.backfill_from_twin)
+        if n:
+            log.info("field feedback: %d resolved incidents backfilled from the twin", n)
+            await _refresh_field()
+    except Exception as e:
+        log.warning("backfill from twin failed: %s", e)
     async for ev in subscribe("incident.*"):
         if eng.field.on_twin_event(ev):
             await _refresh_field()
@@ -277,6 +286,16 @@ async def feedback_tasks(tasks: list[ClosedTask]) -> dict:
             "zones": {r.ref: r.zone for r in recs}}
 
 
+@app.delete("/feedback/demo")
+async def feedback_demo_cleanup() -> dict:
+    """Remove the demo tickets (ids starting with 'demo-') and recompute."""
+    eng = _engine()
+    n = eng.field.remove("demo-")
+    if n:
+        await _refresh_field()
+    return {"removed": n}
+
+
 @app.post("/feedback/pull")
 async def feedback_pull() -> dict:
     """Pull closed tickets from the ticket app now (TICKETS_URL/EMAIL/PASSWORD)."""
@@ -339,6 +358,19 @@ def learning_state() -> dict:
     from . import learning
 
     return learning.load_corrections()
+
+
+@app.put("/learning")
+async def learning_restore(body: dict) -> dict:
+    """Restore a corrections snapshot (from GET /learning), e.g. after a demo."""
+    from . import learning
+
+    eng = _engine()
+    factors = {k: float(v) for k, v in (body.get("factors") or {}).items()}
+    learning.save_corrections({"factors": factors, "history": list(body.get("history") or [])})
+    await _refresh_field()
+    _ = eng
+    return {"factors": factors}
 
 
 @app.post("/learning/simulate")

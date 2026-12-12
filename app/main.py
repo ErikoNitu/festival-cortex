@@ -1,10 +1,11 @@
 """Ticketing app: managers log in and run the queues, volunteers file tickets through the WhatsApp bot."""
 
 import hmac
+from contextlib import asynccontextmanager
 import logging
 import os
 import sqlite3
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import List, Literal, Optional, Union
 
@@ -13,17 +14,57 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import ai, auth, db, mailer
+from . import ai, auth, db, mailer, octa
 
 logging.basicConfig(level=logging.INFO)
+log = logging.getLogger("tickets")
 
 INTAKE_TOKEN = os.environ.get("INTAKE_TOKEN", "")
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "").rstrip("/")
 STATIC = Path(__file__).parent / "static"
 
-app = FastAPI(title="Tichete")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Follow task.acknowledged from the Octa twin when TWIN_URL is set (app/octa.py).
+    octa.start_listener(handle_acknowledged)
+    yield
+
+
+app = FastAPI(title="Tichete", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 db.init()
+
+
+# ---------- Octa (app/octa.py): tickets as incidents and tasks in the twin, when TWIN_URL is set ----------
+
+def publish_created(conn, ticket: dict) -> None:
+    octa.publish(octa.on_created(ticket, lambda mid: db.staff_of(conn, mid), db.staff_by_jid(conn)))
+
+
+def publish_changed(conn, before: dict, after: dict) -> None:
+    octa.publish(octa.on_changed(before, after, lambda mid: db.staff_of(conn, mid)))
+
+
+def handle_acknowledged(env: dict) -> None:
+    """task.acknowledged from the twin: the volunteer accepted (with an ETA) or declined."""
+    payload = env.get("payload") or {}
+    task_id = env.get("entity")
+    if not isinstance(task_id, str) or not task_id.startswith("task:"):
+        return
+    eta = payload.get("eta_min")
+    with db.connect() as conn:
+        before = conn.execute("SELECT * FROM tickets WHERE task_id = ?", (task_id,)).fetchone()
+        after = db.acknowledge(conn, task_id, bool(payload.get("accepted", True)), eta if isinstance(eta, int) else None)
+        if before and after:
+            publish_changed(conn, dict(before), after)
+
+
+@app.get("/health")
+def health():
+    """For Docker and the other Octa services (CLAUDE.md: every service has GET /health)."""
+    with db.connect() as conn:
+        conn.execute("SELECT 1").fetchone()
+    return {"status": "ok", "service": "tickets", "twin": octa.twin_url() or None}
 
 Priority = Literal["low", "medium", "high", "urgent"]
 Status = Literal["backlog", "todo", "in_progress", "done", "canceled"]
@@ -58,6 +99,11 @@ def login_page():
 @app.get("/invite")
 def invite_page():
     return page("invite.html")
+
+
+@app.get("/favicon.svg")
+def favicon():
+    return FileResponse(STATIC / "favicon.svg", media_type="image/svg+xml", headers={"Cache-Control": "max-age=86400"})
 
 
 if (STATIC / "assets").is_dir():
@@ -102,6 +148,7 @@ def intake(body: Intake):
             reporter_jid=body.sender_jid,
             source="whatsapp",
         )
+        publish_created(conn, ticket)
     return {"ticket": ticket, "reply": whatsapp_reply(ticket)}
 
 
@@ -452,7 +499,9 @@ def create_ticket(body: TicketIn, user: dict = Manager):
         if fields["assignee_id"] == "auto":
             fields["assignee_id"] = db.least_loaded_member(conn)
         check_refs(conn, fields["queue_id"], fields["assignee_id"], fields["project_id"], fields["label_ids"])
-        return db.create_ticket(conn, **fields, created_by=user["id"])
+        ticket = db.create_ticket(conn, **fields, created_by=user["id"])
+        publish_created(conn, ticket)
+        return ticket
 
 
 @app.patch("/api/tickets/{ticket_id}")
@@ -464,7 +513,10 @@ def patch_ticket(ticket_id: int, body: TicketPatch, user: dict = Manager):
         changes["label_ids"] = []
     with db.connect() as conn:
         check_refs(conn, changes.get("queue_id"), changes.get("assignee_id"), changes.get("project_id"), changes.get("label_ids"))
+        before = db.get_ticket(conn, ticket_id)
         ticket = db.update_ticket(conn, ticket_id, changes)
+        if before and ticket:
+            publish_changed(conn, before, ticket)
     if not ticket:
         raise HTTPException(404, "Nu există tichetul.")
     return ticket
@@ -493,8 +545,8 @@ def add_volunteer(body: VolunteerIn, user: dict = Manager):
     with db.connect() as conn:
         try:
             cur = conn.execute(
-                "INSERT INTO members (name, whatsapp_jid) VALUES (?, ?)",
-                (body.name.strip(), (body.whatsapp_jid or "").strip() or None),
+                "INSERT INTO members (name, whatsapp_jid, staff_id) VALUES (?, ?, ?)",
+                (body.name.strip(), (body.whatsapp_jid or "").strip() or None, db.unique_staff_id(conn, body.name.strip())),
             )
         except sqlite3.IntegrityError:
             raise HTTPException(409, "Există deja un voluntar cu acest număr de WhatsApp.")
@@ -511,3 +563,65 @@ def patch_volunteer(volunteer_id: int, body: VolunteerPatch, user: dict = Manage
     if not row:
         raise HTTPException(404, "Nu există voluntarul.")
     return dict(row)
+
+
+# ---------- messages: private WhatsApp conversations, through the twin (managers only) ----------
+
+MESSAGE_DAYS = 3
+
+
+class MessageIn(BaseModel):
+    to: str = Field(pattern=octa.ENTITY_RE.pattern)
+    text: str = Field(min_length=1, max_length=2000)
+
+
+def require_twin() -> None:
+    if not octa.enabled():
+        raise HTTPException(503, "Mesajele vin din twin, iar TWIN_URL nu e setat pe server.")
+
+
+def known_names() -> dict:
+    """staff:* -> name: the WhatsApp team first, then volunteers on the board."""
+    with db.connect() as conn:
+        names = {r["staff_id"]: r["name"] for r in conn.execute("SELECT staff_id, name FROM members WHERE staff_id IS NOT NULL")}
+    return {**names, **octa.TEAM}
+
+
+@app.get("/api/messages")
+def messages(user: dict = Manager):
+    require_twin()
+    since = (datetime.now(timezone.utc) - timedelta(days=MESSAGE_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        lines = octa.messages_since(since)
+    except Exception as exc:
+        log.warning("could not read messages from the twin: %s", exc)
+        raise HTTPException(502, "Twin-ul nu răspunde.")
+    names = known_names()
+    threads: dict = {}
+    for m in lines:
+        t = threads.setdefault(m["entity"], {"entity": m["entity"], "name": "", "messages": []})
+        t["messages"].append(m)
+        if m["direction"] == "in" and m.get("sender_name") and not t["name"]:
+            t["name"] = m["sender_name"]
+    for t in threads.values():
+        t["name"] = names.get(t["entity"]) or t["name"] or ("Contact WhatsApp" if t["entity"].startswith("contact:") else t["entity"])
+        t["last_at"] = t["messages"][-1]["time"]
+    conversations = sorted(threads.values(), key=lambda t: t["last_at"], reverse=True)
+    people = [{"entity": e, "name": n} for e, n in octa.TEAM.items() if e not in threads]
+    return {"conversations": conversations, "people": people, "days": MESSAGE_DAYS}
+
+
+@app.post("/api/messages", status_code=201)
+def send_message(body: MessageIn, user: dict = Manager):
+    require_twin()
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(422, "Mesajul e gol.")
+    env = octa.envelope("outbound.message", body.to, {"text": text, "author": user["name"]})
+    try:
+        octa.post_now([env])
+    except Exception as exc:
+        log.warning("could not send a message through the twin: %s", exc)
+        raise HTTPException(502, "Twin-ul nu răspunde; mesajul nu a plecat.")
+    octa._cache["at"] = 0.0  # the sender sees it at the next read
+    return octa.to_message(env)

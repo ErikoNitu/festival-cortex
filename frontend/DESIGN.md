@@ -2,6 +2,68 @@
 
 > Read this before writing or changing any UI. Concrete values only. The console follows Direction A, "Site plan", chosen from three built prototypes (`explore/`). The public festival app follows Direction G, "Signs and stickers" (section 2.1), chosen from six prototypes (`explore/portals/`).
 
+## 0. Octa: the twin's dashboard (Înainte · Live)
+
+> This section governs the Octa dashboard (`src/features/octa/`, routes `/plan` and `/live`) built on the real twin (`/twin/`) and models (`/models/`), per `1-frontend.md` and `CLAUDE.md`. It shares one visual system with the ticket board (`web/DESIGN.md`): same palette, type, urgent rule and row style, so moving between them feels like one product. The rest of this file (sections 1+) describes the older demo console and the festival app.
+
+### 0.1 Product and audience
+- **What it is:** the festival's digital twin, made usable. Before the festival it answers "what if" (a ticket campaign → sales, crowds per zone and hour, what to buy and by when, power); during it, it is the coordinator's live map: where people are, what broke, who is closest, and the one tap that sends them.
+- **Who:** Selly (organiser) and the coordinators, on a laptop at the production desk and on the big screen in the control room (projector: nothing under 14px, contrast first). Managers on a phone between stages for the live part.
+- **The one action per mode:** *Înainte*: run a scenario and read what it changes (money, crowds, purchases). *Live*: get the right person to an incident (Trimite) and see them accept.
+- **Language:** Romanian in the interface (the team, the demo script and the ticket board are Romanian); code and this file in English. Times shown in Romania's time; stored and sent in UTC with `Z` (contract).
+
+### 0.2 Every backend capability, and where a person uses it
+Nothing in the backend is left without a screen; nothing on screen is fake when the backend has it.
+
+| Backend | What it gives | Where in the UI | Control |
+|---|---|---|---|
+| twin `GET /map` | 28 zones (capacity, usable m², density limit, aliases), ~560 assets (gates, toilets, bars, generators, fences, CCTV…), walk graph, context | The map, both modes; zone and asset sheets | Click a zone or asset; search by name or alias (`/`) |
+| twin `GET /registry` | 18 types; those with `display.layer` | **Layer menu, built from the registry** (never hard-coded): heatmaps (zone.occupancy, zone.forecast.occupancy, zone.risk, zone.power, zone.food_demand), points (gate.forecast.queue, sponsor.traffic, staff.status, incident.reported), timeseries (attendance, sales), table (procurement) | One active heatmap + any points; legend from `display.value/unit/relative_to` |
+| twin `GET /state/batch?at&scenario` | Every layer for every zone at a moment, per scenario | Înainte: the map at the chosen day/hour | Day tabs (Mie–Dum) + hour scrubber; scenario picker |
+| twin `GET /state?entity` | All layers of one entity | Zone / asset / person sheet | Click on the map or a list row |
+| twin `GET /timeseries` | One layer over time | The sheet's curve (a zone's evening, a gate's queue, power by hour) | Opens with the sheet; hover reads a value |
+| twin `GET /entities?kind=staff` + `staff.status` | 4.5k people, who is on shift, available, where | Live: people as small dots (available / busy); person sheet | Layer toggle "Oameni"; search a name |
+| twin `WS /ws` | Everything live: occupancy, incidents, tasks, acks, messages | Live map and feed update in place; connection state in the header | Automatic; "Reconectez…" when lost |
+| twin `GET /dispatch/candidates` | Top 5 people for an incident: role, distance, ETA, load, why | Incident sheet: "Cine e aproape" list | **Trimite** on a candidate; `tel:` link beside it |
+| twin `POST /events` | Publish | Trimite → `task.assigned` + `incident.updated(assigned)`; Rezolvat → `incident.updated(resolved)`; Raportează → `incident.reported`; Mesaj → `outbound.message` | Buttons in the incident sheet; "Raportează incident" on the map |
+| twin `task.acknowledged` (from SeiiBot) | The person's answer | Incident row and sheet: "acceptat · ETA 3 min" / "a refuzat" | — |
+| twin `message.received` | What came in on WhatsApp | Incident sheet: source messages (`evidence`), voice transcripts | — |
+| twin `GET/POST /sim/*` | Replay a scenario (dev and demo only; blocked on the public site) | Live header: "Pornește scenariul" | Shown only where `/sim/status` answers |
+| models `POST /scenarios/sales` | A what-if: campaigns (discount, 1+1, fixed price, flash; dates; ticket types), announcements, line-up changes | Înainte: **scenario builder** | Form; **Simulează**; progress until `scenario.completed` |
+| models `GET /scenarios` / `/{id}` | Revenue (p10–p90), tickets by type, attendance per day, deltas vs baseline, summary | Înainte: results, scenario list, compare to baseline | Pick a scenario; delta card |
+| models → twin layers | zone.risk, zone.power, zone.food_demand, sponsor.traffic, procurement.recommendation, attendance & sales forecasts | Înainte: map layers, **Achiziții** (sorted by order-by date, cost now vs late), **Energie** (kW by hour, peak), **Vânzări** curve with band | Tabs in the side panel |
+| models `GET /backtest` (+png) | How good the model was on 2026 | Înainte: "Cât de bun e modelul" | Link from the sales chart |
+| brain `POST /chat` | The assistant (not built yet) | Header: **Asistent** panel; while brain is absent it says so and offers what works | Opens with `?` or the button |
+| tickets (`hack.alexmicu.site`) | Incidents filed from WhatsApp as tickets (`source: tickets`, `ticket_id`) | Incident sheet: "Tichet GEN-12 ↗" | Link |
+
+### 0.3 Palette and type: the ticket board's, exactly
+Tokens are the ones in `web/DESIGN.md` §3–4: wall `#050505`, surfaces `#0C0D0C` / `#161816` / `#232523`, white at 100 / 66 / 48 %, hairline `rgb(255 255 255 / 0.09)`, one accent `#00FF00` (the primary action per area, selection, the "now" marker), Big Shoulders Display + Inter Tight, tabular numbers.
+
+**Data on the map uses no hues.** The registry's `scale` hints (`green-red`, `blue-yellow`) are mapped onto the night palette:
+- **Heatmaps are a white ramp**: zone fill = white at 4–60 % opacity by value (relative to capacity where `relative_to` is set), with the value printed in the zone. Above the limit (occupancy > 100 % of capacity, risk ≥ 0.8, density over `density_limit`) a zone gets **white hazard hatching** and its label inverts: that is the urgent rule, the same as the ticket board's.
+- **Points are shapes**: incidents by severity like ticket priority (5 = inverted pill pulsing, 4 = white disc, 3 = ring, 1–2 = small dot); staff dots white (available) or hollow (busy); gates as squares sized by wait.
+- **Green never encodes data.** It marks the selected thing, the primary action and the live "now".
+
+### 0.5 Exploration (`explore/octa/`, on live twin data)
+**The average we steer away from:** a dark "command center": sidebar nav, a row of KPI cards (people on site, incidents, revenue), a dark Mapbox map with red-yellow-green blobs, line and bar charts in cards on the right, a bell, neon glow.
+
+| | Direction | Reference | Composition | Signature interaction |
+|---|---|---|---|---|
+| A | **Harta e ecranul** | radar and ground-control screens | full-bleed map; registry layers on the left edge, the open thing on the right, time along the bottom | one time strip for both modes: Înainte = any day/hour, Live = pinned to "acum"; incidents as pins, "Cine e aproape" + Trimite in the sheet |
+| B | **Firul timpului** | a film editor's timeline, a tour's production schedule | the five days across the full width as lanes (people per day, each stage's evening, purchase deadlines) under a smaller map | click anywhere on the lanes: the playhead moves and the map shows that moment |
+| C | **Tabela** | departure boards, stock tapes (the ticket board's own rule) | zones as rows sorted by load, a locator map beside; Live puts incidents on top as rows | hover a row, its zone lights on the map |
+
+**Chosen: C, Tabela, with A's map** (December 2026). The board sits on the left, a little narrower (~40 %); the map gets the rest (~60 %). On the map, A's treatment: zone fill opacity by load and the value written in the zone (percent, score or kW), hatching over the limit. **Board and map are one selection, both ways:** clicking a zone selects and scrolls to its row; hovering or clicking a row lights its zone. The same holds for incidents (row ↔ pin) and people (row ↔ dot).
+
+**Compositional rule (Octa):** *the board says what, the map says where.* Every list is departure-board rows on the left; every row that has a place is lit on the map on the right when pointed at; nothing on the map is clickable without a row it opens.
+
+### 0.4 Rules carried over from the board
+- One primary (green) button per area; urgent = inverted white + pulse + hazard stripes; nothing else pulses.
+- Lists are departure-board rows (code/number · what · where · who · status · since).
+- The link is the state: mode, scenario, day/hour, layer, selected entity in the URL.
+- Live without reloading; say when the connection is lost; never block on the backend (show the last known state).
+- Keyboard: `/` search, `J`/`K` move, `Enter` open, `Esc` close, `?` shortcuts.
+
 ## 1. Product and audience
 - What it is: **one festival, everyone connected, one brain.** Cortex knows the official information (documents, rules, FAQs) and what is happening right now (incidents, services, schedule, WhatsApp), and everyone reaches it from the same engine: fans, parents, artists, partners, suppliers, staff, volunteers, managers and organizers.
 - **Two surfaces, one engine.** Role decides the surface and what is visible, never a separate product.

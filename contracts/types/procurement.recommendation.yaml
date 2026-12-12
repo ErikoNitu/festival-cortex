@@ -18,6 +18,10 @@ payload:
   category: { type: string, required: false }              # închiriere, consumabile, servicii
   label: { type: string, required: false }                 # nume lizibil: "cabluri de alimentare"
   loss_breakdown: { type: object, required: false }        # {base_price_eur, rush_price_eur, rush_logistics_eur, stockout_risk_eur}; suma = cost_late_eur
+  kit_by_zone: { type: object, required: false }          # consumabile: {zone: cantitate}, kit gata de pregătit pe zonă
+  by_type: { type: object, required: false }              # cabluri de alimentare: {"63A": m, "32A": m, "16A": m}
+  sizing_correction: { type: number, required: false }    # factorul învățat din tichetele de lipsă (1 = fără corecție)
+  need_p50: { type: number, required: false }             # necesarul p50 estimat (după corecție)
 display:
   layer: table
   value: quantity
