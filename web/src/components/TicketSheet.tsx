@@ -28,7 +28,7 @@ export function TicketSheet({ id, order }: { id: number; order: number[] }) {
     </div>
   )
   return (
-    <Panel label={t ? `Tichetul ${t.key}` : 'Tichet'} actions={nav}>
+    <Panel label={t ? `Tichetul ${t.key}` : 'Tichet'} actions={nav} modal={false}>
       {t ? <Body key={t.id} t={t} /> : loaded ? <Missing id={id} /> : <p className="panel-note">Se încarcă…</p>}
     </Panel>
   )
