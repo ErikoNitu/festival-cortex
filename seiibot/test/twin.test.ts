@@ -27,11 +27,13 @@ test('envelope: exact câmpurile plicului, scenario live', () => {
 
 test('Phones: citește harta și dă entitatea celui care scrie', () => {
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'phones-')), 'phones.local.yaml');
-  fs.writeFileSync(f, '# demo\nstaff:ana-pop: 0748 000 001\nstaff:dan-ionescu: "+40 748 000 002"\nlinie stricată\n');
+  fs.writeFileSync(f, '# demo\nstaff:ana-pop: 0748 000 001  # Ana Pop\nstaff:dan-ionescu: "+40 748 000 002"\nlinie stricată\n');
   const p = Phones.load(f);
   assert.equal(p.byStaff.get('staff:ana-pop'), '40748000001@s.whatsapp.net');
   assert.equal(p.byStaff.get('staff:dan-ionescu'), '40748000002@s.whatsapp.net');
   assert.equal(p.byStaff.size, 2);
+  assert.equal(p.names.get('staff:ana-pop'), 'Ana Pop');
+  assert.equal(p.names.get('staff:dan-ionescu'), undefined);
   assert.deepEqual(p.entityFor(['123@lid', '40748000001@s.whatsapp.net']), { entity: 'staff:ana-pop', known: true });
   const unknown = p.entityFor(['40711111111@s.whatsapp.net']);
   assert.equal(unknown.known, false);
@@ -39,6 +41,9 @@ test('Phones: citește harta și dă entitatea celui care scrie', () => {
   assert.ok(!unknown.entity.includes('40711111111')); // numărul nu iese din bot
   assert.equal(p.contacts.get(unknown.entity), '40711111111@s.whatsapp.net'); // dar i se poate răspunde
   assert.equal(Phones.load('/nu/exista').byStaff.size, 0);
+  const dir = Phones.load(path.dirname(f)); // un director nu se poate citi: hartă goală, fără excepție
+  assert.equal(dir.byStaff.size, 0);
+  assert.ok(dir.error);
 });
 
 test('parseAck: OK, ETA, refuz, altceva', () => {

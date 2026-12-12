@@ -1067,11 +1067,20 @@ export function createMockApi(): CortexApi {
       injectInbound(personId, text, kind = 'text', intent) {
         ingest(personId, text, kind, intent)
       },
-      addPeople(people) {
+      addPeople(people, refresh = false) {
         const fresh = people.filter((p) => !person(p.id))
-        if (!fresh.length) return
-        db.people.push(...clone(fresh))
-        push('people', ...fresh)
+        if (fresh.length) {
+          db.people.push(...clone(fresh))
+          push('people', ...fresh)
+        }
+        if (!refresh) return
+        for (const p of people) {
+          const cur = person(p.id)
+          if (cur && (cur.name !== p.name || cur.title !== p.title)) {
+            Object.assign(cur, { name: p.name, title: p.title })
+            push('people', cur)
+          }
+        }
       },
       setVenue(key) {
         sessionStorage.setItem(VENUE_KEY, key)

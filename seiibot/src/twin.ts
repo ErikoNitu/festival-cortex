@@ -35,26 +35,38 @@ export function envelope(type: string, entity: string, payload: Record<string, u
 }
 
 /**
- * Harta locală staff:id → telefon (`phones.local.yaml`, în afara git-ului), câte o linie:
- *   staff:ana-pop: 0748 000 000
+ * Harta locală staff:id → telefon (`phones.local.yaml`, în afara git-ului), câte o linie, cu numele opțional:
+ *   staff:ana-pop: 0748 000 000  # Ana Pop
  * Liniile goale și cele care încep cu # se ignoră.
  */
 export class Phones {
   readonly byJid = new Map<string, string>();
   readonly byStaff = new Map<string, string>();
+  /** staff:id -> numele omului, din comentariul de pe linie (`staff:ana-pop: 07…  # Ana Pop`). */
+  readonly names = new Map<string, string>();
   /** contact:<hash> -> jid, pentru cei care ne-au scris (doar în memorie), ca dispeceratul să le poată răspunde. */
   readonly contacts = new Map<string, string>();
 
-  static load(file: string): Phones {
-    const p = new Phones();
+  /** Un fișier care lipsește sau nu se poate citi dă o hartă goală (`error`), nu oprește botul. */
+  static load(file: string): Phones & { error?: string } {
+    const p: Phones & { error?: string } = new Phones();
     if (!file || !fs.existsSync(file)) return p;
-    for (const raw of fs.readFileSync(file, 'utf8').split('\n')) {
+    let text: string;
+    try {
+      text = fs.readFileSync(file, 'utf8');
+    } catch (err) {
+      p.error = (err as Error).message;
+      return p;
+    }
+    for (const raw of text.split('\n')) {
+      const name = /#\s*(.+?)\s*$/.exec(raw)?.[1];
       const line = raw.replace(/#.*/, '').trim();
       const m = /^(staff:[^:\s]+)\s*:\s*["']?([^"']+?)["']?$/.exec(line);
       const jid = m && parseJidInput(m[2]);
       if (m && jid) {
         p.byJid.set(jid, m[1]);
         p.byStaff.set(m[1], jid);
+        if (name) p.names.set(m[1], name);
       }
     }
     return p;

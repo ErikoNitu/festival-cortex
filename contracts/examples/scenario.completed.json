@@ -10,22 +10,22 @@
   "payload": {
     "scenario": "scn-01JF8Z7Q4N2W8R3T5Y6M7K8N4A",
     "summary": {
-      "revenue_eur": 9990000,
+      "revenue_eur": 22626248.0,
       "delta_revenue_eur": 140000,
-      "tickets": 101200,
+      "tickets": 262117,
       "delta_tickets": 2700,
-      "peak_attendance": 50100,
-      "peak_power_kw": 6420,
+      "peak_attendance": 155130,
+      "peak_power_kw": 6668.0,
       "max_risk": {
         "zone": "zone:main-stage",
-        "time": "2027-07-10T20:00:00Z",
-        "score": 0.86
+        "time": "2027-07-10T19:00:00Z",
+        "score": 0.85
       },
       "procurement": [
         {
           "item": "item:fences",
-          "quantity": 300,
-          "order_by": "2027-05-01"
+          "quantity": 290.0,
+          "order_by": "2027-04-30"
         }
       ],
       "occupancy_source": "twin"

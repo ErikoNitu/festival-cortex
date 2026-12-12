@@ -198,8 +198,9 @@ def fit(history_dir: Path = HISTORY_DIR) -> dict:
         weather=_fit_weather(wx),
         procurement=proc_cal,
         procurement_emergency_loss_eur=proc_loss,
-        sponsor=dict(turnover={"path": 1.2, "gate": 1.5, "stage": 0.25, "food": 0.5,
-                               "bar": 0.4, "camping": 0.1}, exposure=0.35),
+        sponsor=dict(turnover={"path": 1.2, "gate": 1.5, "transport": 1.2, "plaza": 0.9,
+                               "stage": 0.25, "food": 0.5, "bar": 0.4, "vip": 0.3,
+                               "leisure": 0.6, "beach": 0.4, "camping": 0.1}, exposure=0.35),
     )
 
 
