@@ -37,12 +37,18 @@ db.init()
 
 # ---------- Octa (app/octa.py): tickets as incidents and tasks in the twin, when TWIN_URL is set ----------
 
+def guess_zone(*texts: str) -> "str | None":
+    """Zone from the text, using the twin's map names and aliases; None when nothing matches."""
+    z = octa.zone_for(" ".join(t for t in texts if t))
+    return z if z.startswith("zone:") else None
+
+
 def publish_created(conn, ticket: dict) -> None:
     octa.publish(octa.on_created(ticket, lambda mid: db.staff_of(conn, mid), db.staff_by_jid(conn)))
 
 
 def publish_changed(conn, before: dict, after: dict) -> None:
-    octa.publish(octa.on_changed(before, after, lambda mid: db.staff_of(conn, mid)))
+    octa.publish(octa.on_changed(before, after, lambda mid: db.staff_of(conn, mid), db.staff_by_jid(conn)))
 
 
 def handle_acknowledged(env: dict) -> None:
@@ -143,6 +149,7 @@ def intake(body: Intake):
         ticket = db.create_ticket(
             conn,
             **fields,
+            zone=guess_zone(body.text, fields.get("title", ""), fields.get("description", "")),
             queue_id=db.intake_queue_id(conn),
             reporter_name=body.sender_name,
             reporter_jid=body.sender_jid,
@@ -450,6 +457,8 @@ class TicketIn(BaseModel):
     reporter_name: str = Field("", max_length=100)
     reporter_jid: str = Field("", max_length=100)
     source: Literal["web", "whatsapp"] = "web"
+    # A zone id from the twin's map (zone:main-stage). Omitted: guessed from the text.
+    zone: Optional[str] = Field(None, max_length=80, pattern=r"^zone:[a-z0-9-]+$")
 
 
 class TicketPatch(BaseModel):
@@ -463,6 +472,8 @@ class TicketPatch(BaseModel):
     project_id: Optional[int] = None
     label_ids: Optional[List[int]] = None
     due_date: Optional[date] = None
+    # A zone id from the twin's map, or null to clear it (the twin then gets "unknown").
+    zone: Optional[str] = Field(None, max_length=80, pattern=r"^zone:[a-z0-9-]+$")
 
 
 def check_refs(conn, queue_id=None, assignee_id=None, project_id=None, label_ids=None) -> None:
@@ -495,6 +506,8 @@ def tickets(queue_id: Optional[int] = None, user: dict = Manager):
 @app.post("/api/tickets", status_code=201)
 def create_ticket(body: TicketIn, user: dict = Manager):
     fields = dates_to_text(body.model_dump())
+    if not fields.get("zone"):
+        fields["zone"] = guess_zone(fields["title"], fields.get("description", ""))
     with db.connect() as conn:
         if fields["assignee_id"] == "auto":
             fields["assignee_id"] = db.least_loaded_member(conn)
@@ -502,6 +515,12 @@ def create_ticket(body: TicketIn, user: dict = Manager):
         ticket = db.create_ticket(conn, **fields, created_by=user["id"])
         publish_created(conn, ticket)
         return ticket
+
+
+@app.get("/api/zones")
+def zones(user: dict = Manager):
+    """The festival map's zones, for the ticket's zone picker (from the twin; [] while it loads)."""
+    return octa.zone_names()
 
 
 @app.patch("/api/tickets/{ticket_id}")

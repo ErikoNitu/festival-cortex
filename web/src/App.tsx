@@ -6,6 +6,7 @@ import { Avatar, Kbd } from './components/bits'
 import { LabelsPanel } from './components/LabelsPanel'
 import { Managers } from './components/Managers'
 import { MessagesPanel } from './components/MessagesPanel'
+import { MiniMap } from './components/MiniMap'
 import { NewTicket } from './components/NewTicket'
 import { Projects } from './components/Projects'
 import { Queues } from './components/Queues'
@@ -73,6 +74,7 @@ export function App() {
         <Header onHelp={() => setHelp(true)} />
         <Board filters={filters} sections={sections} total={total} selected={selected} onSelect={setSelected} showDone={showDone} setShowDone={setShowDone} />
       </div>
+      <MiniMap focusId={panel.kind === 'ticket' ? panel.id : selected} panelOpen={panel.kind !== 'none'} />
       {panel.kind === 'ticket' && <TicketSheet id={panel.id} order={order} />}
       {panel.kind === 'new' && <NewTicket />}
       {panel.kind === 'team' && <Team />}

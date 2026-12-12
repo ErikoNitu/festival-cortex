@@ -39,6 +39,7 @@ export function useBoard(filters: Filters, showDone: boolean) {
       if (filters.cine === 'nimeni' ? t.assignee_id != null : filters.cine && String(t.assignee_id) !== filters.cine) return false
       if (filters.cat && t.category.toLowerCase() !== filters.cat.toLowerCase()) return false
       if (filters.pri && t.priority !== filters.pri) return false
+      if (filters.zona && t.zone !== filters.zona) return false
       if (filters.proiect === 'fara' ? t.project_id != null : filters.proiect && String(t.project_id) !== filters.proiect) return false
       if (filters.eticheta && !t.labels.some((l) => String(l.id) === filters.eticheta)) return false
       if (!dueMatches(t, filters.termen)) return false
@@ -70,5 +71,5 @@ export function useTally() {
 }
 
 /** Filters beyond the queue and the view (the queue is where you are, not a filter to clear). */
-export const hasFilters = (f: Filters) => Boolean(f.q || f.cine || f.cat || f.pri || f.f || f.proiect || f.eticheta || f.termen)
-export const NO_FILTERS = { q: '', cine: '', cat: '', pri: '', f: '', proiect: '', eticheta: '', termen: '' } as const
+export const hasFilters = (f: Filters) => Boolean(f.q || f.cine || f.cat || f.pri || f.f || f.proiect || f.eticheta || f.termen || f.zona)
+export const NO_FILTERS = { q: '', cine: '', cat: '', pri: '', f: '', proiect: '', eticheta: '', termen: '', zona: '' } as const
