@@ -1,0 +1,225 @@
+"""procurement.recommendation: sizing rules + newsvendor with improving information.
+
+Pure functions, no I/O. The same sizing rules are used by the synthetic history generator, so
+history and recommendations agree on what "the need" is.
+
+Decision model (per item):
+- need D = sizing_rule(peak forecast). From the input we get the p50 need and the p90 need; at
+  `as_of` the forecast error is sigma0 = (need_p90 - need_p50) / 1.2816.
+- information improves:
+      sigma(d) = sigma0 * sqrt((days_before(d) + FLOOR) / (days_before(as_of) + FLOOR)).
+- price c(d) is flat until `flat_days` before the festival, then rises linearly; the last 7 days
+  are emergency purchases at `emergency_mult` x base (no lead time; that is what you pay for).
+- ordering on day d is feasible only if d + lead_time <= festival start - SETUP_DAYS.
+- if ordered on d you order the critical-ratio quantile Q = mu + z*sigma(d), CR = (ce - c)/ce, and
+  cover any shortfall in the last week at ce. Expected cost (seen from today):
+      E[C(d)] = c(d) * (mu + z*sigma(d)) + ce * sigma(d) * L(z),  L(z) = phi(z) - z*(1 - Phi(z))
+- recommend order_by = argmin_d E[C(d)] (latest such date on ties), quantity = Q at that date.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import math
+
+import numpy as np
+import pandas as pd
+
+SETUP_DAYS = 3
+FLOOR_DAYS = 10
+EMERGENCY_WINDOW = 7
+
+# item -> rule parameters. base_price is the 2027 list price per unit (overridden by calibration).
+ITEM_RULES: dict[str, dict] = {
+    "item:fences": dict(unit="m", base_price=24.0, lead_time_days=14, flat_days=68,
+                        emergency_mult=2.3, round_to=10, label="garduri"),
+    "item:toilets": dict(unit="buc", base_price=85.0, lead_time_days=21, flat_days=60,
+                         emergency_mult=2.0, round_to=5, label="toalete"),
+    "item:generators": dict(unit="buc (500 kVA)", base_price=3400.0, lead_time_days=30,
+                            flat_days=90, emergency_mult=2.4, round_to=1, label="generatoare"),
+    "item:security-crews": dict(unit="echipaje (4 agenți)", base_price=1500.0,
+                                lead_time_days=30, flat_days=90, emergency_mult=1.9, round_to=1,
+                                label="echipaje de pază"),
+    "item:ambulances": dict(unit="buc", base_price=2400.0, lead_time_days=21, flat_days=60,
+                            emergency_mult=2.1, round_to=1, label="ambulanțe"),
+}
+
+# sizing constants
+FENCE_THRESHOLD = 0.8          # fence the part of a crowd above 80% of zone capacity
+FENCE_PEOPLE_PER_M = 50        # 1 m of crowd-control barrier per 50 people above threshold
+FENCE_KINDS = ("stage", "gate")
+TOILET_PEOPLE_PER_UNIT = 100
+GENERATOR_KW_PER_UNIT = 400.0  # 500 kVA at pf 0.8
+GENERATOR_RESERVE = 1.2
+SECURITY_PEOPLE_PER_CREW = 1000
+AMBULANCE_PEOPLE_PER_UNIT = 10000
+
+
+def fence_metres(peak_by_zone: dict[str, float], caps: dict[str, float]) -> float:
+    return sum(max(0.0, peak_by_zone[z] - FENCE_THRESHOLD * caps[z]) / FENCE_PEOPLE_PER_M
+               for z in peak_by_zone)
+
+
+def needs(peak_by_zone: dict[str, float], caps: dict[str, float], kinds: dict[str, str],
+          peak_attendance: float, peak_kw: float) -> dict[str, float]:
+    """Raw (unrounded) need per item from peak quantities.
+
+    peak_by_zone: peak hourly people per zone; kinds: zone -> kind.
+    """
+    fz = {z: v for z, v in peak_by_zone.items() if kinds.get(z) in FENCE_KINDS}
+    stage_crowd = sum(v for z, v in peak_by_zone.items() if kinds.get(z) == "stage")
+    return {
+        "item:fences": fence_metres(fz, caps),
+        "item:toilets": peak_attendance / TOILET_PEOPLE_PER_UNIT,
+        "item:generators": peak_kw * GENERATOR_RESERVE / GENERATOR_KW_PER_UNIT,
+        "item:security-crews": stage_crowd / SECURITY_PEOPLE_PER_CREW,
+        "item:ambulances": peak_attendance / AMBULANCE_PEOPLE_PER_UNIT + 1,
+    }
+
+
+def price_multiplier(days_before: np.ndarray | float, flat_days: int,
+                     emergency_mult: float) -> np.ndarray:
+    """Price multiplier vs base for an order placed `days_before` the festival start."""
+    d = np.asarray(days_before, dtype=float)
+    ramp_top = 1.0 + 0.55 * (emergency_mult - 1.0)  # price just before the emergency week
+    lin = 1.0 + (ramp_top - 1.0) * (flat_days - d) / max(1, flat_days - EMERGENCY_WINDOW)
+    m = np.where(d >= flat_days, 1.0, lin)
+    return np.where(d <= EMERGENCY_WINDOW, emergency_mult, m)
+
+
+def _phi(z):
+    return np.exp(-0.5 * z * z) / math.sqrt(2 * math.pi)
+
+
+def _Phi(z):
+    return 0.5 * (1 + np.vectorize(math.erf)(z / math.sqrt(2)))
+
+
+def _z_of(p: np.ndarray) -> np.ndarray:
+    """Inverse standard normal CDF (Acklam approximation), vectorised."""
+    p = np.clip(np.asarray(p, dtype=float), 1e-6, 1 - 1e-6)
+    a = [-3.969683028665376e01, 2.209460984245205e02, -2.759285104469687e02,
+         1.383577518672690e02, -3.066479806614716e01, 2.506628277459239e00]
+    b = [-5.447609879822406e01, 1.615858368580409e02, -1.556989798598866e02,
+         6.680131188771972e01, -1.328068155288572e01]
+    c = [-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e00,
+         -2.549671010139109e00, 4.374664141464968e00, 2.938163982698783e00]
+    d = [7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e00,
+         3.754408661907416e00]
+    out = np.empty_like(p)
+    lo, hi = p < 0.02425, p > 1 - 0.02425
+    mid = ~(lo | hi)
+    q = np.sqrt(-2 * np.log(p[lo]))
+    out[lo] = (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / (
+        (((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
+    q = p[mid] - 0.5
+    r = q * q
+    out[mid] = (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (
+        ((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1)
+    q = np.sqrt(-2 * np.log(1 - p[hi]))
+    out[hi] = -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / (
+        (((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
+    return out
+
+
+def _round_up(x: float, step: int) -> float:
+    return float(math.ceil(max(0.0, x) / step) * step)
+
+
+def _peaks(occ_df: pd.DataFrame, col: str) -> dict[str, float]:
+    return occ_df.groupby("zone")[col].max().to_dict()
+
+
+def _fmt_eur(x: float) -> str:
+    return f"{x:,.0f}".replace(",", ".") + " EUR"
+
+
+_RO_MONTHS = ["", "ianuarie", "februarie", "martie", "aprilie", "mai", "iunie", "iulie",
+              "august", "septembrie", "octombrie", "noiembrie", "decembrie"]
+
+
+def _fmt_date(d: dt.date) -> str:
+    return f"{d.day} {_RO_MONTHS[d.month]}"
+
+
+def recommend(occ_df: pd.DataFrame, power_df: pd.DataFrame | None, attendance_days: list[dict],
+              as_of: dt.date, fest_start: dt.date, calib: dict | None = None,
+              zones: dict | None = None) -> list[dict]:
+    """One recommendation per item. Returns payload dicts with an extra "entity" key.
+
+    occ_df: occupancy rows [zone, time, ..., people, capacity, p10, p90]; zone kinds come from
+    `zones` (mapdata.Zone) when given, otherwise from calib["zone_kinds"] or the zone id.
+    power_df: [entity, time, kw, p90_kw] or None.
+    """
+    calib = calib or {}
+    kinds = {}
+    if zones:
+        kinds = {z: zones[z].kind for z in zones}
+    kinds = {**calib.get("zone_kinds", {}), **kinds}
+    for z in occ_df["zone"].unique():
+        kinds.setdefault(z, next((k for k in ("stage", "gate", "food", "camping", "path")
+                                  if k in z), "other"))
+    caps = occ_df.groupby("zone")["capacity"].max().astype(float).to_dict()
+    peak50, peak90 = _peaks(occ_df, "people"), _peaks(occ_df, "p90")
+    att50 = max((float(d["people"]) for d in attendance_days), default=0.0)
+    att90 = max((float(d.get("p90", d["people"])) for d in attendance_days), default=att50)
+    if power_df is not None and len(power_df):
+        tot = power_df.groupby("time")[["kw", "p90_kw"]].sum()
+        kw50, kw90 = float(tot["kw"].max()), float(tot["p90_kw"].max())
+    else:
+        kw50 = kw90 = 0.0
+    n50 = needs(peak50, caps, kinds, att50, kw50)
+    n90 = needs(peak90, caps, kinds, att90, kw90)
+
+    days_now = (fest_start - as_of).days
+    cal_items = calib.get("procurement", {})
+    out = []
+    for item, rule in ITEM_RULES.items():
+        rule = {**rule, **{k: v for k, v in cal_items.get(item, {}).items() if k in rule}}
+        mu = n50[item]
+        sigma0 = max((n90[item] - mu) / 1.2816, 0.03 * mu, 1e-6)
+        base, ce_mult = rule["base_price"], rule["emergency_mult"]
+        ce = base * ce_mult
+        last_feasible = fest_start - dt.timedelta(days=SETUP_DAYS + rule["lead_time_days"])
+        n_cand = (last_feasible - as_of).days + 1
+        late_cost = _round_up(mu, rule["round_to"]) * ce
+        if n_cand <= 0:  # too late for a normal order: everything is an emergency buy
+            q = _round_up(mu + sigma0 * 1.2816, rule["round_to"])
+            out.append(dict(entity=item, quantity=q, unit=rule["unit"],
+                            order_by=as_of.isoformat(), cost_now_eur=round(q * ce, 0),
+                            cost_late_eur=round(late_cost, 0), cost_at_order_by_eur=round(q * ce),
+                            savings_eur=0.0, quantity_p90=_round_up(n90[item], rule["round_to"]),
+                            lead_time_days=rule["lead_time_days"],
+                            rationale=f"Prea târziu pentru o comandă normală la {rule['label']}: "
+                                      f"cumpărare de urgență, {_fmt_eur(q * ce)}."))
+            continue
+        offs = np.arange(n_cand)
+        days_before = days_now - offs
+        c = base * price_multiplier(days_before, rule["flat_days"], ce_mult)
+        sig = sigma0 * np.sqrt((days_before + FLOOR_DAYS) / (days_now + FLOOR_DAYS))
+        cr = np.clip((ce - c) / ce, 1e-4, 1 - 1e-4)
+        z = _z_of(cr)
+        L = _phi(z) - z * (1 - _Phi(z))
+        q = np.maximum(mu + z * sig, 0)
+        cost = c * q + ce * sig * L
+        best = int(np.flatnonzero(cost <= cost.min() * (1 + 1e-9))[-1])
+        order_by = as_of + dt.timedelta(days=best)
+        qty = _round_up(q[best], rule["round_to"])
+        cost_by, cost_now = float(cost[best]), float(cost[0])
+        savings = late_cost - cost_by
+        rationale = (
+            f"Necesar estimat {mu:.0f} {rule['unit']} (p90 {n90[item]:.0f}); comandă "
+            f"{qty:.0f} {rule['unit']} până pe {_fmt_date(order_by)}: prețul e stabil până "
+            f"cu {rule['flat_days']} zile înainte de festival, iar până atunci incertitudinea "
+            f"scade cu {100 * (1 - sig[best] / sig[0]):.0f}%. Cumpărat în ultima săptămână "
+            f"(preț de urgență x{ce_mult:.1f}) ar costa {_fmt_eur(late_cost)}, adică "
+            f"{_fmt_eur(savings)} în plus."
+        )
+        out.append(dict(
+            entity=item, quantity=qty, unit=rule["unit"], order_by=order_by.isoformat(),
+            cost_now_eur=round(cost_now, 0), cost_late_eur=round(late_cost, 0),
+            cost_at_order_by_eur=round(cost_by, 0), savings_eur=round(savings, 0),
+            quantity_p90=_round_up(n90[item], rule["round_to"]),
+            lead_time_days=int(rule["lead_time_days"]), rationale=rationale,
+        ))
+    return out

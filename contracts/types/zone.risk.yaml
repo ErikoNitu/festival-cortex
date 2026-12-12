@@ -1,0 +1,13 @@
+type: zone.risk
+version: 1
+owner: models
+entity_kind: zone
+description: Scor de risc de incident pe zonă și oră (probabilitatea a cel puțin un incident în ora respectivă), cu motive lizibile.
+payload:
+  score: { type: number, min: 0, max: 1, required: true }
+  reasons: { type: array, items: string }
+display:
+  layer: heatmap
+  value: score
+  scale: green-red
+  unit: "0-1"

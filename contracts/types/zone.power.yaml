@@ -1,0 +1,13 @@
+type: zone.power
+version: 1
+owner: models
+entity_kind: zone
+description: Consum de energie prognozat pe zonă și oră (kW), cu p90.
+payload:
+  kw: { type: number, min: 0, required: true }
+  p90_kw: { type: number, min: 0, required: true }
+display:
+  layer: heatmap
+  value: kw
+  scale: blue-yellow
+  unit: kW
