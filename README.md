@@ -2,9 +2,20 @@
 
 AI-powered operational coordination for festivals: a WhatsApp bot for staff, an AI orchestration backend, and a web command center for managers.
 
-## Web frontend
+## Site-uri live
 
-Live demo (simulated backend, no login needed): **https://erikonitu.github.io/festival-cortex/**
+| Ce | Link |
+| --- | --- |
+| Pagina de start (creierul animat) | https://mountainthankyou.alexmicu.site/ |
+| Octa, digital twin-ul: prognoze și scenarii (Înainte) | https://mountainthankyou.alexmicu.site/octa |
+| Octa în timpul festivalului (Live) | https://mountainthankyou.alexmicu.site/octa/live |
+| Aplicația de tichete (login de manager) | https://hack.alexmicu.site/ |
+| API twin: health, registrul de tipuri | https://mountainthankyou.alexmicu.site/twin/health · https://mountainthankyou.alexmicu.site/twin/registry |
+| API models: health, documentația API | https://mountainthankyou.alexmicu.site/models/health · https://mountainthankyou.alexmicu.site/models/docs |
+
+Se actualizează singure la fiecare commit pe `main` (vezi [deploy/README.md](deploy/README.md)).
+
+## Web frontend
 
 ### Run it locally
 
