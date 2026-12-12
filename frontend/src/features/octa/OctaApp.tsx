@@ -190,6 +190,7 @@ function MapPane({
   const incidents = useOcta((s) => s.incidents)
   const fresh = useOcta((s) => s.fresh)
   const staff = useOcta((s) => s.staffStatus)
+  const who = useOcta((s) => s.people)
   const layers = useOcta((s) => s.layers)
   const live = route.mode === 'live'
   const points = layers.filter((l) => l.kind === 'points' && (live ? l.live : !l.live))
@@ -258,7 +259,7 @@ function MapPane({
   if (live && on['staff.status']) {
     let k = 0
     for (const [id, e] of Object.entries(staff)) {
-      const p = e.payload as { available?: boolean; zone?: string }
+      const p = e.payload as { available?: boolean; zone?: string; note?: string }
       const z = world.zoneById[p.zone ?? '']
       if (!z || k++ > 1500) continue
       // spread people inside their zone, deterministically by id
@@ -270,6 +271,7 @@ function MapPane({
         at: [z.center[0] + ((hsh & 255) / 255 - 0.5) * r, z.center[1] + (((hsh >> 8) & 255) / 255 - 0.5) * r],
         look: p.available ? 'dot' : 'hollow',
         size: 2.4,
+        label: `${who[id]?.name ?? p.note ?? id}${p.available ? '' : ' (indisponibil)'}`,
       })
     }
   }
