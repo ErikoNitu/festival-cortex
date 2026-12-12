@@ -122,7 +122,8 @@ export async function runForecast(world: World, day: number, scenario: string) {
   let hour = FROM
   const tick = (now: number) => {
     if (id !== run) return
-    t += Math.min(100, now - last) / MS_PER_HOUR // a hidden tab pauses the show instead of skipping it
+    // rAF stamps can precede performance.now(); a hidden tab pauses the show instead of skipping it
+    t += Math.min(100, Math.max(0, now - last)) / MS_PER_HOUR
     last = now
     if (t >= TO) return finish(world)
     const i = Math.floor(t) - FROM
