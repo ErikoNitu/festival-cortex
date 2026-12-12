@@ -1,0 +1,26 @@
+{
+  "id": "01M9NDX563FDGDYQRWSF5S3GY8",
+  "type": "zone.staffing",
+  "version": 1,
+  "source": "models",
+  "entity": "zone:main-stage",
+  "time": "2027-07-10T20:00:00Z",
+  "emitted_at": "2026-12-12T15:00:00Z",
+  "scenario": "baseline",
+  "payload": {
+    "staff_needed": 412,
+    "p90_staff_needed": 468,
+    "by_role": {
+      "security": 330,
+      "medical": 66,
+      "info": 0,
+      "cleaning": 10,
+      "responders": 6
+    },
+    "reasons": [
+      "ocupare 118% din capacitate",
+      "risc 0.93",
+      "~2.9 tichete/h × 31 min"
+    ]
+  }
+}

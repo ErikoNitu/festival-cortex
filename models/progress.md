@@ -42,3 +42,22 @@ Branch: `models/forecasting`. Specificația: `5-forecasting-models.md`. Document
 - **De luat în calcul:** efectul net al unei campanii e mic într-un model Bass (aduce vânzările mai
   devreme). Dacă vrem un efect mai vizibil în demo, putem folosi o campanie mai lungă sau o reducere
   mai mare.
+
+## Actualizare 12 decembrie (seara): pregătire pentru primul demo
+
+- **Recalibrat pe harta reală a twin-ului:** 28 de zone, lineup-ul real, 104k-155k oameni pe zi.
+  Main stage sâmbătă la 116%, risc 0.85.
+- **Garduri:** 300 m până pe 30 aprilie.
+- **Consumabile tehnice** (din feedback-ul juriului): cabluri, prelungitoare, fibră optică,
+  cabluri de semnal, bride de plastic și metalice, dimensionate din planul hărții.
+- **Costul cumpărării târzii defalcat** (`loss_breakdown`): preț de urgență, transport urgent,
+  risc de stoc epuizat.
+- **Propunere de buget pentru directorul general** (`budget.proposal`, `GET /budget/{id}`):
+  1.46M EUR aprobat la timp față de 2.73M EUR în ultimul moment.
+- **Tichetele închise alimentează modelul**, iar personalul se prognozează pe zone și ore
+  (`zone.staffing`).
+- **Deploy pe CT 103:** container `models` pe :8001 lângă twin, expus pe site sub `/models/`;
+  testele rulează în build-ul imaginii.
+- **Învățare după eveniment** (`learning.py`): tichetele de lipsă sunt negative reinforcement
+  pentru dimensionarea achizițiilor la ediția următoare. Pe o lume falsă, cheltuielile de urgență
+  scad de la 105k la 1.3k EUR în 4 ediții (`reports/learning_loop.png`).

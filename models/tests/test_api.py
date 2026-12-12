@@ -4,6 +4,7 @@ twin-style occupancy goes through the derived chain, and the HTTP API answers.""
 from __future__ import annotations
 
 import json
+import re
 import time
 
 import pytest
@@ -12,7 +13,8 @@ import yaml
 from octa_models.config import ARTIFACTS_DIR, CONTRACTS_DIR
 
 OUR_TYPES = ["attendance.forecast", "sales.forecast", "zone.power", "zone.food_demand",
-             "sponsor.traffic", "zone.risk", "procurement.recommendation", "scenario.completed"]
+             "sponsor.traffic", "zone.risk", "procurement.recommendation", "scenario.completed",
+             "zone.staffing", "budget.proposal"]
 ENVELOPE_KEYS = {"id", "type", "version", "source", "entity", "time", "emitted_at", "scenario",
                  "payload"}
 
@@ -86,6 +88,7 @@ def test_examples_match_registry(reg):
     for t in OUR_TYPES:
         ex = json.loads((CONTRACTS_DIR / "examples" / f"{t}.json").read_text())
         assert ex["type"] == t
+        assert re.fullmatch(r"[0-9A-HJKMNP-TV-Z]{26}", ex["id"]), f"{t}: id is not a ULID"
         validate(ex, reg)
         assert "display" in reg[t] and "layer" in reg[t]["display"]
 

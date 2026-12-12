@@ -67,6 +67,25 @@ class SalesScenario(BaseModel):
     scenario_id: str | None = None
 
 
+class ClosedTask(BaseModel):
+    id: str | None = None
+    title: str = ""
+    description: str = ""
+    category: str = ""
+    zone: str | None = Field(None, description="zone id or a name/alias from the map")
+    priority: str = "medium"
+    created_at: str
+    resolved_at: str | None = None
+    duration_min: float | None = None
+
+
+TICKETS_URL = os.environ.get("TICKETS_URL", "")
+TICKETS_EMAIL = os.environ.get("TICKETS_EMAIL", "")
+TICKETS_PASSWORD = os.environ.get("TICKETS_PASSWORD", "")
+TICKETS_POLL = float(os.environ.get("OCTA_TICKETS_POLL", "60"))
+CORS_ORIGINS = [o.strip() for o in os.environ.get("OCTA_CORS_ORIGINS", "*").split(",") if o.strip()]
+
+
 class _Runtime:
     engine: Engine | None = None
     occ_buffer: dict[str, dict[tuple[str, str], dict]] = {}
@@ -98,6 +117,38 @@ async def _occupancy_listener() -> None:
             continue
         rt.occ_buffer.setdefault(sid, {})[(ev.get("entity", ""), ev.get("time", ""))] = ev
         rt.occ_last[sid] = time.monotonic()
+
+
+async def _refresh_field() -> None:
+    eng = rt.engine
+    if eng is not None:
+        ids = await asyncio.to_thread(eng.refresh_from_field)
+        log.info("field feedback: recomputed %s", ids)
+
+
+async def _tickets_poller() -> None:
+    """Closed tickets from the ticket app -> field log -> model."""
+    eng = rt.engine
+    assert eng is not None
+    while True:
+        try:
+            n = await asyncio.to_thread(eng.field.pull_tickets, TICKETS_URL, TICKETS_EMAIL,
+                                        TICKETS_PASSWORD)
+            if n:
+                log.info("tickets: %d newly closed", n)
+                await _refresh_field()
+        except Exception as e:
+            log.warning("tickets poll failed: %s", e)
+        await asyncio.sleep(TICKETS_POLL)
+
+
+async def _incident_listener() -> None:
+    """Resolved incidents in the twin -> field log -> model."""
+    eng = rt.engine
+    assert eng is not None
+    async for ev in subscribe("incident.*"):
+        if eng.field.on_twin_event(ev):
+            await _refresh_field()
 
 
 async def _scheduler() -> None:
@@ -142,6 +193,9 @@ async def lifespan(app: FastAPI):
     if rt.engine:
         if SUBSCRIBE:
             rt.tasks.append(asyncio.create_task(_occupancy_listener()))
+            rt.tasks.append(asyncio.create_task(_incident_listener()))
+        if TICKETS_URL and TICKETS_EMAIL and TICKETS_PASSWORD:
+            rt.tasks.append(asyncio.create_task(_tickets_poller()))
         rt.tasks.append(asyncio.create_task(_scheduler()))
         await _start_scenario(None, "baseline")
     yield
@@ -150,7 +204,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Octa models", version="0.1.0", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"],
+app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["*"],
                    allow_headers=["*"])
 
 
@@ -199,6 +253,104 @@ def get_scenario(scenario_id: str, layers: Literal["none", "all"] = "none") -> d
         out["layers"] = {k: json.loads(v.to_json(orient="records")) for k, v in st.layers.items()}
         out["sales"] = {k: v for k, v in (st.sales or {}).items() if k != "attendance_samples"}
     return out
+
+
+@app.post("/feedback/tasks")
+async def feedback_tasks(tasks: list[ClosedTask]) -> dict:
+    """Closed tasks from the field. They update zone.risk and zone.staffing of every scenario."""
+    from .feedback import record_from_task
+
+    eng = _engine()
+    recs = [record_from_task(t.model_dump(), eng.field.matcher) for t in tasks]
+    added = eng.field.add(recs)
+    if added:
+        await _refresh_field()
+    return {"added": added, "field": eng.field.stats().summary(),
+            "zones": {r.ref: r.zone for r in recs}}
+
+
+@app.post("/feedback/pull")
+async def feedback_pull() -> dict:
+    """Pull closed tickets from the ticket app now (TICKETS_URL/EMAIL/PASSWORD)."""
+    eng = _engine()
+    if not (TICKETS_URL and TICKETS_EMAIL and TICKETS_PASSWORD):
+        raise HTTPException(400, "set TICKETS_URL, TICKETS_EMAIL, TICKETS_PASSWORD")
+    try:
+        added = await asyncio.to_thread(eng.field.pull_tickets, TICKETS_URL, TICKETS_EMAIL,
+                                        TICKETS_PASSWORD)
+    except Exception as e:
+        raise HTTPException(502, f"ticket app: {e}") from e
+    if added:
+        await _refresh_field()
+    return {"added": added, "field": eng.field.stats().summary()}
+
+
+@app.get("/feedback")
+def feedback() -> dict:
+    eng = _engine()
+    st = eng.field.stats()
+    return st.summary() | {"minutes_per_task": round(st.mean_minutes(), 1)}
+
+
+@app.get("/budget/{scenario_id}")
+def get_budget(scenario_id: str = "baseline") -> dict:
+    """Pre-event budget proposal for the general director (also published as budget.proposal)."""
+    eng = _engine()
+    st = eng.scenarios.get(scenario_id)
+    if st is None or st.budget is None:
+        raise HTTPException(404, f"no budget for {scenario_id} yet")
+    from .scenario import _jsonable
+
+    return {"scenario_id": scenario_id, **_jsonable(st.budget)}
+
+
+class PostEvent(BaseModel):
+    edition: int = 2027
+    reset: bool = Field(False, description="forget earlier corrections first (demo)")
+
+
+@app.post("/learning/post-event")
+async def learning_post_event(req: PostEvent) -> dict:
+    """After the event: tickets that signalled missing (or leftover) equipment correct the sizing
+    of the next edition (negative reinforcement). Uses every closed task in the field log."""
+    from . import learning
+
+    eng = _engine()
+    if req.reset:
+        learning.save_corrections({"factors": {}, "history": []})
+    _, ordered, _, _, predicted = await asyncio.to_thread(eng.learning_inputs)
+    c = learning.learn_post_event(list(eng.field.records.values()), ordered, req.edition,
+                                  predicted)
+    await _refresh_field()
+    return {"factors": c["factors"], "evidence": c["history"][-1]["evidence"],
+            "ordered": ordered}
+
+
+@app.get("/learning")
+def learning_state() -> dict:
+    from . import learning
+
+    return learning.load_corrections()
+
+
+@app.post("/learning/simulate")
+async def learning_simulate(editions: int = 4) -> dict:
+    """Fake world: the base rules underestimate reality; each simulated edition writes shortage
+    tickets as text, they go through the same pipeline, and the model corrects itself."""
+    from . import learning
+
+    eng = _engine()
+    base, _, price, mult, _ = await asyncio.to_thread(eng.learning_inputs)
+    rep = learning.simulate(base, price, mult, editions=max(2, min(editions, 8)))
+    return rep | {"chart": "/learning.png"}
+
+
+@app.get("/learning.png")
+def learning_png() -> FileResponse:
+    p = REPORTS / "learning_loop.png"
+    if not p.exists():
+        raise HTTPException(404, "run `make -C models seed`")
+    return FileResponse(p, media_type="image/png")
 
 
 @app.get("/backtest")

@@ -57,6 +57,10 @@ def zone_risk(occ_df: pd.DataFrame, calib: dict, zones: dict, lineup,
                    if v >= _MIN_CONTRIB]
         if ratio >= 0.9 and texts["occ"] not in reasons:
             reasons.insert(0, texts["occ"])
+        dens = getattr(r, "density", None)
+        lim = getattr(zones.get(r.zone), "density_limit", None) if zones else None
+        if dens is not None and lim and dens == dens and dens >= 0.9 * lim:
+            reasons.insert(0, f"densitate {dens:.1f} pers/m² (limită {lim:g})")
         if not reasons and r.people > 0:
             reasons = [f"{r.people:,.0f} oameni în zonă".replace(",", ".")]
         out.append((r.zone, r.time, round(score, 3), reasons))

@@ -1,0 +1,34 @@
+type: budget.proposal
+version: 1
+owner: models
+entity_kind: festival
+description: Propunerea de buget pre-event pentru directorul general, generată din prognoză. Fiecare linie (achiziție, consumabil, personal) are departamentul, costul dacă e aprobată la timp, rezerva până la p90, data până la care trebuie aprobată și cât costă dacă se aprobă prea târziu, defalcat pe cauze. Decizia directorului (aprobat/respins) e un tip separat, al frontend-ului.
+payload:
+  lines:
+    type: array
+    required: true
+    items:
+      item: { type: string, required: true }            # item:* sau staff:shifts
+      label: { type: string, required: false }
+      department: { type: string, required: true }      # producție, logistică, tehnic, securitate, medical, resurse umane
+      category: { type: string, required: false }       # închiriere, consumabile, servicii, personal
+      quantity: { type: number, required: true }
+      unit: { type: string, required: false }
+      cost_eur: { type: number, required: true }        # dacă se aprobă și se comandă la timp (p50)
+      contingency_eur: { type: number, required: true } # rezervă până la p90
+      approve_by: { type: string, format: date, required: true }
+      order_by: { type: string, format: date, required: true }
+      cost_if_late_eur: { type: number, required: true }
+      savings_eur: { type: number, required: true }
+      loss_breakdown: { type: object, required: false } # base_price, rush_price, rush_logistics, stockout_risk
+      status: { type: string, required: true }          # propus (models); aprobat/respins vin de la frontend
+  by_department: { type: object, required: true }
+  total_eur: { type: number, required: true }
+  contingency_eur: { type: number, required: true }
+  total_if_late_eur: { type: number, required: true }
+  savings_eur: { type: number, required: true }
+  next_approval_by: { type: string, format: date, required: false }
+display:
+  layer: table
+  value: lines.cost_eur
+  unit: EUR

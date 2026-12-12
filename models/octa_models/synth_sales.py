@@ -37,7 +37,8 @@ from .config import (
 from .mapdata import generate_lineup
 
 # ---- true process constants (hidden from the model) ----
-MARKET = {2023: 95_000, 2024: 101_000, 2025: 107_000, 2026: 113_000, 2027: 119_000}
+# scaled to the twin's Nibiru venue (~100-155k people/day in 2027)
+MARKET = {2023: 228_000, 2024: 242_000, 2025: 257_000, 2026: 271_000, 2027: 286_000}
 P0 = 0.0005
 Q = 0.012
 A_ANN = 0.003
@@ -82,7 +83,8 @@ def make_calendar(year: int, seed: int = SEED) -> dict[str, pd.DataFrame]:
     heads = [s for s in lineup if s.headliner]
     others = [s for s in lineup if not s.headliner]
     rng.shuffle(heads)
-    others = sorted(others, key=lambda s: -s.popularity)
+    # only the 50 best-known acts are announced in waves; the rest of the lineup is filler
+    others = sorted(others, key=lambda s: -s.popularity)[:50]
     # waves: (day offset, number of headliners, number of others)
     waves = [(0, 2, 4), (35, 1, 6), (90, 1, 8), (130, 1, 10), (170, 0, 12), (205, 0, 10)]
     ann_rows = []
