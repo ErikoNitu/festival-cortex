@@ -129,4 +129,25 @@ def setup(app: FastAPI) -> None:
             del c["_k"]
         return {"incident": incident, "zone": zone, "category": cat, "candidates": out[:5]}
 
+    @router.get("/walk")
+    def walk(to: str):
+        """Walking minutes from every zone to `to`, at each zone's live crowd speed (bot dispatch)."""
+        dist = distances(world.walk_graph, to)
+        if not dist:
+            raise HTTPException(404, f"unknown zone {to}")
+        usable = {z["id"]: z.get("usable_m2") or z.get("area_m2") for z in world.zones}
+
+        def rho(z: str) -> float:
+            occ = store.latest(z, "zone.occupancy", "live")
+            return occ.payload.get("people", 0) / usable[z] if occ and usable.get(z) else 0.0
+
+        return {
+            "to": to,
+            "eta_min": {
+                z: round(m / walking_speed((rho(z) + rho(to)) / 2) / 60, 1)
+                for z, m in dist.items()
+                if z.startswith("zone:")
+            },
+        }
+
     app.include_router(router)
