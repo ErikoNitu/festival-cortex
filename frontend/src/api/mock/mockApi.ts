@@ -1064,8 +1064,14 @@ export function createMockApi(): CortexApi {
         window.clearTimeout(ambientTimer)
         if (on) scheduleAmbient()
       },
-      injectInbound(personId, text, kind = 'text') {
-        ingest(personId, text, kind)
+      injectInbound(personId, text, kind = 'text', intent) {
+        ingest(personId, text, kind, intent)
+      },
+      addPeople(people) {
+        const fresh = people.filter((p) => !person(p.id))
+        if (!fresh.length) return
+        db.people.push(...clone(fresh))
+        push('people', ...fresh)
       },
       setVenue(key) {
         sessionStorage.setItem(VENUE_KEY, key)

@@ -6,7 +6,6 @@ import { FestivalApp } from './features/festival-app/AppShell'
 import { Shell } from './features/shell/Shell'
 import { SignIn } from './features/shell/SignIn'
 import { Start } from './features/shell/Start'
-import { Now } from './features/now/Now'
 import { NeedsYou } from './features/needs/NeedsYou'
 import { Incidents } from './features/incidents/Incidents'
 import { Plan } from './features/plan/Plan'
@@ -62,7 +61,8 @@ export function App() {
     <BrowserRouter key="console" basename={import.meta.env.BASE_URL.replace(/\/$/, '') || undefined}>
       <Routes>
         <Route element={<Shell />}>
-          <Route index element={<Now />} />
+          {/* The map (Now) is off on this site; its code stays in features/now. */}
+          <Route index element={<Navigate to="/incidents" replace />} />
           <Route path="needs" element={<NeedsYou />} />
           <Route path="incidents" element={<Incidents />} />
           <Route path="incidents/:id" element={<Incidents />} />
@@ -79,7 +79,7 @@ export function App() {
           <Route path="settings/:section" element={<Settings />} />
           <Route path="reports" element={<Reports />} />
           <Route path="setup" element={<Navigate to="/settings" replace />} />
-          <Route path="map" element={<Navigate to="/" replace />} />
+          <Route path="map" element={<Navigate to="/incidents" replace />} />
           <Route path="tasks" element={<Navigate to="/plan" replace />} />
           <Route path="team" element={<Navigate to="/people" replace />} />
           <Route path="comms" element={<Navigate to="/messages" replace />} />

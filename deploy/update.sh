@@ -4,6 +4,7 @@
 #   SeiiBot          dacă există /opt/seiibot   (CT 102)
 #   tichete          dacă există /opt/tickets   (CT 102)
 #   aplicația Octa   dacă există docker         (CT 103), container pe portul 6767
+#   twin             dacă există docker         (CT 103), container pe portul 8000 (SeiiBot îl folosește de pe CT 102)
 # Pornit de festival-update.timer la 2 minute; manual:
 #   /opt/src/deploy/update.sh            # doar dacă main are commituri noi
 #   /opt/src/deploy/update.sh --force    # redeploy la tot, și dacă nu s-a schimbat nimic
@@ -19,6 +20,7 @@ TICKETS_DIR=${TICKETS_DIR:-/opt/tickets}
 UNIT_DIR=${UNIT_DIR:-/etc/systemd/system}
 TICKETS_HEALTH=http://127.0.0.1:8000/login
 WEB_PORT=${WEB_PORT:-6767}
+TWIN_PORT=${TWIN_PORT:-8000}
 
 # Tot scriptul e într-o funcție: bash o citește întreagă înainte să ruleze, așa că `git checkout`
 # poate rescrie fișierul ăsta în timp ce rulează.
@@ -52,22 +54,25 @@ main() {
   touches() { [ "$changed" = all ] || grep -qE "$1" <<<"$changed"; }
 
   # Întâi toate testele, apoi deploy: dacă pică ceva, nu se schimbă nimic în producție.
-  local bot=0 app=0 web=0
+  local bot=0 app=0 web=0 twin=0
   [ -d "$BOT_DIR" ] && touches '^seiibot/' && bot=1
   [ -d "$TICKETS_DIR" ] && touches '^(app/|requirements|tests/|seiibot/deploy/tickets\.service)' && app=1
   command -v docker >/dev/null && touches '^frontend/' && web=1
-  if [ $bot = 0 ] && [ $app = 0 ] && [ $web = 0 ]; then echo "nimic de deploy-at pe serverul ăsta"; echo "$new" >"$STATE/deployed"; exit 0; fi
+  command -v docker >/dev/null && touches '^(twin/|contracts/|data/|\.dockerignore)' && twin=1
+  if [ $bot = 0 ] && [ $app = 0 ] && [ $web = 0 ] && [ $twin = 0 ]; then echo "nimic de deploy-at pe serverul ăsta"; echo "$new" >"$STATE/deployed"; exit 0; fi
 
   [ $bot = 0 ] || test_bot || { echo "teste SeiiBot picate: nimic nu s-a schimbat în producție"; exit 1; }
   [ $app = 0 ] || test_app || { echo "teste tichete picate: nimic nu s-a schimbat în producție"; exit 1; }
   # Build-ul imaginii include typecheck-ul (tsc -b); dacă pică, containerul vechi rulează mai departe.
   [ $web = 0 ] || build_web || { echo "build aplicație picat: nimic nu s-a schimbat în producție"; exit 1; }
+  [ $twin = 0 ] || build_twin || { echo "teste/build twin picate: nimic nu s-a schimbat în producție"; exit 1; }
   [ $app = 1 ] && deploy_app
   [ $bot = 1 ] && deploy_bot
+  [ $twin = 1 ] && deploy_twin
   [ $web = 1 ] && deploy_web
   echo "$new" >"$STATE/deployed"
   rm -f "$STATE/failed"
-  echo "gata: ${new:0:7} în producție (bot=$bot, tichete=$app, aplicație=$web)"
+  echo "gata: ${new:0:7} în producție (bot=$bot, tichete=$app, aplicație=$web, twin=$twin)"
 }
 
 test_bot() {
@@ -117,12 +122,29 @@ build_web() {
 deploy_web() {
   echo "== aplicația Octa: container nou pe :$WEB_PORT"
   docker rm -f octa-frontend >/dev/null 2>&1 || true
-  docker run -d --name octa-frontend --restart unless-stopped -p "$WEB_PORT:6767" octa-frontend:latest >/dev/null
+  docker network create octa >/dev/null 2>&1 || true
+  docker run -d --name octa-frontend --restart unless-stopped --network octa -p "$WEB_PORT:6767" octa-frontend:latest >/dev/null
   docker image prune -f >/dev/null
   healthy "http://127.0.0.1:$WEB_PORT/" || { echo "aplicația Octa nu răspunde după deploy"; return 1; }
 }
 
 # Răspunde (orice cod sub 500) în maxim 20 de secunde.
+build_twin() {
+  echo "== twin: teste + docker build"
+  docker build --network=host -q --target test -f "$SRC/twin/Dockerfile" "$SRC" >/dev/null &&
+    docker build --network=host -q -t octa-twin:latest -f "$SRC/twin/Dockerfile" "$SRC" >/dev/null
+}
+
+deploy_twin() {
+  echo "== twin: container nou pe :$TWIN_PORT"
+  docker network create octa >/dev/null 2>&1 || true
+  docker rm -f twin >/dev/null 2>&1 || true
+  # Volumul twin-data ține evenimentele între deploy-uri.
+  docker run -d --name twin --restart unless-stopped --network octa -p "$TWIN_PORT:8000" -v twin-data:/var/lib/twin octa-twin:latest >/dev/null
+  docker image prune -f >/dev/null
+  healthy "http://127.0.0.1:$TWIN_PORT/health" || { echo "twin-ul nu răspunde după deploy"; return 1; }
+}
+
 healthy() {
   local i code
   for i in 1 2 3 4 5 6 7 8 9 10; do
