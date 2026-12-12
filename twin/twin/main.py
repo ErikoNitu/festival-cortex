@@ -191,4 +191,4 @@ def create_app(world: World | None = None, db_path: str | Path | None = None) ->
     return app
 
 
-app = create_app(os.environ.get("TWIN_DB_PATH") or World().root / "data" / "twin.db")
+app = create_app(db_path=os.environ.get("TWIN_DB_PATH") or World().root / "data" / "twin.db")

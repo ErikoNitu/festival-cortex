@@ -18,3 +18,10 @@ def test_state_survives_restart(tmp_path):
             "layers"
         ]
     assert layers["zone.occupancy"]["payload"] == env["payload"]
+
+
+def test_module_app_accepts_events():
+    # the app uvicorn serves (built from TWIN_DB_PATH) must be wired like create_app's
+    from twin.main import app
+
+    assert TestClient(app).post("/events", json=json.loads(EX.read_text())).status_code == 202
