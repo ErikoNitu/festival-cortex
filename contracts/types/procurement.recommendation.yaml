@@ -1,0 +1,20 @@
+type: procurement.recommendation
+version: 1
+owner: models
+entity_kind: item
+description: Recomandare de achiziție (newsvendor cu informație care se îmbunătățește în timp) - cât, până când, cost acum versus cost de ultim moment.
+payload:
+  quantity: { type: number, min: 0, required: true }
+  unit: { type: string, required: false }                 # m, buc, kVA, echipaje
+  order_by: { type: string, format: date, required: true }
+  cost_now_eur: { type: number, required: true }           # cost așteptat dacă se comandă azi
+  cost_late_eur: { type: number, required: true }          # cost dacă se cumpără în ultima săptămână, la preț de urgență
+  cost_at_order_by_eur: { type: number, required: false }  # cost așteptat la data recomandată
+  savings_eur: { type: number, required: false }           # cost_late_eur - cost_at_order_by_eur
+  quantity_p90: { type: number, required: false }
+  lead_time_days: { type: integer, required: false }
+  rationale: { type: string, required: true }
+display:
+  layer: table
+  value: quantity
+  unit: ""
