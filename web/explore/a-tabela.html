@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A · Tabela</title>
+<link rel="stylesheet" href="./frame.css">
+<style>
+  /* A: the departure board. One list, every ticket a row you read left to right like a flight:
+     number, what, who, status, since when. The status flips like split-flap letters. */
+  .page { height: 100dvh; display: grid; grid-template-rows: auto auto 1fr; padding: 28px clamp(16px, 4vw, 56px) 0; }
+  .top { display: flex; align-items: end; justify-content: space-between; gap: 24px; }
+  h1 { margin: 0; font: 900 clamp(48px, 7vw, 96px)/0.82 var(--sign); text-transform: uppercase; }
+  .tally { display: flex; gap: 28px; padding-bottom: 6px; }
+  .tally div { display: grid; }
+  .tally b { font: 900 40px/0.9 var(--sign); }
+  .tally span { color: var(--ink-2); font-size: 13px; }
+  .head, .row { display: grid; grid-template-columns: 92px minmax(0, 1fr) 190px 150px 110px; align-items: center; gap: 16px; }
+  .head { margin-top: 28px; padding: 0 16px 10px; border-bottom: 2px solid var(--ink); font: 800 13px var(--sign); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+  .rows { overflow-y: auto; padding-bottom: 40px; }
+  .row { min-height: 64px; padding: 10px 16px; border-bottom: 1px solid var(--rule); cursor: pointer; }
+  .row:hover { background: rgb(255 255 255 / 0.035); }
+  .row .id { display: flex; align-items: center; gap: 10px; font: 900 30px/1 var(--sign); }
+  .row .t { font-weight: 650; font-size: 16px; line-height: 1.3; }
+  .row .t small { display: flex; gap: 8px; align-items: center; color: var(--ink-2); font-weight: 500; font-size: 13px; margin-top: 2px; }
+  .row .who { display: flex; align-items: center; gap: 10px; }
+  .av { width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--ink); display: grid; place-items: center; font: 700 11px var(--text); flex: none; }
+  .row .age { color: var(--ink-2); font-size: 13px; text-align: right; }
+  .row.done .t, .row.done .id { color: var(--ink-3); }
+  .row.urgent { background: var(--raised); box-shadow: inset 4px 0 0 var(--ink); }
+  .row.fresh { box-shadow: inset 4px 0 0 var(--accent); }
+  /* split-flap status */
+  .flap { display: inline-flex; gap: 2px; border: 0; background: none; padding: 0; }
+  .flap i { display: inline-grid; place-items: center; width: 15px; height: 26px; background: var(--raised-2); border-radius: 3px; font: 800 16px/1 var(--sign); font-style: normal; position: relative; }
+  .flap i::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--wall); }
+  .flap i.go { animation: flip 220ms var(--ease) both; }
+  @keyframes flip { 0% { transform: rotateX(0); } 50% { transform: rotateX(90deg); } 100% { transform: rotateX(0); } }
+  .flap.done i { color: var(--ink-3); }
+  @media (max-width: 760px) {
+    .head { display: none; }
+    .row { grid-template-columns: 64px 1fr; grid-template-areas: 'id t' 'id who' 'id st'; row-gap: 6px; }
+    .row .id { grid-area: id; align-self: start; font-size: 24px; }
+    .row .t { grid-area: t; } .row .who { grid-area: who; } .row .st { grid-area: st; } .row .age { display: none; }
+    .tally { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top"><h1>Tichete</h1><div class="tally" id="tally"></div></div>
+  <div class="head" aria-hidden="true"><span>Nr</span><span>Ce</span><span>Cine</span><span>Stare</span><span style="text-align:right">De când</span></div>
+  <div class="rows" id="rows"></div>
+</div>
+<span class="proto-tag">Direcția A · Tabela · prototip, date reale</span>
+<script type="module">
+  import { load, STATUS, ORDER, ago, initials, esc, pri, WA } from './data.js'
+  const { tickets } = await load()
+  const NEXT = { todo: 'in_progress', in_progress: 'done', done: 'todo' }
+  const word = (s) => STATUS[s].toUpperCase().padEnd(8, ' ')
+  const flap = (s) => [...word(s)].map((c) => `<i>${c === ' ' ? '&nbsp;' : esc(c)}</i>`).join('')
+  const open = tickets.filter((t) => t.status !== 'done')
+  document.getElementById('tally').innerHTML = `
+    <div><b class="num">${open.length}</b><span>deschise</span></div>
+    <div><b class="num">${open.filter((t) => !t.assignee_id).length}</b><span>fără om</span></div>
+    <div><b class="num">${open.filter((t) => t.priority === 'urgent').length}</b><span>urgente</span></div>`
+  const sorted = [...tickets].sort((a, b) => (a.status === 'done') - (b.status === 'done') || ORDER[a.priority] - ORDER[b.priority] || b.id - a.id)
+  document.getElementById('rows').innerHTML = sorted.map((t, i) => `
+    <div class="row ${t.status === 'done' ? 'done' : ''} ${t.priority === 'urgent' && t.status !== 'done' ? 'urgent' : ''} ${i === 1 ? 'fresh' : ''}" data-id="${t.id}">
+      <span class="id num">#${t.id}${t.priority === 'urgent' ? pri('urgent') : ''}</span>
+      <span class="t">${esc(t.title)}<small>${t.priority === 'urgent' ? '' : pri(t.priority)} ${esc(t.category || 'fără categorie')}${t.source === 'whatsapp' ? ` · <span class="wa">${WA} ${esc(t.reporter_name)}</span>` : ''}</small></span>
+      <span class="who">${t.assignee_name ? `<span class="av">${initials(t.assignee_name)}</span>${esc(t.assignee_name)}` : '<span class="nobody">nimeni</span>'}</span>
+      <span class="st"><button class="flap ${t.status === 'done' ? 'done' : ''}" data-s="${t.status}" aria-label="Stare: ${STATUS[t.status]}. Mută mai departe">${flap(t.status)}</button></span>
+      <span class="age num">${ago(t.created_at)}</span>
+    </div>`).join('')
+  // The signature: a status moves on letter by letter, like a departure board.
+  document.querySelectorAll('.flap').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation()
+    const s = NEXT[b.dataset.s]; b.dataset.s = s; b.classList.toggle('done', s === 'done')
+    const letters = [...word(s)]
+    b.querySelectorAll('i').forEach((el, k) => setTimeout(() => { el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); setTimeout(() => (el.innerHTML = letters[k] === ' ' ? '&nbsp;' : letters[k]), 110) }, k * 45))
+    b.setAttribute('aria-label', `Stare: ${STATUS[s]}. Mută mai departe`)
+  }))
+</script>
+</body>
+</html>

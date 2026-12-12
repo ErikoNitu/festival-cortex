@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C · Firul</title>
+<link rel="stylesheet" href="./frame.css">
+<style>
+  /* C: the thread. Tickets are born in a chat, so the left side reads like the group: each message
+     with the ticket stamped onto it (#11 → Andrei). The right side is one ticket, big, with the one
+     thing to do next. Up/down walks the thread; the board is a conversation you work through. */
+  .page { height: 100dvh; display: grid; grid-template-columns: minmax(340px, 34%) 1fr; }
+  .thread { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--rule); }
+  .thread header { padding: 24px 24px 14px; display: flex; align-items: baseline; justify-content: space-between; }
+  .thread h1 { margin: 0; font: 900 44px/0.9 var(--sign); text-transform: uppercase; }
+  .thread header span { color: var(--ink-2); font-size: 13px; }
+  .msgs { overflow-y: auto; padding: 4px 16px 32px; display: grid; gap: 14px; align-content: start; }
+  .msg { display: grid; gap: 6px; border: 0; background: none; text-align: left; padding: 0; }
+  .bubble { justify-self: start; max-width: 92%; padding: 10px 14px; border-radius: 18px 18px 18px 6px; background: var(--raised); font-size: 14.5px; line-height: 1.4; }
+  .bubble small { display: block; color: var(--ink-2); font-size: 12px; font-weight: 600; margin-bottom: 2px; }
+  .msg.web .bubble { border-radius: 18px 18px 6px 18px; justify-self: end; background: transparent; border: 1px dashed rgb(255 255 255 / 0.3); }
+  .stamp { justify-self: start; display: inline-flex; align-items: center; gap: 8px; margin-left: 10px; padding: 4px 10px 3px; border: 1.5px solid var(--ink); border-radius: 8px; transform: rotate(-2deg); font: 800 15px/1 var(--sign); text-transform: uppercase; letter-spacing: 0.03em; }
+  .msg.web .stamp { justify-self: end; margin: 0 10px 0 0; }
+  .msg.done .stamp { border-color: var(--ink-3); color: var(--ink-3); }
+  .msg[aria-current='true'] .bubble { box-shadow: 0 0 0 2px var(--accent); }
+  .msg[aria-current='true'] .stamp { background: var(--accent); border-color: var(--accent); color: var(--on-ink); }
+  .msg:focus-visible { outline: none; }
+  .msg:focus-visible .bubble { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .stamp .nobody { animation: none; }
+  .ticket { overflow-y: auto; padding: 28px clamp(24px, 5vw, 80px) 48px; }
+  .ticket .no { display: flex; align-items: center; gap: 16px; font: 900 clamp(80px, 12vw, 168px)/0.8 var(--sign); }
+  .ticket h2 { margin: 18px 0 0; max-width: 18ch; font: 800 clamp(32px, 4vw, 52px)/0.95 var(--sign); text-transform: uppercase; text-wrap: balance; }
+  .ticket .desc { max-width: 62ch; margin: 18px 0 0; color: var(--ink-2); font-size: 16px; text-wrap: pretty; }
+  .facts { display: grid; grid-template-columns: 140px 1fr; gap: 10px 20px; max-width: 620px; margin: 28px 0 0; }
+  .facts dt { color: var(--ink-2); font-size: 13px; padding-top: 2px; }
+  .facts dd { margin: 0; font-weight: 600; }
+  .track { display: flex; align-items: center; gap: 0; margin-top: 32px; max-width: 620px; }
+  .track span { flex: 1; padding: 10px 0; border-top: 3px solid var(--raised-2); font: 800 15px var(--sign); text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-3); }
+  .track span.on { border-color: var(--ink); color: var(--ink); }
+  .acts { display: flex; gap: 10px; margin-top: 20px; }
+  .hint { margin-top: 36px; color: var(--ink-3); font-size: 13px; }
+  @media (max-width: 860px) { .page { grid-template-columns: 1fr; } .ticket { display: none; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <aside class="thread">
+    <header><h1>Firul</h1><span id="count"></span></header>
+    <div class="msgs" id="msgs" role="listbox" aria-label="Tichete, în ordinea în care au venit"></div>
+  </aside>
+  <main class="ticket" id="ticket" aria-live="polite"></main>
+</div>
+<span class="proto-tag">Direcția C · Firul · prototip, date reale</span>
+<script type="module">
+  import { load, STATUS, PRIORITY, ago, esc, pri, first, WA } from './data.js'
+  const { tickets } = await load()
+  const list = [...tickets].sort((a, b) => a.id - b.id)
+  document.getElementById('count').textContent = `${tickets.filter((t) => t.status !== 'done').length} deschise`
+  const msgs = document.getElementById('msgs')
+  msgs.innerHTML = list.map((t) => `
+    <button class="msg ${t.source === 'whatsapp' ? '' : 'web'} ${t.status === 'done' ? 'done' : ''}" role="option" data-id="${t.id}">
+      <span class="bubble"><small>${t.source === 'whatsapp' ? `${esc(t.reporter_name)} · WhatsApp` : 'Pe board'} · ${ago(t.created_at)}</small>${esc(t.description || t.title)}</span>
+      <span class="stamp num">#${t.id} → ${t.assignee_name ? esc(first(t.assignee_name)) : '<span class="nobody">nimeni</span>'}${t.status === 'done' ? ' · gata' : ''}</span>
+    </button>`).join('')
+  const STEPS = ['todo', 'in_progress', 'done']
+  const show = (id) => {
+    const t = tickets.find((x) => x.id === id)
+    msgs.querySelectorAll('.msg').forEach((m) => m.setAttribute('aria-current', String(+m.dataset.id === id)))
+    const step = STEPS.indexOf(t.status)
+    const action = t.status === 'todo' ? 'Încep' : t.status === 'in_progress' ? 'Gata' : 'Redeschid'
+    document.getElementById('ticket').innerHTML = `
+      <div class="no num">#${t.id}${t.priority === 'urgent' ? pri('urgent') : ''}</div>
+      <h2>${esc(t.title)}</h2>
+      ${t.description && t.description !== t.title ? `<p class="desc">${esc(t.description)}</p>` : ''}
+      <dl class="facts">
+        <dt>Cine îl are</dt><dd>${t.assignee_name ? esc(t.assignee_name) : '<span class="nobody">nimeni</span>'}</dd>
+        <dt>Prioritate</dt><dd>${pri(t.priority)} ${PRIORITY[t.priority]}</dd>
+        <dt>Categorie</dt><dd>${esc(t.category || 'fără categorie')}</dd>
+        <dt>A venit</dt><dd>${t.source === 'whatsapp' ? `<span class="wa">${WA} de la ${esc(t.reporter_name)} în grup</span>` : 'creat pe board'}, ${ago(t.created_at)}</dd>
+      </dl>
+      <div class="track">${STEPS.map((s, k) => `<span class="${k <= step ? 'on' : ''}">${STATUS[s]}</span>`).join('')}</div>
+      <div class="acts"><button class="btn primary">${action}</button><button class="btn">Dă-l altcuiva</button></div>
+      <p class="hint">↑ ↓ prin fir · Enter deschide</p>`
+  }
+  msgs.addEventListener('click', (e) => { const m = e.target.closest('.msg'); if (m) show(+m.dataset.id) })
+  addEventListener('keydown', (e) => {
+    if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return
+    e.preventDefault()
+    const items = [...msgs.querySelectorAll('.msg')]
+    const i = items.findIndex((m) => m.getAttribute('aria-current') === 'true')
+    const n = items[Math.max(0, Math.min(items.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]
+    n.focus(); show(+n.dataset.id)
+  })
+  const firstOpen = list.findLast((t) => t.status !== 'done')
+  show(firstOpen.id)
+  msgs.querySelector(`[data-id="${firstOpen.id}"]`).scrollIntoView({ block: 'center' })
+</script>
+</body>
+</html>
