@@ -222,6 +222,12 @@ Parametrii sunt în `derived/procurement.py` (`LATE_COSTS`); sunt presupuneri do
 
 ## Deploy (CT 103)
 
+La primul deploy al unei componente noi rulează încă `update.sh` de dinainte (bash îl citește
+întreg înainte de checkout), iar acela nu cunoaște componenta. De aceea `update.sh` deployează și
+orice container care lipsește (`models`, `twin`, `octa-frontend`), chiar dacă fișierele lui nu
+s-au schimbat. Verificare pe server: `docker ps --filter name=models` și
+`curl -s 127.0.0.1:8001/health`; din afară: `https://mountainthankyou.alexmicu.site/models/health`.
+
 `deploy/update.sh` construiește imaginea (testele rulează în stage-ul `test`) și pornește containerul
 `models` pe :8001 în rețeaua Docker `octa`, cu `TWIN_URL=http://twin:8000`. Site-ul îl expune sub
 `/models/`, iar nginx limitează doar POST-urile. Opțional, `/etc/octa/models.env` conține
