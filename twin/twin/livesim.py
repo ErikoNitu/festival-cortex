@@ -35,7 +35,7 @@ def shift_status_events(staff: list[dict], t: datetime, source: str = "twin"):
             scenario="live",
         )
         for s in staff
-        if on_shift(s, t)
+        if on_shift(s, t) and s.get("authority")  # dispatchable only
     ]
 
 
@@ -60,11 +60,7 @@ def setup(app: FastAPI) -> None:
     st: dict = {"task": None, "running": False, "scenario": None, "speed": None, "sim_time": None}
 
     async def run(sc: dict, speed: float) -> None:
-        caps = {
-            f["properties"]["id"]: f["properties"].get("capacity")
-            for f in world.map.get("features", [])
-            if "id" in f.get("properties", {})
-        }
+        info = {z["id"]: (z["capacity"], z.get("usable_m2") or z.get("area_m2")) for z in world.zones}
         t, end = _dt(sc["start"]), _dt(sc["end"])
         step = timedelta(minutes=sc.get("tick_minutes", 5))
         changes = sorted(sc.get("staff", []), key=lambda c: _dt(c["time"]))
@@ -76,7 +72,12 @@ def setup(app: FastAPI) -> None:
                     new_event(
                         "zone.occupancy",
                         z,
-                        {"people": round(p), "capacity": caps.get(z) or round(p), "sim_time": st["sim_time"]},
+                        {
+                            "people": round(p),
+                            "capacity": info.get(z, (None,))[0] or round(p),
+                            "sim_time": st["sim_time"],
+                            **({"density": round(p / info[z][1], 3)} if info.get(z, (0, 0))[1] else {}),
+                        },
                         "twin",
                         scenario="live",
                     )

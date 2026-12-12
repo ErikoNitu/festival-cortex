@@ -15,6 +15,16 @@ def find_root() -> Path:
     raise RuntimeError("repo root not found; set OCTA_ROOT")
 
 
+def _load_staff(p: Path) -> list[dict]:
+    """staff.yaml is YAML-compatible JSON (fast path); fall back to a real YAML parse."""
+    text = p.read_text()
+    try:
+        data = json.loads(text)
+    except ValueError:
+        data = yaml.safe_load(text)
+    return (data or {}).get("staff", [])
+
+
 class World:
     """Registry, map and staff. Map and staff are read lazily; a missing file gives empty data."""
 
@@ -37,8 +47,27 @@ class World:
     def staff(self) -> list[dict]:
         if self._staff is None:
             p = self.root / "data" / "people" / "staff.yaml"
-            self._staff = (yaml.safe_load(p.read_text()) or {}).get("staff", []) if p.exists() else []
+            self._staff = _load_staff(p) if p.exists() else []
         return self._staff
+
+    @property
+    def zones(self) -> list[dict]:
+        """Zone and sponsor properties that have a capacity (the flow model's entities)."""
+        return [
+            f["properties"]
+            for f in self.map.get("features", [])
+            if f.get("properties", {}).get("capacity") and f["properties"]["id"].split(":")[0] != "asset"
+        ]
+
+    @property
+    def assets(self) -> list[dict]:
+        return [
+            f["properties"] for f in self.map.get("features", []) if f["properties"].get("kind") == "asset"
+        ]
+
+    @property
+    def walk_graph(self) -> dict:
+        return self.map.get("walk_graph", {"nodes": [], "edges": [], "anchors": {}})
 
     def entities(self) -> list[dict]:
         out = [{**f.get("properties", {})} for f in self.map.get("features", [])]
