@@ -1,7 +1,9 @@
 """GET /dispatch/candidates: available staff for an incident, by role fit, distance, load."""
 
 import heapq
+import math
 from collections import defaultdict
+from functools import cache
 
 from fastapi import APIRouter, FastAPI, HTTPException
 
@@ -17,13 +19,20 @@ PRIMARY = {
 }
 
 
-def distances(adjacency: list[dict], src: str) -> dict[str, float]:
-    """Dijkstra in meters over the undirected zone graph."""
+FREE_SPEED = 1.34  # m/s
+
+
+def distances(walk_graph: dict, src: str) -> dict[str, float]:
+    """Dijkstra in meters over the walking graph from the anchor of `src`; -> {entity_id: meters}."""
+    anchors = walk_graph.get("anchors", {})
+    if src not in anchors:
+        return {}
     g = defaultdict(list)
-    for e in adjacency:
-        g[e["a"]].append((e["b"], e["m"]))
-        g[e["b"]].append((e["a"], e["m"]))
-    dist, heap = {src: 0.0}, [(0.0, src)]
+    for i, j, m in walk_graph["edges"]:
+        g[i].append((j, m))
+        g[j].append((i, m))
+    start = anchors[src]
+    dist, heap = {start: 0.0}, [(0.0, start)]
     while heap:
         d, u = heapq.heappop(heap)
         if d > dist.get(u, float("inf")):
@@ -32,7 +41,14 @@ def distances(adjacency: list[dict], src: str) -> dict[str, float]:
             if d + m < dist.get(v, float("inf")):
                 dist[v] = d + m
                 heapq.heappush(heap, (d + m, v))
-    return dist
+    return {ent: dist[n] for ent, n in anchors.items() if n in dist}
+
+
+def walking_speed(rho: float) -> float:
+    """Weidmann fundamental diagram, m/s; free speed in sparse crowds, never below 0.3."""
+    if rho <= 0.2:
+        return FREE_SPEED
+    return max(0.3, FREE_SPEED * (1 - math.exp(-1.913 * (1 / rho - 1 / 5.4))))
 
 
 def setup(app: FastAPI) -> None:
@@ -67,7 +83,15 @@ def setup(app: FastAPI) -> None:
         if rep is None:
             raise HTTPException(404, f"no incident.reported for {incident}")
         zone, cat = rep.payload.get("zone"), rep.payload.get("category")
-        dist = distances(world.map.get("adjacency", []), zone) if zone else {}
+        dist = distances(world.walk_graph, zone) if zone else {}
+        usable = {z["id"]: z.get("usable_m2") or z.get("area_m2") for z in world.zones}
+
+        @cache
+        def density(z: str) -> float:
+            occ = store.latest(z, "zone.occupancy", "live")
+            return occ.payload.get("people", 0) / usable[z] if occ and usable.get(z) else 0.0
+
+        rho_inc = density(zone) if zone else 0.0
         load, out = active_load(), []
         for s in world.staff:
             st = store.latest(s["id"], "staff.status", "live")
@@ -77,6 +101,7 @@ def setup(app: FastAPI) -> None:
             d = dist.get(where, float("inf"))
             n = load[s["id"]]
             dm = round(d) if d != float("inf") else None
+            eta = None if dm is None else round(d / walking_speed((density(where) + rho_inc) / 2) / 60, 1)
             out.append(
                 {
                     "id": s["id"],
@@ -84,9 +109,10 @@ def setup(app: FastAPI) -> None:
                     "role": s["role"],
                     "zone": where,
                     "distance_m": dm,
+                    "eta_min": eta,
                     "load": n,
                     "available": True,
-                    "reason": f"{s['role']}, disponibil, {'?' if dm is None else dm} m ({where}), {n} task-uri active",
+                    "reason": f"{s['role']}, disponibil, {'?' if dm is None else dm} m ({where}), {n} task-uri active, ETA {'?' if eta is None else eta} min",
                     "_k": (0 if s["role"] == PRIMARY.get(cat) else 1, d, n),
                 }
             )
