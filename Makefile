@@ -1,7 +1,7 @@
 PY := .venv/bin/python
 PIP := .venv/bin/pip
 
-.PHONY: install dev twin seed demo test
+.PHONY: install dev twin seed demo test reset
 
 install:
 	python3 -m venv .venv
@@ -23,3 +23,6 @@ demo:
 
 test:
 	.venv/bin/pytest twin contracts/py
+
+reset:
+	rm -f data/twin.db data/twin.db-wal data/twin.db-shm

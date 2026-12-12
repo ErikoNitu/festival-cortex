@@ -1,6 +1,6 @@
 # twin (port 8000)
 
-Twin state server: in-memory layered store, event bus, REST + WS.
+Twin state server: layered store (in-memory index, SQLite write-through), event bus, REST + WS.
 
     .venv/bin/pip install -e contracts/py -e 'twin[dev]'
     .venv/bin/uvicorn twin.main:app --port 8000 --reload   # from repo root, or cd twin
@@ -24,3 +24,10 @@ Plug-ins (`flow.py`, `dispatch.py`, `livesim.py`): each exposes `setup(app)`, au
   store (latest = by time). The 2027 scenario clock is internal and only visible in `/sim/status` and `payload.sim_time`.
 - `python -m twin.seed [--url ...]`: publishes the baseline `attendance.forecast` and `staff.status` for staff on shift at 2027-07-10T19:00Z.
 - Make targets: `install`, `dev`, `twin`, `seed`, `demo`, `test`.
+
+## Persistence
+
+State survives restarts: every published envelope is written to SQLite (`events` table, WAL) and reloaded on startup.
+File: `TWIN_DB_PATH`, default `<repo root>/data/twin.db` (gitignored). `:memory:` disables the file.
+To reset state, stop the twin and delete the file, or run `make reset` from the repo root.
+`create_app(db_path=...)` defaults to no file, so tests stay in memory (`tests/conftest.py` sets `TWIN_DB_PATH=:memory:`).
