@@ -12,6 +12,8 @@ export interface OctaRoute {
   layer: string
   sel: string
   tab: string
+  /** the map: plan (2D) or 3D */
+  view: '' | '3d'
 }
 
 const EVENT = 'octa:route'
@@ -42,6 +44,7 @@ function parse(): OctaRoute {
     layer: q.get('strat') || (mode === 'live' ? 'zone.occupancy' : 'zone.forecast.occupancy'),
     sel: q.get('sel') || '',
     tab: q.get('tab') || '',
+    view: q.get('vedere') === '3d' ? '3d' : '',
   }
   lastKey = key
   return last
@@ -56,6 +59,7 @@ const KEYS: Record<string, string> = {
   layer: 'strat',
   sel: 'sel',
   tab: 'tab',
+  view: 'vedere',
 }
 /** Change the view without stacking history (each slider step would otherwise be a Back step). */
 export function setRoute(patch: Partial<OctaRoute>, push = false) {

@@ -42,6 +42,9 @@ export interface TwinMap {
     railway?: [number, number][]
     coastline?: [number, number][]
     osm_polygons?: { name?: string; ring: [number, number][] }[]
+    /** the town around (OSM): building footprints and streets, for the 3D view */
+    buildings?: { ring: [number, number][]; levels?: number; osm_id?: number }[]
+    roads?: { kind: string; line: [number, number][] }[]
   }
   attribution?: string
 }

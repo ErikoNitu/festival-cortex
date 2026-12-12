@@ -206,6 +206,15 @@ export class Crowd {
     }
   }
 
+  /** Each person on screen, for other renderers (the 3D view): position, heading, walking or resting, a
+   *  stable phase for animation and the kind of the zone they are heading to or resting in. */
+  each(cb: (x: number, y: number, ux: number, uy: number, walking: boolean, phase: number, zoneKind: string) => void) {
+    for (let p = 0; p < MAX; p++) {
+      const s = this.state[p]
+      if (s) cb(this.x[p], this.y[p], this.ux[p], this.uy[p], s !== 2, this.ph[p], this.zones[this.zi[p]].kind)
+    }
+  }
+
   private free(p: number) {
     this.state[p] = 0
     this.path[p] = null
