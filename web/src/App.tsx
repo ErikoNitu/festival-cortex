@@ -1,15 +1,15 @@
-import { ChevronDown, Plus, Users } from 'lucide-react'
+import { ChevronDown, LogOut, Plus, ShieldCheck, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useBoard } from './board'
-import { advance, Board, initialShowDone, Popover } from './components/Board'
+import { advance, autoAssign, Board, initialShowDone, Popover } from './components/Board'
 import { Avatar, Kbd } from './components/bits'
+import { Managers } from './components/Managers'
 import { NewTicket } from './components/NewTicket'
-import { PersonPicker } from './components/PersonPicker'
+import { Queues } from './components/Queues'
 import { Team } from './components/Team'
 import { TicketSheet } from './components/TicketSheet'
-import { firstName } from './lib'
 import { openPanel, swapPanel, useRoute } from './route'
-import { changeTicket, dismiss, getState, refresh, setMe, useStore } from './store'
+import { dismiss, logout, refresh, useStore } from './store'
 
 const POLL = 8000
 
@@ -53,10 +53,8 @@ export function App() {
       else if (k === 'k' || k === 'ArrowUp') (e.preventDefault(), move(-1))
       else if (k === 'Enter' && selected != null && panel.kind !== 'ticket') (e.preventDefault(), openPanel(`t${selected}`))
       else if ((k === 's' || k === 'S') && selected != null) (e.preventDefault(), advance(selected))
-      else if ((k === 'i' || k === 'I') && selected != null) {
-        const me = getState().me
-        if (me) (e.preventDefault(), void changeTicket(selected, { assignee_id: me }, { undo: `L-ai luat pe #${selected}` }))
-      } else if (k === '?') setHelp((h) => !h)
+      else if ((k === 'a' || k === 'A') && selected != null) (e.preventDefault(), autoAssign(selected))
+      else if (k === '?') setHelp((h) => !h)
       else if (k === 'Escape') setHelp(false)
     }
     window.addEventListener('keydown', onKey)
@@ -72,6 +70,8 @@ export function App() {
       {panel.kind === 'ticket' && <TicketSheet id={panel.id} order={order} />}
       {panel.kind === 'new' && <NewTicket />}
       {panel.kind === 'team' && <Team />}
+      {panel.kind === 'managers' && <Managers />}
+      {panel.kind === 'queues' && <Queues />}
       {help && <Help onClose={() => setHelp(false)} />}
       <Toasts />
     </div>
@@ -84,9 +84,11 @@ function Header({ onHelp }: { onHelp: () => void }) {
       <h1 className="brand">Tichete</h1>
       <Sync />
       <div className="top-act">
-        <Me />
-        <a className="btn ghost" href="#echipa" onClick={(e) => (e.preventDefault(), openPanel('echipa'))}>
-          <Users size={16} strokeWidth={1.75} aria-hidden="true" /> <span className="hide-sm">Echipa</span>
+        <a className="btn ghost" href="#voluntari" onClick={(e) => (e.preventDefault(), openPanel('voluntari'))} title="Voluntari">
+          <Users size={16} strokeWidth={1.75} aria-hidden="true" /> <span className="hide-md">Voluntari</span>
+        </a>
+        <a className="btn ghost" href="#manageri" onClick={(e) => (e.preventDefault(), openPanel('manageri'))} title="Manageri">
+          <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" /> <span className="hide-md">Manageri</span>
         </a>
         <a className="btn primary new-btn" href="#nou" onClick={(e) => (e.preventDefault(), openPanel('nou'))} title="Tichet nou (N)" aria-label="Tichet nou">
           <Plus size={16} strokeWidth={2.25} aria-hidden="true" /> <span className="hide-sm">Tichet</span>
@@ -94,6 +96,7 @@ function Header({ onHelp }: { onHelp: () => void }) {
         <button className="icon-btn hide-sm" onClick={onHelp} aria-label="Scurtături (?)" title="Scurtături (?)">
           ?
         </button>
+        <Account />
       </div>
     </header>
   )
@@ -123,36 +126,25 @@ function Sync() {
   )
 }
 
-/** Who am I on this device: enables "ale mele" and "Iau eu". No login is pretended. */
-function Me() {
+/** The manager who is logged in, and the way out. */
+function Account() {
   const me = useStore((s) => s.me)
-  const member = useStore((s) => s.members.find((m) => m.id === s.me))
   const [open, setOpen] = useState(false)
+  if (!me) return null
   return (
     <div className="pop-wrap">
-      <button className={`me${me ? '' : ' unset'}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        {member ? (
-          <>
-            <Avatar name={member.name} size={26} /> <span className="hide-sm">{firstName(member.name)}</span>
-          </>
-        ) : (
-          'Cine ești?'
-        )}
-        <ChevronDown size={14} aria-hidden="true" />
+      <button className="me" aria-expanded={open} onClick={() => setOpen((o) => !o)} aria-label={`Contul tău: ${me.name}`}>
+        <Avatar name={me.name} size={26} /> <ChevronDown size={14} aria-hidden="true" />
       </button>
       {open && (
         <Popover onClose={() => setOpen(false)}>
-          <p className="pop-note">Alege-te o dată pe dispozitivul ăsta. Apoi vezi ce e al tău și poți lua tichete cu un clic.</p>
-          <PersonPicker
-            label="Cine ești"
-            current={me}
-            allowNobody={me ? 'Nu mă alege pe mine' : undefined}
-            onPick={(p) => {
-              setMe(p.kind === 'member' ? p.id : null)
-              setOpen(false)
-            }}
-            onCancel={() => setOpen(false)}
-          />
+          <div className="account">
+            <b>{me.name}</b>
+            <span>{me.email}</span>
+            <button className="btn" onClick={() => void logout()}>
+              <LogOut size={16} strokeWidth={1.75} aria-hidden="true" /> Ieși din cont
+            </button>
+          </div>
         </Popover>
       )}
     </div>
@@ -191,7 +183,7 @@ function Help({ onClose }: { onClose: () => void }) {
     ['K  ↑', 'tichetul de deasupra'],
     ['Enter', 'deschide'],
     ['S', 'mută starea mai departe'],
-    ['I', 'iau eu tichetul'],
+    ['A', 'dă-l celui mai liber voluntar'],
     ['Esc', 'închide'],
   ]
   return (

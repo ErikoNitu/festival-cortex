@@ -52,10 +52,13 @@ cd web && npm install && npm run dev   # board-ul pe http://localhost:5174, cu /
 npm run build                   # scrie build-ul în app/static/ (comite-l împreună cu sursele)
 ```
 
-Ce face, pe scurt: un rând pe tichet (Nr · Ce · Cine · Stare · De când), grupate pe stări; starea se
-schimbă dintr-un clic pe cuvântul ei, cu *Anulează*; căutare (`/`) și filtre păstrate în link; „Cine ești?”
-o dată pe dispozitiv pentru *Ale mele* și *Iau eu*; `/#t12` deschide direct tichetul 12 (linkul din
-răspunsul botului); se actualizează singur la 8 secunde. Scurtături: `?` în pagină.
+Ce face, pe scurt: un rând pe tichet (Nr · Ce · Cine · Stare · De când), grupate pe stări, cu cozile
+deasupra (Toate · WhatsApp · General · …). Cifrele de sus sunt și filtre: deschise, *de triat* (venite din
+grup, încă în coada WhatsApp), fără om, urgente. Un tichet din grup se triază din fișa lui într-un pas:
+coada și voluntarul cel mai liber. Starea se schimbă dintr-un clic pe cuvântul ei, cu *Anulează*;
+căutare (`/`) și filtre păstrate în link; `/#t12` deschide direct tichetul 12; se actualizează singur la
+8 secunde. Paginile Voluntari, Manageri (invitații, cu link de copiat dacă nu e server de email) și Cozi
+se deschid peste board. Login și invitație sunt tot în `web/` (`login.html`, `invite.html`). Scurtături: `?`.
 
 ## API
 

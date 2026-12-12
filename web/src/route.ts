@@ -1,11 +1,14 @@
 // The link is the state (DESIGN.md 7b): filters in the query, the open panel in the hash.
-//   ?q=scena&cine=12&cat=tehnic&pri=urgent&f=mine   filters
-//   #t12  a ticket · #nou  a new ticket · #echipa  the team
+//   ?coada=3&q=scena&cine=12&cat=tehnic&pri=urgent&f=triage   filters
+//   #t12 a ticket · #nou a new ticket · #voluntari · #manageri · #cozi
 import { useSyncExternalStore } from 'react'
 import type { Priority } from './api'
 
-export type Quick = 'mine' | 'nobody' | 'urgent' | ''
+/** The lit numbers: 'triage' = open tickets still in the WhatsApp queue. */
+export type Quick = 'triage' | 'nobody' | 'urgent' | ''
 export interface Filters {
+  /** a queue id or '' (all queues) */
+  coada: string
   q: string
   /** a member id, 'nimeni' or '' */
   cine: string
@@ -13,7 +16,7 @@ export interface Filters {
   pri: Priority | ''
   f: Quick
 }
-export type Panel = { kind: 'ticket'; id: number } | { kind: 'new' } | { kind: 'team' } | { kind: 'none' }
+export type Panel = { kind: 'ticket'; id: number } | { kind: 'new' } | { kind: 'team' } | { kind: 'managers' } | { kind: 'queues' } | { kind: 'none' }
 
 const EVENT = 'tichete:route'
 const subscribe = (l: () => void) => {
@@ -39,6 +42,7 @@ function parse(key: string) {
   if (hit) return hit
   const p = new URLSearchParams(location.search)
   const filters: Filters = {
+    coada: p.get('coada') ?? '',
     q: p.get('q') ?? '',
     cine: p.get('cine') ?? '',
     cat: p.get('cat') ?? '',
@@ -46,7 +50,17 @@ function parse(key: string) {
     f: (p.get('f') as Quick) ?? '',
   }
   const h = location.hash.slice(1)
-  const panel: Panel = /^t\d+$/.test(h) ? { kind: 'ticket', id: Number(h.slice(1)) } : h === 'nou' ? { kind: 'new' } : h === 'echipa' ? { kind: 'team' } : { kind: 'none' }
+  const panel: Panel = /^t\d+$/.test(h)
+    ? { kind: 'ticket', id: Number(h.slice(1)) }
+    : h === 'nou'
+      ? { kind: 'new' }
+      : h === 'voluntari' || h === 'echipa'
+        ? { kind: 'team' }
+        : h === 'manageri'
+          ? { kind: 'managers' }
+          : h === 'cozi'
+            ? { kind: 'queues' }
+            : { kind: 'none' }
   const out = { filters, panel }
   cache.clear()
   cache.set(key, out)

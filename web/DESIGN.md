@@ -3,9 +3,9 @@
 > Read this before writing or changing any UI in `web/`. Concrete values only. Same family as the Festival Cortex console (`frontend/DESIGN.md` on `frontend-portals`): same palette, same type, same rule for urgent.
 
 ## 1. Product and audience
-- **What it is:** the team's ticket board. Someone writes in the WhatsApp group, SeiiBot sends it here, it becomes a ticket and goes automatically to the active member with the fewest open tickets.
-- **Primary visitor:** a member of the festival ops team, on a laptop at the production desk or on a phone between stages. Opens it from the link in the bot's reply (`/#t12`) or to see what is theirs.
-- **The one action it must drive:** move your ticket on (start it, finish it), or hand it to someone else. Second: see at a glance what nobody has and what is urgent.
+- **What it is:** the festival team's ticket board. **Managers** log in (accounts by invitation only) and run queues (WhatsApp, General, Tehnic…). **Volunteers** have no account: they write to the bot in the WhatsApp group, the message becomes a ticket and lands, unassigned, in the **WhatsApp** queue; a manager triages it (the right queue, a volunteer). *Automat* gives a ticket to the active volunteer with the fewest open tickets.
+- **Primary visitor:** a manager (coordinator) at the production desk or on a phone between stages.
+- **The one action it must drive:** triage what came from the group, then keep tickets moving. Second: see at a glance what is waiting for triage, what nobody has and what is urgent.
 - **Tone of voice:** short, direct, colleague-to-colleague, in Romanian. Never corporate ("Vă rugăm să…"), never cute. Buttons say what happens: *Încep*, *Gata*, *Dă-l lui…*.
 - **Language:** the interface is in Romanian (the team, the bot and the existing app are Romanian); code and this file stay in English.
 
@@ -70,17 +70,19 @@ Fonts: **Big Shoulders Display** (variable, 800–900) and **Inter Tight** (vari
 ## 7b. Ease of use (the brief: "UX maxxing")
 The team can be hundreds of people. Nothing may depend on seeing everyone at once.
 - **Find, don't scroll:** one search box (`/`) matches title, `#number`, person, category and the reporter; people are chosen from a searchable list sorted by load, never from a long dropdown or by dragging.
-- **Who am I:** pick yourself once (kept on this device); then *Ale mele* and *Iau eu* (take it) work everywhere. No login is pretended.
+- **Triage in one step:** a ticket from the group opens with one box on top: the queue (General by default) and *și dă-l lui X* (the least loaded volunteer, ticked), then one green button, *Mută în General*. On the board, a row with nobody on it offers *→ Ioana*: one click gives it to the least loaded volunteer, with undo.
+- **Queues are where you are, not a filter:** a row of queues under the lit numbers (Toate · General · Logistică · …), each with its open count, kept in the URL (`?coada=3`); *Șterge filtrele* keeps the queue. The lit numbers are *deschise · de triat · fără om · urgente*; *de triat* **is** the WhatsApp intake queue, so it is not repeated in the queue row (one route per destination). *De triat* is outlined and still (waiting); only *fără om* and *urgente* invert and pulse.
+- **Managers:** invite by email; without a mail server the link is shown once, with *Copiază*, to send on WhatsApp. You can't switch off your own account.
 - **One click to move on:** the status word on a row advances it (De făcut → În lucru → Gata); every change says what happened and offers *Anulează* (undo) for 6s. In the sheet, one green button is the next step (*Încep*, *Gata*, *Redeschid*) and *Înapoi la De făcut* is a quiet text button: one control per outcome.
 - **The link is the state:** filters and search live in the URL (`?q=…&cine=…`), a ticket in the hash (`#t12`), so the bot's link, back/forward and refresh land where you were.
 - **Order that answers "what next":** inside each status, urgent first, then by priority, then the one waiting longest.
 - **Live without reloading:** the board refreshes every 8s while visible; new tickets from the group arrive with a green edge for 8s and a short notice. If the server can't be reached it says so and keeps retrying.
-- **Keyboard:** `/` search, `N` new ticket, `J`/`K` or ↑ ↓ move, `Enter` open, `S` next status, `I` take it, `Esc` close, `?` all shortcuts.
+- **Keyboard:** `/` search, `N` new ticket, `J`/`K` or ↑ ↓ move, `Enter` open, `S` next status, `A` give it to the least loaded volunteer, `Esc` close, `?` all shortcuts.
 - **Phone:** rows become two lines (number and status on top, title, then who and when); filters sit behind one *Filtre* button; the sheet is full screen.
 - **Empty, loading and error states** are written, not blank: what is going on and the one thing to do.
 
 ## 8. Do / Don't
-- Do: say who has it and since when on every ticket; show "nimeni" (nobody) loudly; keep one primary action per ticket; let `/#t12` open straight onto that ticket.
+- Do: mark *de triat* with an outline, never inverted (inverted is for urgent and nobody); say who has it and since when on every ticket; show "nimeni" (nobody) loudly; keep one primary action per ticket; let `/#t12` open straight onto that ticket.
 - Don't: colour for status or priority, any colour besides black, white and green, pulses or stripes for anything that can wait, KPI tiles, filler badges, eyebrow labels, nested cards, mono for non-code text, two controls with the same outcome.
 
 ## 9. Prompt guide for the agent

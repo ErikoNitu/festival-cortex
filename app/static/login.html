@@ -1,33 +1,15 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ro">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tichete · Autentificare</title>
-<link rel="stylesheet" href="/static/style.css">
-</head>
-<body>
-<div class="auth">
-  <h1>Tichete</h1>
-  <div class="muted">Cont de manager. Conturile se fac doar prin invitație.</div>
-  <form id="f">
-    <label>Email <input name="email" type="email" autocomplete="username" required autofocus></label>
-    <label>Parolă <input name="password" type="password" autocomplete="current-password" required></label>
-    <div class="error" id="err"></div>
-    <button class="primary">Intră</button>
-  </form>
-</div>
-<script>
-document.getElementById("f").onsubmit = async e => {
-  e.preventDefault();
-  const f = e.target.elements;
-  const r = await fetch("/api/auth/login", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: f.email.value, password: f.password.value }),
-  });
-  if (r.ok) location.href = "/";
-  else document.getElementById("err").textContent = (await r.json()).detail || "Nu a mers.";
-};
-</script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#050505" />
+    <title>Tichete · Autentificare</title>
+    <script type="module" crossorigin src="/assets/styles-B5VCYSCS.js"></script>
+    <script type="module" crossorigin src="/assets/auth-pages-dkPqQkgo.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/styles-D3-UlHaC.css">
+  </head>
+  <body data-page="login">
+    <div id="root"></div>
+  </body>
 </html>

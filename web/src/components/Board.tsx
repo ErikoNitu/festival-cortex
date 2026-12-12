@@ -1,10 +1,10 @@
-import { ChevronDown, Search, X } from 'lucide-react'
+import { ChevronDown, Plus, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Section } from '../board'
 import { hasFilters, useTally } from '../board'
-import type { Ticket } from '../api'
-import { ago, cap, clock, firstName, NEXT_STATUS, PRIORITIES, PRIORITY_LABEL, STATUS_LABEL } from '../lib'
-import { openPanel, setFilters, type Filters, type Quick } from '../route'
+import type { Member, Ticket } from '../api'
+import { ago, cap, clock, firstName, nextAssignee, NEXT_STATUS, PRIORITIES, PRIORITY_LABEL, STATUS_LABEL } from '../lib'
+import { openPanel, setFilters, type Filters } from '../route'
 import { advanceLabel, changeTicket, getState, useStore } from '../store'
 import { Avatar, Flap, Kbd, Nobody, Pri, useNow, WhatsApp } from './bits'
 import { PersonPicker } from './PersonPicker'
@@ -23,11 +23,16 @@ export function Board({ filters, sections, total, selected, onSelect, showDone, 
   const loaded = useStore((s) => s.loaded)
   const all = useStore((s) => s.tickets.length)
   const offline = useStore((s) => s.offline)
+  const members = useStore((s) => s.members)
+  const tickets = useStore((s) => s.tickets)
   const now = useNow()
+  // Who a ticket with nobody on it would go to in one click: the same rule as the server's "auto".
+  const suggestion = useMemo(() => nextAssignee(members, tickets), [members, tickets])
 
   return (
     <main className="board" id="board">
       <Tally filters={filters} />
+      <QueueBar filters={filters} />
       <Toolbar filters={filters} />
       <div className="cols" aria-hidden="true">
         <span>Nr</span>
@@ -59,15 +64,15 @@ export function Board({ filters, sections, total, selected, onSelect, showDone, 
           <div className="empty-state">
             <h2>Nimic pentru filtrele astea</h2>
             <p>Niciun tichet nu se potrivește cu ce ai ales.</p>
-            <button className="btn" onClick={() => setFilters({ q: '', cine: '', cat: '', pri: '', f: '' })}>
-              Șterge filtrele
+            <button className="btn" onClick={() => setFilters({ q: '', cine: '', cat: '', pri: '', f: '', coada: '' })}>
+              Arată tot
             </button>
           </div>
         )}
         {loaded &&
           total > 0 &&
           sections.map((s) => (
-            <StatusSection key={s.status} section={s} now={now} selected={selected} onSelect={onSelect} showDone={showDone} setShowDone={setShowDone} />
+            <StatusSection key={s.status} section={s} now={now} selected={selected} onSelect={onSelect} showDone={showDone} setShowDone={setShowDone} suggestion={suggestion} showQueue={!filters.coada} />
           ))}
       </div>
     </main>
@@ -77,31 +82,58 @@ export function Board({ filters, sections, total, selected, onSelect, showDone, 
 // ---------- the lit numbers: counts that are also the quickest filters ----------
 function Tally({ filters }: { filters: Filters }) {
   const t = useTally()
-  const items: { f: Quick; n: number | null; label: string; loud?: boolean; hint?: string }[] = [
-    { f: '', n: t.open, label: 'deschise' },
-    { f: 'mine', n: t.mine, label: 'ale mele', hint: 'Alege cine ești, sus în dreapta' },
-    { f: 'nobody', n: t.nobody, label: 'fără om', loud: t.nobody > 0 },
-    { f: 'urgent', n: t.urgent, label: 'urgente', loud: t.urgent > 0 },
+  const intake = useStore((s) => s.queues.find((q) => q.kind === 'intake'))
+  const inTriage = Boolean(intake && filters.coada === String(intake.id))
+  // "de triat" is the WhatsApp queue itself (the one route to it); urgent and nobody are the only loud ones.
+  const items: { key: string; n: number; label: string; on: boolean; go: () => void; loud?: boolean; waiting?: boolean }[] = [
+    { key: 'open', n: t.open, label: 'deschise', on: !filters.f && !inTriage, go: () => setFilters({ f: '', coada: '' }) },
+    { key: 'triage', n: t.triage, label: 'de triat', on: inTriage, waiting: t.triage > 0, go: () => intake && setFilters({ coada: inTriage ? '' : String(intake.id), f: '' }) },
+    { key: 'nobody', n: t.nobody, label: 'fără om', on: filters.f === 'nobody', loud: t.nobody > 0, go: () => setFilters({ f: filters.f === 'nobody' ? '' : 'nobody' }) },
+    { key: 'urgent', n: t.urgent, label: 'urgente', on: filters.f === 'urgent', loud: t.urgent > 0, go: () => setFilters({ f: filters.f === 'urgent' ? '' : 'urgent' }) },
   ]
   return (
     <div className="tally" role="group" aria-label="Filtre rapide">
       {items.map((i) => {
-        const on = filters.f === i.f
+        const on = i.on
         return (
           <button
-            key={i.label}
-            className={`tally-item${on ? ' on' : ''}${i.loud ? ' loud' : ''}`}
+            key={i.key}
+            className={`tally-item${on ? ' on' : ''}${i.loud ? ' loud' : ''}${i.waiting ? ' waiting' : ''}`}
             aria-pressed={on}
-            disabled={i.n === null}
-            title={i.n === null ? i.hint : undefined}
-            onClick={() => setFilters({ f: on && i.f ? '' : i.f })}
+            onClick={i.go}
           >
-            <b className="num">{i.n ?? '–'}</b>
+            <b className="num">{i.n}</b>
             <span>{i.label}</span>
           </button>
         )
       })}
     </div>
+  )
+}
+
+// ---------- queues: where you are on the board (Toate · WhatsApp · General · …) ----------
+function QueueBar({ filters }: { filters: Filters }) {
+  const queues = useStore((s) => s.queues)
+  const open = useStore((s) => s.tickets.filter((t) => t.status !== 'done').length)
+  // The WhatsApp intake is "de triat" in the lit numbers above; here are the queues work lives in.
+  const sorted = queues.filter((q) => q.kind !== 'intake').sort((a, b) => a.name.localeCompare(b.name, 'ro'))
+  return (
+    <nav className="queues" aria-label="Cozi">
+      <button className={`queue${!filters.coada ? ' on' : ''}`} aria-pressed={!filters.coada} onClick={() => setFilters({ coada: '' })}>
+        Toate <span className="num">{open}</span>
+      </button>
+      {sorted.map((q) => {
+        const on = filters.coada === String(q.id)
+        return (
+          <button key={q.id} className={`queue${on ? ' on' : ''}`} aria-pressed={on} onClick={() => setFilters({ coada: on ? '' : String(q.id) })}>
+            {q.name} <span className="num">{q.open_tickets}</span>
+          </button>
+        )
+      })}
+      <a className="queue add" href="#cozi" onClick={(e) => (e.preventDefault(), openPanel('cozi'))} title="Cozi noi și redenumire">
+        <Plus size={14} strokeWidth={1.75} aria-hidden="true" /> Coadă
+      </a>
+    </nav>
   )
 }
 
@@ -184,7 +216,7 @@ function Toolbar({ filters }: { filters: Filters }) {
           <ChevronDown size={14} aria-hidden="true" />
         </label>
         {hasFilters(filters) && (
-          <button className="textbtn" onClick={() => setFilters({ q: '', cine: '', cat: '', pri: '', f: '' })}>
+          <button className="textbtn" onClick={() => setFilters({ q: '', cine: '', cat: '', pri: '', f: '' })} title="Coada aleasă rămâne">
             <X size={14} aria-hidden="true" /> Șterge filtrele
           </button>
         )}
@@ -196,12 +228,26 @@ function Toolbar({ filters }: { filters: Filters }) {
 export function Popover({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null
+    if (!box.current?.contains(document.activeElement)) box.current?.querySelector<HTMLElement>('input, button, a[href]')?.focus()
     const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && !(e.target as Element).closest?.('[aria-expanded="true"]') && onClose()
     document.addEventListener('pointerdown', away)
-    return () => document.removeEventListener('pointerdown', away)
+    return () => {
+      document.removeEventListener('pointerdown', away)
+      if (box.current?.contains(document.activeElement) || document.activeElement === document.body) opener?.focus()
+    }
   }, [onClose])
   return (
-    <div className="popover" ref={box}>
+    <div
+      className="popover"
+      ref={box}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation()
+          onClose()
+        }
+      }}
+    >
       {children}
     </div>
   )
@@ -209,7 +255,7 @@ export function Popover({ children, onClose }: { children: React.ReactNode; onCl
 
 // ---------- a status, pinned while you scroll its rows ----------
 const DONE_KEY = 'tichete.showDone'
-function StatusSection({ section, now, selected, onSelect, showDone, setShowDone }: { section: Section; now: number; selected: number | null; onSelect: (id: number) => void; showDone: boolean; setShowDone: (v: boolean) => void }) {
+function StatusSection({ section, now, selected, onSelect, showDone, setShowDone, suggestion, showQueue }: { section: Section; now: number; selected: number | null; onSelect: (id: number) => void; showDone: boolean; setShowDone: (v: boolean) => void; suggestion?: Member; showQueue: boolean }) {
   const [limit, setLimit] = useState(30)
   const done = section.status === 'done'
   const list = done ? (showDone ? section.tickets.slice(0, limit) : []) : section.tickets
@@ -237,7 +283,7 @@ function StatusSection({ section, now, selected, onSelect, showDone, setShowDone
       </h2>
       <ul className="list">
         {list.map((t) => (
-          <Row key={t.id} t={t} now={now} selected={selected === t.id} onSelect={onSelect} />
+          <Row key={t.id} t={t} now={now} selected={selected === t.id} onSelect={onSelect} suggestion={suggestion} showQueue={showQueue} />
         ))}
       </ul>
       {done && showDone && section.tickets.length > limit && (
@@ -251,9 +297,9 @@ function StatusSection({ section, now, selected, onSelect, showDone, setShowDone
 export const initialShowDone = () => localStorage.getItem(DONE_KEY) === '1'
 
 // ---------- one ticket, read like a flight ----------
-function Row({ t, now, selected, onSelect }: { t: Ticket; now: number; selected: boolean; onSelect: (id: number) => void }) {
+function Row({ t, now, selected, onSelect, suggestion, showQueue }: { t: Ticket; now: number; selected: boolean; onSelect: (id: number) => void; suggestion?: Member; showQueue: boolean }) {
   const fresh = useStore((s) => s.fresh[t.id])
-  const me = useStore((s) => s.me)
+  const intake = useStore((s) => s.queues.find((q) => q.kind === 'intake')?.id)
   const urgent = t.priority === 'urgent' && t.status !== 'done'
   const ref = useRef<HTMLLIElement>(null)
   useEffect(() => {
@@ -277,6 +323,7 @@ function Row({ t, now, selected, onSelect }: { t: Ticket; now: number; selected:
         </a>
         <span className="meta">
           <Pri p={t.priority} />
+          {showQueue && t.queue_name && <span className={t.queue_id === intake ? 'q-intake' : undefined}>{t.queue_id === intake ? 'De triat' : t.queue_name}</span>}
           {t.category && <span>{cap(t.category)}</span>}
           {t.source === 'whatsapp' && (
             <span className="wa" title={`Din grupul de WhatsApp, de la ${t.reporter_name}`}>
@@ -294,9 +341,13 @@ function Row({ t, now, selected, onSelect }: { t: Ticket; now: number; selected:
         ) : (
           <>
             <Nobody />
-            {me && t.status !== 'done' && (
-              <button className="take" onClick={() => void changeTicket(t.id, { assignee_id: me }, { undo: `L-ai luat pe #${t.id}` })}>
-                Iau eu
+            {suggestion && t.status !== 'done' && (
+              <button
+                className="take"
+                title={`Dă-l celui mai liber voluntar: ${suggestion.name} (${suggestion.open_tickets} deschise)`}
+                onClick={() => void changeTicket(t.id, { assignee_id: suggestion.id }, { undo: `#${t.id} e acum al lui ${firstName(suggestion.name)}` })}
+              >
+                → {firstName(suggestion.name)}
               </button>
             )}
           </>
@@ -337,6 +388,15 @@ function Skeleton() {
       ))}
     </ul>
   )
+}
+
+/** Give the selected ticket to the least loaded volunteer (keyboard A). */
+export function autoAssign(id: number) {
+  const { tickets, members } = getState()
+  const t = tickets.find((x) => x.id === id)
+  const to = nextAssignee(members, tickets)
+  if (!t || !to || t.assignee_id === to.id) return
+  void changeTicket(id, { assignee_id: to.id }, { undo: `#${id} e acum al lui ${firstName(to.name)}` })
 }
 
 /** Next status for the selected ticket (keyboard S). */

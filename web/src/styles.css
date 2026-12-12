@@ -345,3 +345,81 @@ textarea.input { resize: vertical; line-height: 1.45; }
   .row .who { grid-area: who; }
   .row .when { grid-area: when; }
 }
+
+/* ---------- v2: queues, triage, managers, auth pages ---------- */
+/* queues: where you are on the board */
+.queues { display: flex; gap: 6px; margin: 14px 0 0; overflow-x: auto; scrollbar-width: none; }
+.queue { display: inline-flex; align-items: center; gap: 7px; flex: none; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--rule-2); background: none; color: var(--ink); font-weight: 650; font-size: 14px; text-decoration: none; white-space: nowrap; }
+.queue .num { color: var(--ink-2); font-weight: 600; }
+.queue:hover { background: rgb(255 255 255 / 0.06); }
+.queue.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+.queue.on .num { color: rgb(5 5 5 / 0.6); }
+.queue.add { border-style: dashed; color: var(--ink-2); }
+.meta .q-intake { padding: 0 6px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--ink-2); color: var(--ink); font-weight: 650; }
+
+/* selects in the design */
+.select-input { appearance: none; padding-right: 36px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23fff' stroke-width='2'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; cursor: pointer; }
+.select-input option { background: var(--raised); }
+.facts .select-input { max-width: 320px; min-height: 40px; padding-top: 6px; padding-bottom: 6px; }
+
+/* triage: the one thing to do with a ticket from the group */
+.triage { display: grid; gap: 12px; margin: 18px 0 6px; padding: 16px; border-radius: 18px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--rule-2); }
+.triage-note { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink-2); font-size: 14px; }
+.triage-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.triage-row .select-input { width: auto; min-width: 200px; }
+.triage .btn { justify-self: start; }
+.check { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+/* new ticket */
+.form-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.hint { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; color: var(--ink-2); font-size: 13px; }
+.field-error { color: var(--ink); font-weight: 700; font-size: 13px; }
+.seg button:disabled { opacity: 0.4; cursor: default; }
+.field .picker { margin-top: 8px; }
+
+/* account */
+.account { display: grid; gap: 4px; }
+.account span { color: var(--ink-2); font-size: 13px; margin-bottom: 10px; }
+.me { padding-right: 10px; }
+
+/* managers and queues pages */
+.add-2 { grid-template-columns: 1fr auto; }
+.sub-head { margin: 28px 0 6px; font: 800 20px/1 var(--sign); text-transform: uppercase; letter-spacing: 0.03em; color: var(--ink-2); }
+.person.manager, .person.invite, .person.queue-row { grid-template-columns: 32px minmax(0, 1fr) auto auto; }
+.person.invite, .person.queue-row { grid-template-columns: 32px minmax(0, 1fr) auto; }
+.pn .sub, .person > .sub { display: block; color: var(--ink-2); font-size: 13px; }
+.name-btn.static { cursor: default; display: block; }
+.invite-link { display: grid; gap: 10px; margin: 0 0 18px; padding: 16px; border-radius: 18px; background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.invite-link p { margin: 0; color: var(--ink-2); }
+.invite-link b { color: var(--ink); }
+.copy-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.copy-row .input { font-size: 14px; }
+
+/* login and invite */
+.auth-page { min-height: 100dvh; display: grid; place-items: center; padding: 24px var(--pad); overflow-y: auto; height: 100dvh; }
+.auth-box { width: min(420px, 100%); }
+.auth-box .brand { font-size: clamp(64px, 14vw, 104px); }
+.auth-lead { margin: 14px 0 28px; color: var(--ink-2); font-size: 16px; }
+.auth-error { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--ink); color: var(--on-ink); font-weight: 650; }
+.auth-foot { margin: 6px 0 0; color: var(--ink-2); font-size: 14px; }
+.auth-foot a { color: var(--ink); }
+.btn.wide { justify-content: center; width: 100%; height: 48px; font-size: 15px; }
+
+@media (max-width: 1100px) { .hide-md { display: none; } .top-act .btn.ghost { width: 40px; padding: 0; justify-content: center; } }
+@media (max-width: 760px) { .form-2 { grid-template-columns: 1fr; } .queues { margin-right: calc(var(--pad) * -1); padding-right: var(--pad); } .queue { min-height: 44px; } }
+
+/* ---------- unslop pass 2 (v2) ---------- */
+/* "de triat" is waiting, not urgent: outlined and still; only urgent and nobody invert and pulse. */
+.tally-item.waiting:not(.on) b { padding: 0 7px; margin-left: -8px; border-radius: 10px; box-shadow: inset 0 0 0 2px var(--ink); }
+.tally-item.waiting:not(.on) span { color: var(--ink); font-weight: 700; }
+/* No circles in front of queues and invites: the rows are names and actions. */
+.person.queue-row, .person.invite { grid-template-columns: minmax(0, 1fr) auto; }
+.person.queue-row .name-btn { display: inline-flex; align-items: center; gap: 8px; }
+/* The invite link box is quiet; its green button carries the attention. */
+.invite-link { box-shadow: inset 0 0 0 1px var(--rule-2); }
+@media (max-width: 760px) {
+  .select-input, .facts .select-input { min-height: 44px; }
+  .copy-row .input { font-size: 16px; }
+  .copy-row { grid-template-columns: 1fr; }
+}

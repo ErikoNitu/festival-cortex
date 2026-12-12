@@ -7,7 +7,7 @@ export const PRIORITY_LABEL: Record<Priority, string> = { urgent: 'Urgentă', hi
 export const PRIORITIES: Priority[] = ['urgent', 'high', 'medium', 'low']
 const RANK: Record<Priority, number> = { urgent: 0, high: 1, medium: 2, low: 3 }
 
-export const isActive = (m: Member) => Boolean(m.active)
+export const isActive = (m: { active: number | boolean }) => Boolean(m.active)
 export const time = (iso: string) => new Date(iso).getTime()
 
 /** "acum 5 min", "acum 2 h", "ieri" ... */

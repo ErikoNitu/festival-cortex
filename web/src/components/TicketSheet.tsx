@@ -43,8 +43,8 @@ function Missing({ id }: { id: number }) {
 
 function Body({ t }: { t: Ticket }) {
   const now = useNow()
-  const me = useStore((s) => s.me)
   const members = useStore((s) => s.members)
+  const queues = useStore((s) => s.queues)
   const tickets = useStore((s) => s.tickets)
   const [picking, setPicking] = useState(false)
   const suggestion = useMemo(() => nextAssignee(members.filter((m) => m.id !== t.assignee_id), tickets), [members, tickets, t.assignee_id])
@@ -53,6 +53,7 @@ function Body({ t }: { t: Ticket }) {
   const setStatus = (s: Status) => s !== t.status && void changeTicket(t.id, { status: s }, { undo: advanceLabel(t, s) })
   const setPriority = (p: Priority) => p !== t.priority && void changeTicket(t.id, { priority: p })
   const assign = (id: number | null, msg: string) => void changeTicket(t.id, { assignee_id: id }, { undo: msg })
+  const inTriage = queues.find((q) => q.id === t.queue_id)?.kind === 'intake' && t.status !== 'done'
   const nextAction: { label: string; to: Status } = t.status === 'todo' ? { label: 'Încep', to: 'in_progress' } : t.status === 'in_progress' ? { label: 'Gata', to: 'done' } : { label: 'Redeschid', to: 'todo' }
 
   return (
@@ -63,21 +64,20 @@ function Body({ t }: { t: Ticket }) {
       </div>
       <EditableTitle t={t} />
 
-      <div className="sheet-act">
-        <button className="btn primary" onClick={() => setStatus(nextAction.to)}>
-          {nextAction.label}
-        </button>
-        {t.status === 'in_progress' && (
-          <button className="textbtn back" onClick={() => setStatus('todo')}>
-            Înapoi la {STATUS_LABEL.todo}
+      {inTriage ? (
+        <Triage t={t} />
+      ) : (
+        <div className="sheet-act">
+          <button className="btn primary" onClick={() => setStatus(nextAction.to)}>
+            {nextAction.label}
           </button>
-        )}
-        {!t.assignee_id && me && t.status !== 'done' && (
-          <button className="btn" onClick={() => assign(me, `L-ai luat pe #${t.id}`)}>
-            Iau eu
-          </button>
-        )}
-      </div>
+          {t.status === 'in_progress' && (
+            <button className="textbtn back" onClick={() => setStatus('todo')}>
+              Înapoi la {STATUS_LABEL.todo}
+            </button>
+          )}
+        </div>
+      )}
 
       <dl className="facts">
         <dt>Cine îl are</dt>
@@ -108,7 +108,7 @@ function Body({ t }: { t: Ticket }) {
               <button className="textbtn" onClick={() => setPicking(true)}>
                 {t.assignee_name ? 'Dă-l altcuiva' : 'Dă-l cuiva'}
               </button>
-              {!t.assignee_id && suggestion && (
+              {!t.assignee_id && suggestion && !inTriage && (
                 <button className="textbtn" onClick={() => assign(suggestion.id, `#${t.id} e acum al lui ${firstName(suggestion.name)}`)}>
                   Cel mai liber: {firstName(suggestion.name)} ({suggestion.open_tickets})
                 </button>
@@ -116,6 +116,31 @@ function Body({ t }: { t: Ticket }) {
             </div>
           )}
         </dd>
+
+        {!inTriage && (
+          <>
+        <dt>
+          <label htmlFor="queue">Coadă</label>
+        </dt>
+        <dd>
+          <select
+            id="queue"
+            className="input select-input"
+            value={t.queue_id}
+            onChange={(e) => {
+              const q = queues.find((x) => x.id === Number(e.target.value))
+              if (q) void changeTicket(t.id, { queue_id: q.id }, { undo: `#${t.id} e acum în ${q.name}` })
+            }}
+          >
+            {queues.map((q) => (
+              <option key={q.id} value={q.id}>
+                {q.kind === 'intake' ? `${q.name} (de triat)` : q.name}
+              </option>
+            ))}
+          </select>
+        </dd>
+          </>
+        )}
 
         <dt id="lbl-pri">Prioritate</dt>
         <dd>
@@ -199,3 +224,55 @@ function InlineText({ id, value, onSave, multiline, placeholder, list, className
   return multiline ? <textarea rows={id === 'title' ? 1 : 4} {...common} /> : <input list={list} {...common} />
 }
 
+
+/**
+ * A ticket from the WhatsApp group lands, unassigned, in the intake queue. Triage is the one thing to
+ * do with it: choose the queue and who gets it, then send it on, in one step.
+ */
+function Triage({ t }: { t: Ticket }) {
+  const queues = useStore((s) => s.queues)
+  const members = useStore((s) => s.members)
+  const tickets = useStore((s) => s.tickets)
+  const targets = queues.filter((q) => q.kind !== 'intake')
+  const [queueId, setQueueId] = useState<number | undefined>(() => (targets.find((q) => q.name === 'General') ?? targets[0])?.id)
+  const suggestion = useMemo(() => nextAssignee(members, tickets), [members, tickets])
+  const [give, setGive] = useState(!t.assignee_id && Boolean(suggestion))
+  const target = targets.find((q) => q.id === queueId)
+  if (!targets.length) return <p className="triage-note">Nu există încă altă coadă în afară de WhatsApp. Creează una din Cozi.</p>
+  return (
+    <div className="triage">
+      <p className="triage-note">
+        <WhatsApp /> Venit din grup și încă netriat. Alege coada potrivită{t.assignee_id ? '' : ' și cine se ocupă'}.
+      </p>
+      <div className="triage-row">
+        <label className="sr-only" htmlFor="triage-q">
+          Coada
+        </label>
+        <select id="triage-q" className="input select-input" value={queueId} onChange={(e) => setQueueId(Number(e.target.value))}>
+          {targets.map((q) => (
+            <option key={q.id} value={q.id}>
+              {q.name}
+            </option>
+          ))}
+        </select>
+        {!t.assignee_id && suggestion && (
+          <label className="check">
+            <input type="checkbox" checked={give} onChange={(e) => setGive(e.target.checked)} />
+            și dă-l lui {firstName(suggestion.name)} <span className="muted">(cel mai liber, {suggestion.open_tickets})</span>
+          </label>
+        )}
+      </div>
+      <button
+        className="btn primary"
+        disabled={!target}
+        onClick={() => {
+          if (!target) return
+          const assignee = give && suggestion && !t.assignee_id ? suggestion : undefined
+          void changeTicket(t.id, { queue_id: target.id, ...(assignee ? { assignee_id: assignee.id } : {}) }, { undo: `#${t.id} e în ${target.name}${assignee ? `, la ${firstName(assignee.name)}` : ''}` })
+        }}
+      >
+        Mută în {target?.name ?? '…'}
+      </button>
+    </div>
+  )
+}

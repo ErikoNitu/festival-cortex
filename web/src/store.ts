@@ -1,8 +1,8 @@
 // The board's state: tickets and people from the API, kept fresh by polling, changed optimistically
 // (the board moves at once, rolls back and says so if the server refuses).
 import { useSyncExternalStore } from 'react'
-import { api, type Member, type NewTicket, type Ticket, type TicketChanges } from './api'
-import { firstName, STATUS_LABEL } from './lib'
+import { api, type Me, type Member, type NewTicket, type Queue, type Ticket, type TicketChanges } from './api'
+import { STATUS_LABEL } from './lib'
 import { openPanel } from './route'
 
 export interface Toast {
@@ -14,7 +14,11 @@ export interface Toast {
 
 interface State {
   tickets: Ticket[]
+  /** The volunteers (who tickets go to). */
   members: Member[]
+  queues: Queue[]
+  /** The manager who is logged in. */
+  me: Me | null
   loaded: boolean
   /** Set while the server can't be reached; the board keeps what it had. */
   offline: string | null
@@ -22,19 +26,18 @@ interface State {
   /** Ticket ids that just arrived or just changed, with when (green edge for a few seconds). */
   fresh: Record<number, number>
   toasts: Toast[]
-  me: number | null
 }
 
-const ME_KEY = 'tichete.me'
 let state: State = {
   tickets: [],
   members: [],
+  queues: [],
+  me: null,
   loaded: false,
   offline: null,
   lastSync: 0,
   fresh: {},
   toasts: [],
-  me: Number(localStorage.getItem(ME_KEY)) || null,
 }
 const listeners = new Set<() => void>()
 const set = (patch: Partial<State>) => {
@@ -75,7 +78,7 @@ export async function refresh(): Promise<void> {
   if (syncing) return
   syncing = true
   try {
-    const [tickets, members] = await Promise.all([api.tickets(), api.members()])
+    const [tickets, members, queues, me] = await Promise.all([api.tickets(), api.members(), api.queues(), state.me ? Promise.resolve(state.me) : api.me()])
     if (state.loaded) {
       // Tickets that arrived since the last look: from the WhatsApp group, usually.
       const known = new Set(state.tickets.map((t) => t.id))
@@ -83,12 +86,12 @@ export async function refresh(): Promise<void> {
       markFresh(arrived.map((t) => t.id))
       for (const t of arrived.slice(0, 2)) {
         if (t.source === 'whatsapp')
-          toast(`Din grup: #${t.id} ${t.title}${t.assignee_name ? ` → ${firstName(t.assignee_name)}` : ''}`, {
+          toast(`De triat, din grup: #${t.id} ${t.title}`, {
             action: { label: 'Deschide', run: () => openPanel(`t${t.id}`) },
           })
       }
     }
-    set({ tickets, members, loaded: true, offline: null, lastSync: Date.now() })
+    set({ tickets, members, queues, me, loaded: true, offline: null, lastSync: Date.now() })
   } catch (e) {
     set({ offline: e instanceof Error ? e.message : String(e), loaded: state.loaded })
   } finally {
@@ -97,7 +100,11 @@ export async function refresh(): Promise<void> {
 }
 
 const replaceTicket = (t: Ticket) => set({ tickets: state.tickets.map((x) => (x.id === t.id ? t : x)) })
-const refreshMembers = () => api.members().then((members) => set({ members })).catch(() => {})
+// Counts per volunteer and per queue move with every assignment, status or queue change.
+const refreshMembers = () =>
+  Promise.all([api.members(), api.queues()])
+    .then(([members, queues]) => set({ members, queues }))
+    .catch(() => {})
 
 /** Change a ticket at once; roll back and say so if the server refuses. Offers undo when asked. */
 export async function changeTicket(id: number, changes: TicketChanges, opts: { undo?: string } = {}) {
@@ -108,12 +115,13 @@ export async function changeTicket(id: number, changes: TicketChanges, opts: { u
     ...before,
     ...changes,
     ...('assignee_id' in changes ? { assignee_name: assignee?.name ?? null } : {}),
+    ...('queue_id' in changes ? { queue_name: state.queues.find((q) => q.id === changes.queue_id)?.name ?? null } : {}),
     updated_at: new Date().toISOString(),
   }
   replaceTicket(optimistic)
   try {
     replaceTicket(await api.patchTicket(id, changes))
-    if ('assignee_id' in changes || 'status' in changes) void refreshMembers()
+    if ('assignee_id' in changes || 'status' in changes || 'queue_id' in changes) void refreshMembers()
     if (opts.undo) {
       const revert = Object.fromEntries(Object.keys(changes).map((k) => [k, before[k as keyof TicketChanges]])) as TicketChanges
       toast(opts.undo, { action: { label: 'Anulează', run: () => void changeTicket(id, revert) } })
@@ -165,8 +173,35 @@ export async function changeMember(id: number, changes: { name?: string; active?
   }
 }
 
-export function setMe(id: number | null) {
-  if (id) localStorage.setItem(ME_KEY, String(id))
-  else localStorage.removeItem(ME_KEY)
-  set({ me: id })
+// ---------- queues ----------
+export async function createQueue(name: string): Promise<Queue | null> {
+  try {
+    const q = await api.createQueue(name)
+    set({ queues: [...state.queues, { ...q, open_tickets: 0 }] })
+    return q
+  } catch (e) {
+    toast(`Nu s-a creat coada: ${e instanceof Error ? e.message : e}`, { tone: 'error' })
+    return null
+  }
+}
+export async function renameQueue(id: number, name: string): Promise<boolean> {
+  const before = state.queues
+  set({ queues: state.queues.map((q) => (q.id === id ? { ...q, name } : q)) })
+  try {
+    await api.renameQueue(id, name)
+    void refresh()
+    return true
+  } catch (e) {
+    set({ queues: before })
+    toast(`Nu s-a redenumit: ${e instanceof Error ? e.message : e}`, { tone: 'error' })
+    return false
+  }
+}
+
+export async function logout() {
+  try {
+    await api.logout()
+  } finally {
+    location.href = '/login'
+  }
 }
