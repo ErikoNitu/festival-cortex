@@ -36,8 +36,8 @@ export interface Backend {
 }
 
 export type Hooks = {
-  /** Trimite pe WhatsApp un mesaj scris de bot (nu de model). */
-  notify(jid: string, text: string): Promise<void>;
+  /** Trimite pe WhatsApp un mesaj scris de bot (nu de model); cu `userId`, intră și în conversația omului. */
+  notify(jid: string, text: string, userId?: string): Promise<void>;
   /** Anunț pentru coordonatori (grupul de alerte sau, fără el, fiecare om din echipă). */
   notifyOrganizers(text: string): Promise<void>;
   /** Tichetul a fost dat cuiva de bot: alerta „tichet nou” (TicketFeed) nu-l mai anunță o dată. */
@@ -189,7 +189,7 @@ export function makeTools(ctx: ToolContext): Fns {
 
   async function sendTask(t: Ticket, to: Member): Promise<void> {
     hooks.delivered(t.id);
-    await hooks.notify(parseJidInput(to.whatsapp_jid!)!, taskText(t));
+    await hooks.notify(parseJidInput(to.whatsapp_jid!)!, taskText(t), `vol-${to.id}`);
   }
 
   function needConfirmation(t: Ticket): void {
@@ -233,7 +233,7 @@ export function makeTools(ctx: ToolContext): Fns {
       if (to) await sendTask(t, to);
       else if (org) {
         hooks.delivered(t.id);
-        await hooks.notify(org.jid, taskText(t));
+        await hooks.notify(org.jid, taskText(t), org.id);
       }
       else if (!isOrg) {
         const loc = LOCATION.exec(t.description)?.[1] ?? '';
@@ -250,7 +250,7 @@ export function makeTools(ctx: ToolContext): Fns {
       // Coordonatorii nu sunt membri în aplicația de tichete: primesc taskul pe WhatsApp, fără asignare acolo.
       if ('org' in x) {
         hooks.delivered(t.id);
-        await hooks.notify(x.org.jid, taskText(t));
+        await hooks.notify(x.org.jid, taskText(t), x.org.id);
         return view(t);
       }
       const to = x.member;

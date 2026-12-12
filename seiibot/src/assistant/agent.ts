@@ -61,9 +61,18 @@ function historyOf(key: string): Msg[] {
 /** Păstrează ultimele mesaje, tăind doar la un mesaj de-al omului (un apel de unealtă nu rămâne fără rezultat). */
 function keep(key: string, messages: Msg[]): void {
   let start = Math.max(0, messages.length - HISTORY_TURNS);
-  while (start < messages.length && messages[start].role !== 'user') start++;
+  // Tăiem doar dacă e nevoie; atunci începem la un mesaj al omului. Fără tăiere, păstrăm și sarcina primită la început.
+  if (start > 0) while (start < messages.length && messages[start].role !== 'user') start++;
   conversations.set(key, { at: Date.now(), messages: messages.slice(start) });
   if (conversations.size > 500) conversations.delete(conversations.keys().next().value!);
+}
+
+/**
+ * Un mesaj trimis de bot unui om din afara conversației lui (ex. o sarcină de la coordonator): intră în istoricul
+ * acelui om, ca la „Deadline?” sau „gata” asistentul să știe despre ce e vorba.
+ */
+export function noteSent(userId: string, text: string): void {
+  conversations.set(userId, { at: Date.now(), messages: [...historyOf(userId), { role: 'assistant', content: text }] });
 }
 
 /**
