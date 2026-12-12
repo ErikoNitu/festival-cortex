@@ -25,7 +25,7 @@ PRESENCE = {6: .01, 7: .01, 8: .01, 9: .01, 10: .015, 11: .02, 12: .04, 13: .07,
 CAMPING_SHARE = 0.22  # share of attendance sleeping in the camping
 
 # ---- ground truth used by the generator (calibration must recover these) ----
-STAGE_PULL = 4.0          # softmax temperature on act popularity
+STAGE_PULL = 3.0          # softmax temperature on act popularity (tuned: Saturday headliner ~120-125% of main-stage capacity)
 STAGE_IDLE_W = 0.25
 OTHER_W = {"food": 1.0, "bar": 0.9, "path": 1.8, "backstage": 0.06, "medical": 0.03}
 GATE_FLOW_W = 6.0         # gate weight per unit of |dPresence|
@@ -232,10 +232,10 @@ def _procurement_history(peaks: dict, zones, seed: int) -> list[dict]:
 def fake_attendance(seed: int = SEED) -> pd.DataFrame:
     """Stand-in for fork A's attendance_daily.csv (development / tests only)."""
     rows = []
-    shape = [0.70, 0.76, 0.90, 1.0, 0.82]
+    shape = [0.66, 0.72, 0.82, 1.0, 0.79]  # matches synth_sales scale (Saturday ~50-62k)
     for year in HISTORY_YEARS:
         rng = _rng(seed, year, 7)
-        sat = 42000 * (1 + 0.06 * (year - 2023)) * rng.uniform(0.95, 1.05)
+        sat = 50300 * (1 + 0.055 * (year - 2023)) * rng.uniform(0.95, 1.05)
         for d in range(5):
             ppl = int(sat * shape[d] * rng.uniform(0.97, 1.03))
             pas, vip = int(ppl * 0.5), int(ppl * 0.035)
