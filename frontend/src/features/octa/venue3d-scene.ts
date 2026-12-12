@@ -12,6 +12,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { Crowd } from './crowd'
 import type { Reading } from './layers'
 import { addOfficialBase, type Beam } from './venue3d-base'
+import { createShip, SHIP_KEYS } from './spaceship'
 import { pointInRing, type World, type XY, type Zone } from './world'
 
 export interface VenueState {
@@ -28,11 +29,15 @@ export interface VenueApi {
   update(s: VenueState): void
   /** back to the whole festival */
   home(): void
+  /** fly the spaceship (WASD) or give the camera back to the orbit controls */
+  ship(on: boolean): void
   dispose(): void
 }
 interface Callbacks {
   onSelect(id: string): void
   onHover(id: string | null): void
+  /** the flight ended from the keyboard (Esc) */
+  onShipEnd?(): void
 }
 
 const WALL = new THREE.Color('#050505')
@@ -483,6 +488,42 @@ export function createVenue(host: HTMLElement, world: World, cb: Callbacks): Ven
   const scl = new THREE.Vector3()
   const rot = new THREE.Quaternion()
   const euler = new THREE.Euler()
+  // the spaceship: keys only while it flies, and never while typing
+  const ship = createShip()
+  scene.add(ship.group)
+  let flying = false
+  const keys = new Set<string>()
+  const typing = (e: KeyboardEvent) => !!(e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable]')
+  const setFlying = (on: boolean) => {
+    if (on === flying) return
+    flying = on
+    keys.clear()
+    controls.enabled = !on
+    ship.group.visible = on
+    if (on) {
+      fly = null
+      const h = Math.atan2(controls.target.x - camera.position.x, controls.target.z - camera.position.z)
+      ship.launch(new THREE.Vector3(controls.target.x, walkY + 60, controls.target.z), h)
+      ship.chase(camera, controls.target, 0, true)
+    }
+  }
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (!flying || typing(e)) return
+    if (e.code === 'Escape') {
+      setFlying(false)
+      cb.onShipEnd?.()
+      return
+    }
+    if (!SHIP_KEYS.includes(e.code)) return
+    e.preventDefault()
+    keys.add(e.code)
+  }
+  const onKeyUp = (e: KeyboardEvent) => keys.delete(e.code)
+  const onBlur = () => keys.clear()
+  addEventListener('keydown', onKeyDown)
+  addEventListener('keyup', onKeyUp)
+  addEventListener('blur', onBlur)
+
   let last = performance.now()
   let t = 0
   let raf = 0
@@ -491,7 +532,10 @@ export function createVenue(host: HTMLElement, world: World, cb: Callbacks): Ven
     last = now
     t += dt
     if (state.selected !== lastSel) ((lastSel = state.selected), focus(state.selected))
-    if (fly) {
+    if (flying) {
+      ship.step(dt, keys, { cx, cz, r: R * 1.6, floor: walkY + 14 })
+      ship.chase(camera, controls.target, dt)
+    } else if (fly) {
       // glide the camera to the selected zone, keeping the viewing angle
       const off = camera.position.clone().sub(controls.target)
       const k = 1 - Math.exp(-dt * 3.5)
@@ -500,7 +544,7 @@ export function createVenue(host: HTMLElement, world: World, cb: Callbacks): Ven
       camera.position.copy(controls.target).add(off)
       if (controls.target.distanceTo(fly.target) < 1 && Math.abs(off.length() - fly.dist) < 2) fly = null
     }
-    controls.update()
+    if (!flying) controls.update()
 
     // people: the simulation's zones while it plays, else the occupancy layer's
     crowd.step(dt, state.sim ?? state.people ?? {}, state.reduced)
@@ -575,11 +619,17 @@ export function createVenue(host: HTMLElement, world: World, cb: Callbacks): Ven
     update,
     home: () => {
       fly = null
+      setFlying(false)
       home()
     },
+    ship: setFlying,
     dispose() {
       cancelAnimationFrame(raf)
       ro.disconnect()
+      removeEventListener('keydown', onKeyDown)
+      removeEventListener('keyup', onKeyUp)
+      removeEventListener('blur', onBlur)
+      ship.dispose()
       renderer.domElement.removeEventListener('pointerdown', onDown)
       renderer.domElement.removeEventListener('pointerup', onUp)
       renderer.domElement.removeEventListener('pointermove', onMove)

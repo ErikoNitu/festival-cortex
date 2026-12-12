@@ -1,6 +1,6 @@
 // The 3D map (OctaMap, "3D"): loads the three.js scene lazily, feeds it the same readings, selection
 // and hover as the 2D map, and the people: the simulation's while it plays, else the occupancy layer's.
-import { Maximize2 } from 'lucide-react'
+import { Maximize2, Rocket } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { reducedMotion } from './crowd'
 import type { Reading } from './layers'
@@ -28,6 +28,7 @@ export function Venue3D({ world, readings, marks, people, selected, hovered, onH
   const cbs = useRef({ onHover, onSelect })
   useEffect(() => void (cbs.current = { onHover, onSelect }))
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const [flying, setFlying] = useState(false)
   const simOn = useSim((s) => s.phase !== 'idle')
 
   useEffect(() => {
@@ -39,6 +40,7 @@ export function Venue3D({ world, readings, marks, people, selected, hovered, onH
           api.current = m.createVenue(host.current, world, {
             onSelect: (id) => cbs.current.onSelect(id),
             onHover: (id) => cbs.current.onHover(id),
+            onShipEnd: () => setFlying(false),
           })
           setState('ready')
         } catch {
@@ -90,8 +92,36 @@ export function Venue3D({ world, readings, marks, people, selected, hovered, onH
             </svg>
           ))}
       </div>
+      {flying && (
+        <p className="o3d-ship-help" role="status">
+          <b>W</b>/<b>S</b> înainte/înapoi · <b>A</b>/<b>D</b> viraj · <b>Space</b>/<b>C</b> sus/jos · <b>Shift</b> turbo · <b>Esc</b> aterizează
+        </p>
+      )}
       <div className="omap-tools">
-        <button className="icon-btn" onClick={() => api.current?.home()} aria-label="Încadrează tot festivalul" title="Încadrează">
+        {state === 'ready' && (
+          <button
+            className={`icon-btn${flying ? ' on' : ''}`}
+            aria-pressed={flying}
+            onClick={(e) => {
+              e.currentTarget.blur() // Space flies up; it must not press this button again
+              api.current?.ship(!flying)
+              setFlying(!flying)
+            }}
+            aria-label={flying ? 'Aterizează nava' : 'Zboară cu nava (W A S D)'}
+            title={flying ? 'Aterizează' : 'Zboară cu nava (W A S D)'}
+          >
+            <Rocket size={16} strokeWidth={1.75} />
+          </button>
+        )}
+        <button
+          className="icon-btn"
+          onClick={() => {
+            api.current?.home()
+            setFlying(false)
+          }}
+          aria-label="Încadrează tot festivalul"
+          title="Încadrează"
+        >
           <Maximize2 size={16} strokeWidth={1.75} />
         </button>
       </div>
