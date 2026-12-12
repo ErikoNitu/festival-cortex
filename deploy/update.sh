@@ -84,7 +84,7 @@ test_app() {
   echo "== tichete: pytest"
   { [ -d "$SRC/.venv-test" ] || python3 -m venv "$SRC/.venv-test"; } &&
     "$SRC/.venv-test/bin/pip" install -q --disable-pip-version-check -r "$SRC/requirements-dev.txt" &&
-    (cd "$SRC" && .venv-test/bin/python -m pytest -q)
+    (cd "$SRC" && .venv-test/bin/python -m pytest -q tests) # doar tichetele; twin are testele lui, în imaginea Docker
 }
 
 deploy_bot() {
