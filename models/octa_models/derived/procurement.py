@@ -142,6 +142,12 @@ def fence_metres(peak_by_zone: dict[str, float], caps: dict[str, float],
 _CONS_CACHE: dict = {}
 
 
+def consumable_kits() -> dict[str, dict]:
+    """Per-zone kits and cable types for consumables (cached with the needs)."""
+    consumable_needs()
+    return _CONS_CACHE["kits"]
+
+
 def consumable_needs() -> dict[str, float]:
     """Layout-based need for technical consumables (cached per map file)."""
     from ..config import MAP_PATH
@@ -151,7 +157,10 @@ def consumable_needs() -> dict[str, float]:
     key = MAP_PATH.exists() and MAP_PATH.stat().st_mtime
     if _CONS_CACHE.get("key") != key:
         zones, _ = load_map()
-        _CONS_CACHE.update(key=key, needs=_cneeds(load_assets(), zones))
+        from .consumables import kits as _ckits
+
+        assets = load_assets()
+        _CONS_CACHE.update(key=key, needs=_cneeds(assets, zones), kits=_ckits(assets, zones))
     return dict(_CONS_CACHE["needs"])
 
 
@@ -342,6 +351,21 @@ def recommend(occ_df: pd.DataFrame, power_df: pd.DataFrame | None, attendance_da
                           f"{'lipsă' if f > 1 else 'surplus'} de la ediția trecută.")
         meta["sizing_correction"] = round(f, 3)
         meta["need_p50"] = round(mu, 1)
+        if meta["category"] == "consumabile" and item in consumable_kits():
+            kit = consumable_kits()[item]
+            tot = sum(kit["by_zone"].values()) or 1.0
+            scale = qty / tot  # kits add up to the recommended quantity
+            meta["kit_by_zone"] = {z: _round_up(q * scale, max(1, rule["round_to"] // 10))
+                                   for z, q in kit["by_zone"].items() if q * scale >= 1}
+            if "by_type" in kit:
+                meta["by_type"] = {t: _round_up(q * scale, 10) for t, q in kit["by_type"].items()}
+            top = list(meta["kit_by_zone"].items())[:2]
+            rationale += " Kit pe zone: " + ", ".join(
+                f"{z.split(':', 1)[1]} {q:,.0f} {rule['unit']}".replace(",", ".") for z, q in top)
+            if "by_type" in meta:
+                rationale += " (" + ", ".join(f"{t}: {q:,.0f} m".replace(",", ".")
+                                              for t, q in meta["by_type"].items()) + ")"
+            rationale += "."
         if meta["category"] == "consumabile":
             rationale += " Dimensionat din planul hărții (generatoare, tablouri, standuri, " \
                          "camere, ecrane), plus pierderile zilnice din cele 5 zile."
