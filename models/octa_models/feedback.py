@@ -172,7 +172,9 @@ def record_from_task(d: dict, matcher: ZoneMatcher) -> FieldRecord:
         dur = _duration(created, resolved)
     zone = zone or matcher.match(text)
     short, over = _signals(text)
-    return FieldRecord("api", str(d.get("id") or f"{created}-{zone}-{text[:20]}"),
+    # source "tickets" (pushed by the ticket app) dedups with the poller, which uses the same ids
+    return FieldRecord(str(d.get("source") or "api"),
+                       str(d.get("id") or f"{created}-{zone}-{text[:20]}"),
                        classify(text, d.get("category", "")), zone,
                        str(d.get("priority", "medium")), str(created), resolved,
                        None if dur is None else float(dur), short, over)
@@ -226,18 +228,73 @@ class FieldStore:
             self._open_incidents[ent] = {**p, "time": ev.get("time")}
             return 0
         if t == "incident.updated" and p.get("status") == "resolved":
-            rep = self._open_incidents.pop(ent, {})
-            zone = rep.get("zone") or p.get("zone")
-            sev = rep.get("severity")
-            prio = {5: "urgent", 4: "high", 3: "medium"}.get(sev, "low") if sev else "medium"
-            created = rep.get("time") or ev.get("time")
-            short, over = _signals(rep.get("description", ""))
-            rec = FieldRecord("twin", ent, classify(rep.get("description", ""),
-                                                    rep.get("category", "")),
-                              zone, prio, str(created), ev.get("time"),
-                              _duration(created, ev.get("time")), short, over)
-            return self.add([rec])
+            rep = self._open_incidents.pop(ent, None)
+            if rep is None:  # reported before we started listening: ask the twin
+                rep = self._reported_from_twin(ent) or {}
+            return self._resolved(ent, rep, p, ev.get("time"))
         return 0
+
+    def _resolved(self, ent: str, rep: dict, p: dict, resolved_at: str | None) -> int:
+        desc = rep.get("description", "")
+        zone = rep.get("zone") or p.get("zone")
+        if not zone or not str(zone).startswith("zone:"):  # the ticket app sends "unknown"
+            zone = self.matcher.match(desc)
+        sev = rep.get("severity")
+        prio = {5: "urgent", 4: "high", 3: "medium"}.get(sev, "low") if sev else "medium"
+        created = rep.get("time") or resolved_at
+        short, over = _signals(desc)
+        rec = FieldRecord("twin", ent, classify(desc, rep.get("category", "")), zone, prio,
+                          str(created), resolved_at, _duration(created, resolved_at), short, over)
+        return self.add([rec])
+
+    def _twin_get(self, path: str, params: dict) -> dict | None:
+        from .config import TWIN_URL
+
+        try:
+            r = httpx.get(TWIN_URL.rstrip("/") + path, params=params, timeout=10)
+            r.raise_for_status()
+            return r.json()
+        except Exception as e:
+            log.info("twin %s unavailable: %s", path, e)
+            return None
+
+    @staticmethod
+    def _payload_time(env: dict | None) -> tuple[dict, str | None]:
+        if not isinstance(env, dict):
+            return {}, None
+        return dict(env.get("payload") or {}), env.get("time")
+
+    def _reported_from_twin(self, ent: str) -> dict | None:
+        d = self._twin_get("/state", {"entity": ent, "scenario": "live"})
+        p, t = self._payload_time(((d or {}).get("layers") or {}).get("incident.reported"))
+        return {**p, "time": t} if p else None
+
+    def backfill_from_twin(self) -> int:
+        """Incidents resolved while we were not listening (restart, first deploy)."""
+        d = self._twin_get("/state/batch", {"kind": "incident", "types": "incident.*",
+                                            "scenario": "live"})
+        n = 0
+        for ent, layers in ((d or {}).get("entities") or {}).items():
+            if f"twin:{ent}" in self.records:
+                continue
+            up, up_t = self._payload_time(layers.get("incident.updated"))
+            if up.get("status") != "resolved":
+                continue
+            rp, rp_t = self._payload_time(layers.get("incident.reported"))
+            n += self._resolved(ent, {**rp, "time": rp_t}, up, up_t)
+        return n
+
+    def remove(self, ref_prefix: str) -> int:
+        """Drop records whose ref starts with ref_prefix (demo cleanup) and rewrite the log."""
+        with self.lock:
+            gone = [k for k, r in self.records.items() if r.ref.startswith(ref_prefix)]
+            for k in gone:
+                del self.records[k]
+            if gone:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                self.path.write_text("".join(json.dumps(asdict(r), ensure_ascii=False) + "\n"
+                                             for r in self.records.values()))
+        return len(gone)
 
     def stats(self) -> "FieldStats":
         return FieldStats.from_records(list(self.records.values()))
