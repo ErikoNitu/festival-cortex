@@ -413,6 +413,14 @@
 .o3d-marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .omap svg.o3d-mark { position: absolute; left: 0; top: 0; width: 120px; height: 120px; overflow: visible; pointer-events: none; cursor: auto; background: none; box-shadow: none; border: 0; outline: 0; padding: 0; border-radius: 0; } /* not the plan svg's 100% nor the app's .count chip */
 .o3d-mark .pin-shape, .o3d-mark .hit, .o3d-mark .pin-count { pointer-events: auto; cursor: pointer; }
+/* The ticket board's iframe (embed.tsx): the live map alone, a tiny legend, nothing else. */
+.octa.oembed { grid-template-rows: 1fr; }
+.oembed .omap-pane { height: 100%; }
+.oembed .omap-caption { display: flex; left: 8px; bottom: 8px; gap: 8px; padding: 4px 10px; font-size: 11px; }
+.oembed:not(.expanded) .omap-tools { display: none; }
+.oembed:not(.expanded) .omap-caption .olegend:nth-child(3) { display: none; }
+.oembed.expanded .omap-caption { left: 14px; bottom: 14px; padding: 7px 14px; font-size: 12px; }
+.oembed .dotkey { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); vertical-align: middle; }
 
 /* ---------- assistant ---------- */
 .oboard > .oassist { display: flex; flex-direction: column; padding-bottom: 0; overflow: hidden; }

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { twin, type Envelope } from './api'
 import { Assistant } from './assistant'
 import { maxOf, read, type Layer } from './layers'
+import { EmbedMap } from './embed'
 import { LiveBoard } from './live'
 import { OctaMap, type Mark } from './OctaMap'
 import { DAYS, hourLabel, PlanBoard, usePlanZones, utcAt } from './plan'
@@ -23,8 +24,8 @@ export function OctaApp() {
   const [assistant, setAssistant] = useState(false)
   useEffect(() => void start(), [])
   useEffect(() => {
-    document.title = route.mode === 'live' ? 'Cortex · Live' : 'Cortex · Înainte'
-  }, [route.mode])
+    if (!route.embed) document.title = route.mode === 'live' ? 'Cortex · Live' : 'Cortex · Înainte'
+  }, [route.mode, route.embed])
 
   const live = route.mode === 'live'
   const heatmaps = layers.filter((l) => l.kind === 'heatmap' && (live ? l.live : !l.live))
@@ -72,6 +73,9 @@ export function OctaApp() {
         </main>
       </div>
     )
+
+  // The ticket board's iframe: the live map alone (embed.tsx), always on live occupancy.
+  if (route.embed) return <EmbedMap world={world} layer={layers.find((l) => l.type === 'zone.occupancy') ?? layer} />
 
   return (
     <div className="octa">
