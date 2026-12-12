@@ -325,3 +325,40 @@ test('coordonator: poate rula simulări de flux prin world model; voluntarul e r
   });
   await assert.rejects(fVol.simulate_crowd({}), /Doar coordonatorii/);
 });
+
+test('voluntar: „preiau” / „nu pot” / „sunt la…” pe tichetele lui', async () => {
+  const w = world();
+  const calls: string[] = [];
+  const hooks = {
+    ...w.hooks,
+    accepted: (id: number) => void calls.push(`accepted:${id}`),
+    declined: async (id: number) => (calls.push(`declined:${id}`), id === 2),
+    status: async (jid: string, p: { available?: boolean; location?: string }) => (calls.push(`status:${jid}:${p.available}:${p.location}`), { zone: p.location === 'food court 2' ? 'Food Court 2' : undefined }),
+  };
+  const f = makeTools({ who: ANA, backend: w.backend, hooks, confirmed: new Set(), organizerJids: new Set([ORG.jid]), team: TEAM });
+  assert.equal(((await f.accept_ticket({ ticket_id: 'WA-2' })) as { status: string }).status, 'in_progress');
+  await assert.rejects(f.accept_ticket({ ticket_id: 'WA-1' }), /doar tichetele asignate ție/); // creat de ea, nu dat ei
+  await assert.rejects(f.accept_ticket({ ticket_id: 'WA-3' }), /nu există|Nu găsesc|nu/i); // al lui Bogdan
+  await f.decline_ticket({ ticket_id: 'WA-2' });
+  assert.deepEqual(calls.slice(0, 2), ['accepted:2', 'declined:2']);
+  assert.deepEqual(await f.set_status({ location: 'food court 2' }), { available: undefined, zone: 'Food Court 2', recognized: true });
+  assert.equal(((await f.set_status({ location: 'acasă' })) as { recognized: boolean }).recognized, false);
+  assert.deepEqual(await f.set_status({ available: false }), { available: false, zone: undefined, recognized: true });
+  await assert.rejects(f.set_status({}), /Spune unde ești/);
+});
+
+test('voluntar: „nu pot” pe un tichet neurmărit -> scos de la el, coordonatorii află', async () => {
+  const w = world();
+  const f = w.tools(ANA);
+  await f.decline_ticket({ ticket_id: 'WA-2', reason: 'sunt la medical' });
+  assert.equal(w.tickets.find((t) => t.id === 2)!.assignee_id, null);
+  assert.match(w.sent[0].text, /^↩️ #WA-2 Tichet 2: Ana Pop nu poate prelua taskul \(sunt la medical\)/);
+});
+
+test('coordonator: voluntarii ordonați după cât au de mers până la loc; cei în pauză la coadă', async () => {
+  const w = world();
+  const hooks = { ...w.hooks, near: async () => ({ eta: (m: Member) => ({ 1: 3, 2: 25 })[m.id as 1 | 2], away: (m: Member) => m.id === 2 }) };
+  const f = makeTools({ who: ORG, backend: w.backend, hooks, confirmed: new Set(), organizerJids: new Set([ORG.jid]), team: TEAM });
+  const list = (await f.find_available_volunteers({ location: 'scena mare' })) as { id: string; walk_min?: number; on_break?: boolean }[];
+  assert.deepEqual(list.filter((v) => v.id.startsWith('vol-')).map((v) => [v.id, v.walk_min, v.on_break]), [['vol-1', 3, undefined], ['vol-2', 25, true]]);
+});
