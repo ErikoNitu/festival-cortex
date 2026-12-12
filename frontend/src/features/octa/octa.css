@@ -49,7 +49,7 @@
 .octa code { font: 600 0.92em var(--text); background: var(--raised-2); padding: 1px 6px; border-radius: 6px; }
 
 /* ---------- controls (same as the ticket board) ---------- */
-.octa .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 999px; border: 1.5px solid var(--ink); background: transparent; color: var(--ink); font: 700 14px var(--text); text-decoration: none; white-space: nowrap; opacity: 1; transition: background 160ms, transform 160ms; }
+.octa .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 10px; border: 1.5px solid var(--ink); background: transparent; color: var(--ink); font: 700 14px var(--text); text-decoration: none; white-space: nowrap; opacity: 1; transition: background 160ms, transform 160ms; }
 .octa .btn:hover { background: rgb(255 255 255 / 0.08); }
 .octa .btn:active { transform: scale(0.98); }
 .octa .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-ink); }
@@ -63,14 +63,14 @@
 .octa .textbtn:hover { text-decoration-color: var(--ink); }
 .octa .icon-btn { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 1px solid var(--rule-2); background: var(--wall); color: var(--ink); }
 .octa .icon-btn:hover { background: var(--raised); }
-.octa .input { width: 100%; height: auto; min-height: 44px; padding: 10px 14px; border-radius: 12px; border: 1.5px solid var(--rule-2); background: var(--surface); font-size: 16px; box-shadow: none; }
+.octa .input { width: 100%; height: auto; min-height: 44px; padding: 10px 14px; border-radius: 10px; border: 1.5px solid var(--rule-2); background: var(--surface); font-size: 16px; box-shadow: none; }
 .octa .input:focus { outline: none; border-color: var(--ink); box-shadow: none; }
 .octa .input::placeholder { color: var(--ink-3); }
 .octa .select-input { appearance: none; padding-right: 36px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23fff' stroke-width='2'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; cursor: pointer; }
 .octa .select-input option { background: var(--raised); }
 .octa .date-input { color-scheme: dark; }
 .octa .field { display: grid; gap: 6px; }
-.octa .label { display: block; margin: 0; color: var(--ink-2); font-size: 13px; font-weight: 550; }
+.octa .label { display: block; margin: 0; color: var(--ink-2); font-size: 14px; font-weight: 600; }
 .octa .hint { margin: 2px 0 0; color: var(--ink-2); font-size: 13px; }
 .octa .seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 999px; background: var(--raised); }
 .octa .seg button,
@@ -84,7 +84,7 @@
 .octa .chip:hover { background: rgb(255 255 255 / 0.06); }
 .octa .chip.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
 .octa .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.octa .search { display: flex; align-items: center; gap: 10px; flex: 1 1 200px; height: 44px; padding: 0 10px 0 14px; border-radius: 999px; border: 1.5px solid var(--rule-2); background: var(--surface); color: var(--ink-2); }
+.octa .search { display: flex; align-items: center; gap: 10px; flex: 1 1 200px; height: 44px; padding: 0 10px 0 14px; border-radius: 10px; border: 1.5px solid var(--rule-2); background: var(--surface); color: var(--ink-2); }
 .octa .search:focus-within { border-color: var(--ink); color: var(--ink); }
 .octa .search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font-size: 16px; color: var(--ink); }
 .octa .search input::-webkit-search-cancel-button { filter: invert(1); }
@@ -109,13 +109,13 @@
 .octa .dot.on { background: var(--ink); border-color: var(--ink); }
 
 /* ---------- top bar ---------- */
-.otop { display: flex; align-items: center; gap: 14px 18px; padding: 10px 18px; border-bottom: 1px solid var(--rule); min-width: 0; }
+.otop { display: flex; align-items: center; gap: 12px 16px; padding: 12px 16px; border-bottom: 1px solid var(--rule); min-width: 0; }
 .obrand { font: 900 34px/0.8 var(--sign); text-transform: uppercase; color: var(--ink); text-decoration: none; padding-top: 3px; }
-.otime { display: flex; flex: 1 1 auto; align-items: center; gap: 10px 14px; min-width: 0; }
+.otime { display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0; }
 /* Controls keep their shape; the hour slider is what gives way when the bar gets narrow. */
 .otop .seg { flex-wrap: nowrap; flex-shrink: 0; }
 .otop .btn { flex-shrink: 0; white-space: nowrap; }
-.ohour { display: flex; flex: 1 1 auto; align-items: center; gap: 10px; min-width: 0; }
+.ohour { display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0; }
 .ohour .sign { min-width: 66px; font: 900 30px/0.9 var(--sign); }
 .ohour input { flex: 1 1 auto; width: auto; min-width: 72px; max-width: 220px; }
 .oconn { display: inline-flex; align-items: center; gap: 7px; color: var(--ink-2); font-size: 13px; font-weight: 600; }
@@ -131,17 +131,17 @@
 .oboard { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; border-right: 1px solid var(--rule); background: var(--wall); }
 .oboard > .osheet { grid-row: 1 / -1; }
 .otabs { display: flex; gap: 20px; padding: 0 16px; border-bottom: 1px solid var(--rule); overflow-x: auto; scrollbar-width: none; }
-.otabs button { display: inline-flex; align-items: baseline; gap: 6px; padding: 14px 0 11px; border: 0; background: none; color: var(--ink-2); font: 800 18px/1 var(--sign); letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; box-shadow: inset 0 -3px 0 transparent; }
+.otabs button { display: inline-flex; align-items: baseline; gap: 6px; padding: 12px 0 9px; border: 0; background: none; color: var(--ink-2); font: 800 18px/1 var(--sign); letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; box-shadow: inset 0 -3px 0 transparent; }
 .otabs button:hover { color: var(--ink); }
 .otabs button[aria-selected='true'] { color: var(--ink); box-shadow: inset 0 -3px 0 var(--ink); }
 .otabs .num { font-size: 15px; color: var(--ink-3); }
 .oscroll { min-height: 0; overflow-y: auto; padding-bottom: 72px; scrollbar-color: var(--raised-2) transparent; }
-.ocols { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; margin: 14px 16px 0; padding-bottom: 8px; border-bottom: 2px solid var(--ink); color: var(--ink-2); font: 800 12px var(--sign); letter-spacing: 0.08em; text-transform: uppercase; }
+.ocols { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; margin: 12px 16px 0; padding-bottom: 8px; border-bottom: 2px solid var(--ink); color: var(--ink-2); font: 600 14px var(--text); }
 .ocols span:nth-child(2) { min-width: 140px; }
 .ocols span:last-child { min-width: 64px; text-align: right; }
 .ocols.two { grid-template-columns: minmax(0, 1fr) auto; }
 /* Zone table: header and rows share one grid, so the labels sit over their columns (name | bar | % | people). */
-.ocols.zone, .olist.zones .orow-main { grid-template-columns: minmax(0, 1fr) 72px 72px 56px; gap: 10px; }
+.ocols.zone, .olist.zones .orow-main { grid-template-columns: minmax(0, 1fr) 72px 72px 56px; gap: 12px; }
 .ocols.zone span:nth-child(2) { grid-column: 2 / 4; min-width: 0; }
 .ocols.zone span:last-child { grid-column: 4; min-width: 0; }
 .olist.zones .orow-main { min-height: 40px; padding-block: 4px; }
@@ -156,7 +156,7 @@
 
 /* the departure-board row: pointing at it lights the zone; the map lights it back */
 .orow { position: relative; border-bottom: 1px solid var(--rule); transition: background 160ms; }
-.orow-main { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 14px; min-height: 56px; padding: 8px 16px; }
+.orow-main { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 12px; min-height: 56px; padding: 8px 16px; }
 .orow-main > :not(.orow-lead):first-child { grid-column: 1 / 3; }
 .orow-lead { display: inline-grid; place-items: center; min-width: 16px; }
 .orow-link { display: grid; gap: 2px; min-width: 0; padding: 0; border: 0; background: none; text-align: left; }
@@ -216,7 +216,7 @@
 .osheet-head p { margin: 4px 0 0; }
 .osheet-head > .icon-btn { margin-left: auto; }
 .odesc { margin: 16px 0 0; font-size: 18px; font-weight: 550; line-height: 1.35; max-width: 46ch; }
-.osec h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 26px 0 6px; padding-bottom: 6px; border-bottom: 2px solid var(--ink); color: var(--ink-2); font: 800 13px var(--sign); letter-spacing: 0.08em; text-transform: uppercase; }
+.osec h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 26px 0 6px; padding-bottom: 6px; border-bottom: 2px solid var(--ink); color: var(--ink-2); font: 600 14px var(--text); }
 .oscroll > .osec { padding: 0 16px; }
 .osec .oform { padding-inline: 0; }
 .orow.static .orow-main > :first-child { grid-column: auto; }
@@ -271,9 +271,10 @@
 .ozone.sel { stroke: var(--accent); stroke-width: 3; }
 .olabel { pointer-events: none; }
 .olabel text { paint-order: stroke; stroke: var(--wall); stroke-linejoin: round; }
-.oname { font: 700 12px var(--sign); letter-spacing: 0.05em; text-transform: uppercase; fill: var(--ink-2); stroke-width: 3px; }
-.oval { font: 900 22px var(--sign); fill: var(--ink); stroke-width: 4px; }
-.olabel.over .oval { stroke-width: 6px; }
+.oname { font: 600 18px var(--text); fill: var(--ink-2); stroke-width: 4px; }
+.oval { font: 900 28px var(--sign); fill: var(--ink); stroke-width: 5px; }
+.olabel.warn .oval { fill: var(--warn); }
+.olabel.over .oval { fill: var(--over); }
 .omark { cursor: pointer; }
 .omark circle, .omark rect { fill: var(--ink); }
 .omark .ringc { fill: var(--wall); stroke: var(--ink); stroke-width: 2; }
@@ -285,11 +286,11 @@
 .omark.hov circle:first-child, .omark.hov rect { stroke: var(--ink); stroke-width: 3; }
 .omap-tools { position: absolute; right: 14px; bottom: 60px; display: grid; gap: 6px; }
 .olayers { position: absolute; top: 14px; left: 14px; z-index: 2; }
-.olayers > .chip { white-space: nowrap; background: rgb(5 5 5 / 0.82); backdrop-filter: blur(6px); }
-.olayers-pop { position: absolute; top: calc(100% + 8px); left: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; width: max-content; min-width: 260px; max-width: min(380px, calc(100vw - 28px)); padding: 8px; border-radius: 14px; background: var(--raised); box-shadow: 0 0 0 1px var(--rule-2), var(--shadow); }
+.olayers > .chip { border-radius: 10px; white-space: nowrap; background: rgb(5 5 5 / 0.82); backdrop-filter: blur(6px); }
+.olayers-pop { position: absolute; top: calc(100% + 8px); left: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; width: max-content; min-width: 260px; max-width: min(380px, calc(100vw - 28px)); padding: 6px; border-radius: 14px; background: var(--raised); box-shadow: 0 0 0 1px var(--rule-2), var(--shadow); }
 .olayers-pop .label { margin: 8px 8px 4px; }
 .olayers-pop .label:first-child { margin-top: 0; }
-.oradio { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 8px; border-radius: 10px; white-space: nowrap; font-weight: 600; cursor: pointer; }
+.oradio { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 0 8px; border-radius: 8px; white-space: nowrap; font-weight: 600; cursor: pointer; }
 .oradio:hover { background: var(--raised-2); }
 .oradio .oltext { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .oradio small { flex: none; margin-left: auto; padding-left: 16px; }
@@ -328,7 +329,7 @@
 .ocall text { fill: var(--on-ink); font: 900 18px var(--sign); letter-spacing: 0.03em; text-transform: uppercase; }
 .ocall { animation: o-callout 3.5s ease-out both; }
 @keyframes o-callout { 0% { transform: translateY(10px); opacity: 0; } 8% { transform: translateY(0); opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
-.simhud { position: absolute; top: 64px; left: 14px; z-index: 1; width: 290px; padding: 14px 18px 12px; border-radius: 20px; background: rgb(5 5 5 / 0.84); backdrop-filter: blur(6px); box-shadow: 0 0 0 1px var(--rule-2); pointer-events: none; }
+.simhud { position: absolute; top: 64px; left: 14px; z-index: 1; width: 290px; padding: 16px 20px; border-radius: 16px; background: rgb(5 5 5 / 0.84); backdrop-filter: blur(6px); box-shadow: 0 0 0 1px var(--rule-2); pointer-events: none; }
 .simload { margin: 0; color: var(--ink-2); font-weight: 650; }
 .simclock { font: 900 84px/0.82 var(--sign); letter-spacing: 0.01em; }
 .simpeople { margin: 10px 0 8px; color: var(--ink-2); font-weight: 600; }
@@ -337,10 +338,10 @@
 .simhot li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid var(--rule); font-weight: 650; }
 .simhot b { font: 800 20px/1 var(--sign); }
 .simhot b.over { padding: 1px 7px; border-radius: 6px; background: var(--ink); color: var(--on-ink); }
-.simbar { position: relative; display: flex; justify-content: space-between; margin-top: 10px; padding-top: 9px; color: var(--ink-3); font: 700 11px var(--sign); letter-spacing: 0.06em; }
+.simbar { position: relative; display: flex; justify-content: space-between; margin-top: 10px; padding-top: 9px; color: var(--ink-3); font: 600 14px var(--text); }
 .simbar i { position: absolute; top: 0; left: 0; height: 3px; border-radius: 2px; background: var(--ink); transition: width 120ms linear; }
 .simbar::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 2px; background: var(--rule-2); }
-.simsum { position: absolute; z-index: 3; display: grid; gap: 10px; width: min(380px, calc(100% - 28px)); inset: 0; margin: auto; height: fit-content; padding: 22px 24px 24px; border-radius: 24px; background: var(--raised); box-shadow: 0 0 0 1px var(--rule-2), var(--shadow); }
+.simsum { position: absolute; z-index: 3; display: grid; gap: 10px; width: min(380px, calc(100% - 28px)); inset: 0; margin: auto; height: fit-content; padding: 24px; border-radius: 16px; background: var(--raised); box-shadow: 0 0 0 1px var(--rule-2), var(--shadow); }
 .simsum-x { position: absolute; top: 12px; right: 12px; }
 .simsum-big { margin: 0; font-weight: 600; color: var(--ink-2); }
 .simsum-big b { display: block; font: 900 56px/0.9 var(--sign); color: var(--ink); }
@@ -406,5 +407,5 @@
 .o3d-label.sel b { color: var(--accent); }
 .o3d-label.over span { padding: 0 6px; border-radius: 3px; background: var(--ink); color: var(--paper); text-shadow: none; }
 .o3d-note { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--ink-2); font-size: 14px; }
-.o3d-toggle { position: absolute; right: 14px; top: 14px; min-width: 44px; justify-content: center; font-weight: 700; }
+.o3d-toggle { position: absolute; right: 14px; top: 14px; border-radius: 10px; min-width: 44px; justify-content: center; font-weight: 700; }
 .o3d-toggle[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
