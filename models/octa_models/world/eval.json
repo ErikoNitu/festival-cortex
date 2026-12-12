@@ -1,49 +1,49 @@
 {
   "scenarios": {
     "sat_baseline": {
-      "zone_mae": 341.3,
-      "zone_rmse": 935.6,
-      "main_stage_mae": 1408.5,
-      "main_stage_peak_true": 43880,
-      "main_stage_peak_pred": 31386,
-      "mass_err_max": 0.047,
-      "rollout_ms": 637.1
+      "zone_mae": 112.1,
+      "zone_rmse": 264.6,
+      "main_stage_mae": 404.5,
+      "main_stage_peak_true": 58860,
+      "main_stage_peak_pred": 57410,
+      "mass_err_max": 0.141,
+      "rollout_ms": 638.8
     },
     "sat_closed_gate_north": {
-      "zone_mae": 333.0,
-      "zone_rmse": 865.4,
-      "main_stage_mae": 1250.7,
-      "main_stage_peak_true": 41130,
-      "main_stage_peak_pred": 29180,
-      "mass_err_max": 0.094,
-      "rollout_ms": 633.1,
-      "intervention_delta_corr": 0.826
+      "zone_mae": 193.0,
+      "zone_rmse": 476.3,
+      "main_stage_mae": 660.3,
+      "main_stage_peak_true": 50430,
+      "main_stage_peak_pred": 55016,
+      "mass_err_max": 0.141,
+      "rollout_ms": 637.3,
+      "intervention_delta_corr": 0.858
     },
     "sat_closed_main_path": {
-      "zone_mae": 520.6,
-      "zone_rmse": 1670.0,
-      "main_stage_mae": 1715.2,
-      "main_stage_peak_true": 44840,
-      "main_stage_peak_pred": 31356,
-      "mass_err_max": 0.062,
-      "rollout_ms": 618.9,
-      "intervention_delta_corr": -0.009
+      "zone_mae": 221.2,
+      "zone_rmse": 996.0,
+      "main_stage_mae": 994.1,
+      "main_stage_peak_true": 41780,
+      "main_stage_peak_pred": 51433,
+      "mass_err_max": 0.141,
+      "rollout_ms": 637.9,
+      "intervention_delta_corr": 0.727
     },
     "sat_headliner_shift_60": {
-      "zone_mae": 663.1,
-      "zone_rmse": 1695.1,
-      "main_stage_mae": 2838.1,
-      "main_stage_peak_true": 33050,
-      "main_stage_peak_pred": 31591,
-      "mass_err_max": 0.109,
-      "rollout_ms": 622.7,
-      "intervention_delta_corr": 0.287
+      "zone_mae": 580.1,
+      "zone_rmse": 1774.2,
+      "main_stage_mae": 2371.2,
+      "main_stage_peak_true": 43970,
+      "main_stage_peak_pred": 54348,
+      "mass_err_max": 0.141,
+      "rollout_ms": 636.3,
+      "intervention_delta_corr": 0.743
     }
   },
-  "five_day_mean_zone_mae": 306.2,
+  "five_day_mean_zone_mae": 88.1,
   "params": 349057,
-  "train_episodes": 240,
+  "train_episodes": 400,
   "val_episodes": 24,
-  "epochs": 90,
-  "train_seconds": 913.4
+  "epochs": 120,
+  "train_seconds": 3873.3
 }

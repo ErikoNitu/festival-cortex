@@ -55,21 +55,35 @@ function world() {
   return { tickets, sent, delivered, backend, hooks, tools };
 }
 
-test('voluntar: nu asignează, nu vede alți voluntari, tichetul lui merge în coada coordonatorilor', async () => {
+test('voluntar: nu asignează, nu vede alți voluntari; tichetul lui pleacă singur la un voluntar potrivit', async () => {
   const w = world();
   const f = w.tools(ANA);
   await assert.rejects(f.assign_ticket({ ticket_id: 'WA-1', assignee_id: 'vol-2' }), /Doar coordonatorii/);
   await assert.rejects(f.find_available_volunteers({}), /Nu pot oferi informații despre alți voluntari/);
   await assert.rejects(f.create_ticket({ title: 'x', description: '', location: 'Bar', priority: 'low', assignee_id: 'vol-2' }), /nu pot asigna/);
-  const created = (await f.create_ticket({ title: 'Gard căzut', description: 'la intrare', location: 'Poarta 2', priority: 'high' })) as { ref: string };
+  const created = (await f.create_ticket({ title: 'Gard căzut', description: 'la intrare', location: 'Poarta 2', priority: 'high' })) as Record<string, unknown>;
   const row = w.tickets.find((x) => `#${x.key}` === created.ref)!;
   assert.equal((row as unknown as { queue_id: number }).queue_id, 7);
-  assert.equal(row.assignee_id, null);
+  assert.equal(row.assignee_id, 2); // celălalt voluntar, nu cel care a raportat
   assert.equal(row.reporter_jid, ANA.jid);
-  // Coordonatorii află (cu numele voluntarului: ei au voie să-l vadă); niciun alt voluntar nu primește nimic.
-  assert.deepEqual(w.sent.map((m) => m.jid), ['organizers']);
-  assert.deepEqual(w.delivered, []); // n-a fost dat nimănui: alerta „tichet nou” rămâne
-  assert.match(w.sent[0].text, /^🆕 #WA-\d+ Gard căzut\nDe la voluntar: Ana Pop · Poarta 2 · prioritate mare/);
+  assert.equal('sent_to' in created, false); // reporterul nu află cine l-a primit
+  assert.deepEqual(w.delivered, [row.id]);
+  // Voluntarul primește doar sarcina; coordonatorii află și cui a plecat.
+  assert.equal(w.sent.length, 2);
+  assert.match(w.sent[1].text, /^🆕 #WA-\d+ Gard căzut\nDe la voluntar: Ana Pop · Poarta 2 · prioritate mare\nDat automat lui /);
+});
+
+test('coordonator în privat, fără să numească pe cineva: tichetul pleacă singur la cine poate', async () => {
+  const w = world();
+  const f = w.tools(ORG);
+  const r = (await f.create_ticket({ title: 'Prelungitoare', description: 'adu una', location: 'Camping', priority: 'urgent' })) as Record<string, unknown>;
+  const row = w.tickets.find((x) => `#${x.key}` === r.ref)!;
+  assert.notEqual(row.assignee_id, null);
+  assert.equal(typeof r.sent_to, 'string');
+  assert.deepEqual(w.delivered, [row.id]);
+  // nimeni nu poate căra 200 kg: rămâne neasignat, coordonatorul vede sent_to null
+  const heavy = (await f.create_ticket({ title: 'Scenă', description: 'mută', location: 'Camping', priority: 'low', carry_kg: 200 })) as Record<string, unknown>;
+  assert.equal(heavy.sent_to, null);
 });
 
 test('voluntar: vede doar tichetele lui; al altcuiva „nu există”', async () => {
@@ -324,4 +338,41 @@ test('coordonator: poate rula simulări de flux prin world model; voluntarul e r
     fetchFn: fakeFetch,
   });
   await assert.rejects(fVol.simulate_crowd({}), /Doar coordonatorii/);
+});
+
+test('voluntar: „preiau” / „nu pot” / „sunt la…” pe tichetele lui', async () => {
+  const w = world();
+  const calls: string[] = [];
+  const hooks = {
+    ...w.hooks,
+    accepted: (id: number) => void calls.push(`accepted:${id}`),
+    declined: async (id: number) => (calls.push(`declined:${id}`), id === 2),
+    status: async (jid: string, p: { available?: boolean; location?: string }) => (calls.push(`status:${jid}:${p.available}:${p.location}`), { zone: p.location === 'food court 2' ? 'Food Court 2' : undefined }),
+  };
+  const f = makeTools({ who: ANA, backend: w.backend, hooks, confirmed: new Set(), organizerJids: new Set([ORG.jid]), team: TEAM });
+  assert.equal(((await f.accept_ticket({ ticket_id: 'WA-2' })) as { status: string }).status, 'in_progress');
+  await assert.rejects(f.accept_ticket({ ticket_id: 'WA-1' }), /doar tichetele asignate ție/); // creat de ea, nu dat ei
+  await assert.rejects(f.accept_ticket({ ticket_id: 'WA-3' }), /nu există|Nu găsesc|nu/i); // al lui Bogdan
+  await f.decline_ticket({ ticket_id: 'WA-2' });
+  assert.deepEqual(calls.slice(0, 2), ['accepted:2', 'declined:2']);
+  assert.deepEqual(await f.set_status({ location: 'food court 2' }), { available: undefined, zone: 'Food Court 2', recognized: true });
+  assert.equal(((await f.set_status({ location: 'acasă' })) as { recognized: boolean }).recognized, false);
+  assert.deepEqual(await f.set_status({ available: false }), { available: false, zone: undefined, recognized: true });
+  await assert.rejects(f.set_status({}), /Spune unde ești/);
+});
+
+test('voluntar: „nu pot” pe un tichet neurmărit -> scos de la el, coordonatorii află', async () => {
+  const w = world();
+  const f = w.tools(ANA);
+  await f.decline_ticket({ ticket_id: 'WA-2', reason: 'sunt la medical' });
+  assert.equal(w.tickets.find((t) => t.id === 2)!.assignee_id, null);
+  assert.match(w.sent[0].text, /^↩️ #WA-2 Tichet 2: Ana Pop nu poate prelua taskul \(sunt la medical\)/);
+});
+
+test('coordonator: voluntarii ordonați după cât au de mers până la loc; cei în pauză la coadă', async () => {
+  const w = world();
+  const hooks = { ...w.hooks, near: async () => ({ eta: (m: Member) => ({ 1: 3, 2: 25 })[m.id as 1 | 2], away: (m: Member) => m.id === 2 }) };
+  const f = makeTools({ who: ORG, backend: w.backend, hooks, confirmed: new Set(), organizerJids: new Set([ORG.jid]), team: TEAM });
+  const list = (await f.find_available_volunteers({ location: 'scena mare' })) as { id: string; walk_min?: number; on_break?: boolean }[];
+  assert.deepEqual(list.filter((v) => v.id.startsWith('vol-')).map((v) => [v.id, v.walk_min, v.on_break]), [['vol-1', 3, undefined], ['vol-2', 25, true]]);
 });

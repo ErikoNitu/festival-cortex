@@ -42,6 +42,9 @@ export interface TwinMap {
     railway?: [number, number][]
     coastline?: [number, number][]
     osm_polygons?: { name?: string; ring: [number, number][] }[]
+    /** the town around (OSM): building footprints and streets, for the 3D view */
+    buildings?: { ring: [number, number][]; levels?: number; osm_id?: number }[]
+    roads?: { kind: string; line: [number, number][] }[]
   }
   attribution?: string
 }
@@ -206,6 +209,12 @@ export const models = {
       campaigns,
       announcements,
     }),
+  chat: (messages: ChatTurn[], view: Record<string, string>) => post<{ answer: string; sources: string[] }>('/models/assistant/chat', { messages, view }),
+}
+
+export interface ChatTurn {
+  role: 'user' | 'assistant'
+  content: string
 }
 
 // ---------- the contract's envelope (CLAUDE.md §2) ----------

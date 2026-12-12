@@ -2,8 +2,10 @@ import { X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { closePanel } from '../route'
 
-/** Everything beyond the list slides over the board from the right and never replaces it (DESIGN.md 2). */
-export function Panel({ label, wide, children, actions }: { label: string; wide?: boolean; children: React.ReactNode; actions?: React.ReactNode }) {
+/** Everything beyond the list slides over the board from the right and never replaces it (DESIGN.md 2).
+ *  modal=false (a ticket): no dimmed scrim and the board stays usable, so the list and the map
+ *  keep their full brightness and another row opens straight in the same sheet. */
+export function Panel({ label, wide, children, actions, modal = true }: { label: string; wide?: boolean; children: React.ReactNode; actions?: React.ReactNode; modal?: boolean }) {
   const box = useRef<HTMLElement>(null)
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null
@@ -16,11 +18,12 @@ export function Panel({ label, wide, children, actions }: { label: string; wide?
   }, [])
   return (
     <>
-      <div className="scrim" onClick={closePanel} aria-hidden="true" />
+      {modal && <div className="scrim" onClick={closePanel} aria-hidden="true" />}
       <aside
         ref={box}
         className={`panel${wide ? ' wide' : ''}`}
         role="dialog"
+        aria-modal={modal}
         aria-label={label}
         tabIndex={-1}
         onKeyDown={(e) => {

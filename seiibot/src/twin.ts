@@ -144,11 +144,21 @@ export class TwinClient {
   }
 
   async zoneName(id: string): Promise<string | undefined> {
+    return (await this.zones()).find((z) => z.id === id)?.name ?? id;
+  }
+
+  /** Zonele hărții (id + nume), cu cache de 5 minute. */
+  async zones(): Promise<{ id: string; name: string }[]> {
     if (Date.now() - this.zoneCache.at > 5 * 60_000) {
       const list = await this.get<{ id: string; name?: string }[]>('/entities?kind=zone');
       this.zoneCache = { at: Date.now(), byId: new Map(list.map((z) => [z.id, z.name ?? z.id])) };
     }
-    return this.zoneCache.byId.get(id) ?? id;
+    return [...this.zoneCache.byId].map(([id, name]) => ({ id, name }));
+  }
+
+  /** Minute de mers din fiecare zonă până la `to`, cu viteza mulțimii de acum (twin: GET /walk). */
+  async walk(to: string): Promise<Record<string, number>> {
+    return (await this.get<{ eta_min: Record<string, number> }>(`/walk?to=${encodeURIComponent(to)}`)).eta_min;
   }
 
   /** Zona și descrierea incidentului (din ultimul incident.reported), pentru mesajul de task. */

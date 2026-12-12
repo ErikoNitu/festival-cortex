@@ -4,10 +4,11 @@ import type { Section } from '../board'
 import { FOLDED, hasFilters, NO_FILTERS, useTally } from '../board'
 import type { Member, Ticket } from '../api'
 import { ackPhrase, ago, cap, clock, dueLabel, firstName, isClosed, isOpen, isOverdue, nextAssignee, NEXT_STATUS, PRIORITIES, PRIORITY_LABEL, STATUS_LABEL } from '../lib'
-import { openPanel, setFilters, type Filters } from '../route'
+import { openPanel, setFilters, swapPanel, type Filters } from '../route'
 import { advanceLabel, changeTicket, getState, useStore } from '../store'
 import { Avatar, Code, Due, Flap, Kbd, Labels, Nobody, Pri, useNow, WhatsApp } from './bits'
 import { PersonPicker } from './PersonPicker'
+import { useZones, zoneName } from '../zones'
 
 interface Props {
   filters: Filters
@@ -181,7 +182,8 @@ function Toolbar({ filters }: { filters: Filters }) {
     return [...seen.entries()].sort((a, b) => a[1].localeCompare(b[1], 'ro'))
   }, [tickets])
   const who = filters.cine === 'nimeni' ? 'Nimeni' : members.find((m) => String(m.id) === filters.cine)?.name
-  const count = [filters.cine, filters.cat, filters.pri, filters.proiect, filters.eticheta, filters.termen].filter(Boolean).length
+  const count = [filters.cine, filters.cat, filters.pri, filters.proiect, filters.eticheta, filters.termen, filters.zona].filter(Boolean).length
+  const zones = useZones()
 
   return (
     <div className={`toolbar${mobileOpen ? ' open' : ''}`}>
@@ -222,6 +224,19 @@ function Toolbar({ filters }: { filters: Filters }) {
             </Popover>
           )}
         </div>
+        <label className={`chip select${filters.zona ? ' on' : ''}`}>
+          <span className="sr-only">Zonă</span>
+          <select value={filters.zona} onChange={(e) => setFilters({ zona: e.target.value })}>
+            <option value="">Zonă</option>
+            {filters.zona && !zones.some((z) => z.id === filters.zona) && <option value={filters.zona}>{zoneName(zones, filters.zona)}</option>}
+            {zones.map((z) => (
+              <option key={z.id} value={z.id}>
+                {z.name}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={14} aria-hidden="true" />
+        </label>
         <label className={`chip select${filters.cat ? ' on' : ''}`}>
           <span className="sr-only">Categorie</span>
           <select value={filters.cat} onChange={(e) => setFilters({ cat: e.target.value })}>
@@ -383,7 +398,9 @@ function Row({ t, now, selected, onSelect, suggestion, showQueue }: { t: Ticket;
           onClick={(e) => {
             e.preventDefault()
             onSelect(t.id)
-            openPanel(`t${t.id}`)
+            // A ticket already open: switch the sheet in place (one Back step closes it).
+            if (/^#t\d+$/.test(location.hash)) swapPanel(`t${t.id}`)
+            else openPanel(`t${t.id}`)
           }}
         >
           {t.title}

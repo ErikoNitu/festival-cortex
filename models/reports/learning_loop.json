@@ -3,8 +3,8 @@
     {
       "edition": 2027,
       "shortage_tickets": 48,
-      "emergency_cost_eur": 105231,
-      "overstock_cost_eur": 28428,
+      "emergency_cost_eur": 102383,
+      "overstock_cost_eur": 25987,
       "mean_abs_error_pct": 16.4,
       "factors": {
         "item:fences": 1.0,
@@ -20,8 +20,8 @@
         "item:cable-ties-metal": 1.0
       },
       "shortage_units": {
-        "item:fences": 75,
-        "item:toilets": 50,
+        "item:fences": 25,
+        "item:toilets": 44,
         "item:power-cables": 5042,
         "item:extension-leads": 320,
         "item:fiber-optic": 1103,
@@ -33,15 +33,15 @@
     {
       "edition": 2028,
       "shortage_tickets": 38,
-      "emergency_cost_eur": 77581,
-      "overstock_cost_eur": 15386,
+      "emergency_cost_eur": 72216,
+      "overstock_cost_eur": 13188,
       "mean_abs_error_pct": 9.1,
       "factors": {
-        "item:fences": 1.174,
-        "item:toilets": 1.066,
-        "item:generators": 0.975,
-        "item:security-crews": 0.973,
-        "item:ambulances": 1.002,
+        "item:fences": 1.177,
+        "item:toilets": 1.067,
+        "item:generators": 0.971,
+        "item:security-crews": 0.975,
+        "item:ambulances": 0.997,
         "item:power-cables": 1.217,
         "item:extension-leads": 1.252,
         "item:fiber-optic": 1.108,
@@ -50,7 +50,7 @@
         "item:cable-ties-metal": 1.199
       },
       "shortage_units": {
-        "item:security-crews": 16,
+        "item:security-crews": 14,
         "item:power-cables": 1270,
         "item:extension-leads": 233,
         "item:fiber-optic": 151,
@@ -61,50 +61,50 @@
     },
     {
       "edition": 2029,
-      "shortage_tickets": 9,
-      "emergency_cost_eur": 5044,
-      "overstock_cost_eur": 43380,
-      "mean_abs_error_pct": 6.6,
+      "shortage_tickets": 8,
+      "emergency_cost_eur": 7470,
+      "overstock_cost_eur": 31830,
+      "mean_abs_error_pct": 4.3,
       "factors": {
-        "item:fences": 1.189,
-        "item:toilets": 1.07,
-        "item:generators": 0.983,
-        "item:security-crews": 1.1,
-        "item:ambulances": 1.005,
+        "item:fences": 1.187,
+        "item:toilets": 1.071,
+        "item:generators": 0.978,
+        "item:security-crews": 1.097,
+        "item:ambulances": 0.994,
         "item:power-cables": 1.316,
-        "item:extension-leads": 1.394,
+        "item:extension-leads": 1.42,
         "item:fiber-optic": 1.166,
         "item:signal-cables": 1.164,
         "item:cable-ties-plastic": 1.502,
         "item:cable-ties-metal": 1.324
       },
       "shortage_units": {
-        "item:extension-leads": 101,
-        "item:fiber-optic": 76,
-        "item:cable-ties-plastic": 8158
+        "item:power-cables": 366,
+        "item:fiber-optic": 616
       }
     },
     {
       "edition": 2030,
-      "shortage_tickets": 1,
-      "emergency_cost_eur": 1319,
-      "overstock_cost_eur": 49454,
-      "mean_abs_error_pct": 3.1,
+      "shortage_tickets": 8,
+      "emergency_cost_eur": 4524,
+      "overstock_cost_eur": 43430,
+      "mean_abs_error_pct": 3.9,
       "factors": {
-        "item:fences": 1.219,
-        "item:toilets": 1.117,
-        "item:generators": 0.992,
-        "item:security-crews": 1.052,
-        "item:ambulances": 1.007,
-        "item:power-cables": 1.343,
-        "item:extension-leads": 1.524,
-        "item:fiber-optic": 1.223,
-        "item:signal-cables": 1.084,
-        "item:cable-ties-plastic": 1.615,
-        "item:cable-ties-metal": 1.27
+        "item:fences": 1.187,
+        "item:toilets": 1.08,
+        "item:generators": 0.985,
+        "item:security-crews": 1.07,
+        "item:ambulances": 0.99,
+        "item:power-cables": 1.387,
+        "item:extension-leads": 1.479,
+        "item:fiber-optic": 1.254,
+        "item:signal-cables": 1.186,
+        "item:cable-ties-plastic": 1.474,
+        "item:cable-ties-metal": 1.344
       },
       "shortage_units": {
-        "item:fences": 17
+        "item:generators": 0,
+        "item:cable-ties-plastic": 10573
       }
     }
   ],
@@ -122,16 +122,16 @@
     "item:ambulances": 1.0
   },
   "learned_factors": {
-    "item:fences": 1.303,
-    "item:toilets": 1.102,
-    "item:generators": 1.002,
-    "item:security-crews": 1.063,
-    "item:ambulances": 1.01,
-    "item:power-cables": 1.312,
-    "item:extension-leads": 1.511,
-    "item:fiber-optic": 1.209,
-    "item:signal-cables": 1.07,
-    "item:cable-ties-plastic": 1.562,
-    "item:cable-ties-metal": 1.275
+    "item:fences": 1.218,
+    "item:toilets": 1.076,
+    "item:generators": 1.065,
+    "item:security-crews": 1.037,
+    "item:ambulances": 0.987,
+    "item:power-cables": 1.429,
+    "item:extension-leads": 1.49,
+    "item:fiber-optic": 1.26,
+    "item:signal-cables": 1.173,
+    "item:cable-ties-plastic": 1.599,
+    "item:cable-ties-metal": 1.278
   }
 }

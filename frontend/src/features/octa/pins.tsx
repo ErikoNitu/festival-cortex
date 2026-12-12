@@ -9,7 +9,7 @@ import { scatter, type World } from './world'
 const FRESH_MS = 2500
 const SCALE = [0.8, 0.8, 1, 1.2, 1.45]
 
-export function pinMarks(world: World, incidents: Record<string, Incident>, fresh: Record<string, number>): Mark[] {
+export function pinMarks(world: World, incidents: Record<string, Incident>, fresh: Record<string, number>, minCount = 3): Mark[] {
   const marks: Mark[] = []
   const perZone: Record<string, number> = {}
   const now = Date.now()
@@ -20,7 +20,7 @@ export function pinMarks(world: World, incidents: Record<string, Incident>, fres
     perZone[z.id] = (perZone[z.id] ?? 0) + 1
     marks.push({ id: i.id, at: scatter(z, i.id), look: 'pin', severity: p.severity ?? 3, assigned: !!i.assignee, fresh: now - (fresh[i.id] ?? 0) < FRESH_MS })
   }
-  for (const [id, n] of Object.entries(perZone)) if (n >= 3) marks.push({ id, at: [world.zoneById[id].center[0], world.zoneById[id].center[1] + 36], look: 'count', label: `${n} tichete` })
+  for (const [id, n] of Object.entries(perZone)) if (n >= minCount) marks.push({ id, at: [world.zoneById[id].center[0], world.zoneById[id].center[1] + 36], look: 'count', label: `${n} tichete` })
   return marks
 }
 

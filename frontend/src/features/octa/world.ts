@@ -37,7 +37,9 @@ export interface World {
   zoneById: Record<string, Zone>
   sponsors: Zone[]
   assets: Asset[]
-  context: { rings: XY[][]; coast?: XY[]; rail?: XY[] }
+  context: { rings: XY[][]; coast?: XY[]; rail?: XY[]; buildings: { ring: XY[]; levels?: number; id: number }[]; roads: { kind: string; line: XY[] }[] }
+  /** fence lines (perimeter, crowd barriers…), from the map's LineString assets */
+  fences: { kind: string; line: XY[] }[]
   box: { x: number; y: number; w: number; h: number }
   registry: RegistryType[]
   attribution?: string
@@ -102,7 +104,15 @@ export function buildWorld(map: TwinMap, registry: RegistryType[]): World {
       rings: (map.context?.osm_polygons ?? []).map((o) => o.ring.map(P)),
       coast: map.context?.coastline?.map(P),
       rail: map.context?.railway?.map(P),
+      buildings: (map.context?.buildings ?? []).map((b, i) => ({ ring: b.ring.map(P), levels: b.levels, id: b.osm_id ?? i })),
+      roads: (map.context?.roads ?? []).map((r) => ({ kind: r.kind, line: r.line.map(P) })),
     },
+    fences: map.features
+      .filter((f) => String(f.properties.id ?? '').startsWith('asset:') && f.geometry.type === 'LineString')
+      .map((f) => ({
+        kind: String(f.properties.fence_type ?? 'fence'),
+        line: (f.geometry as { coordinates: [number, number][] }).coordinates.map(P),
+      })),
     box: {
       x,
       y,

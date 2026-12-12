@@ -1,7 +1,7 @@
 PY := .venv/bin/python
 PIP := .venv/bin/pip
 
-.PHONY: install dev twin models seed demo demo-learning test reset
+.PHONY: install dev ui twin models seed demo demo-learning test reset
 
 install:
 	python3 -m venv .venv
@@ -11,6 +11,10 @@ install:
 # Other services (models, gateway, brain, frontend) add their own lines here.
 dev:
 	$(MAKE) -j twin models
+
+# Twin + seed + models (if uv) + frontend on :5173, for trying the UI; Ctrl-C stops all.
+ui:
+	./scripts/ui-local.sh
 
 twin:
 	.venv/bin/uvicorn twin.main:app --app-dir twin --port 8000 --reload

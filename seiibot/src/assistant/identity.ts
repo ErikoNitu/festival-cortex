@@ -52,7 +52,10 @@ export class Directory {
     const phones = this.phones();
     for (const id of ids) {
       const staff = phones.byJid.get(id);
-      if (staff) return { user_id: staff, name: phones.names.get(staff) ?? 'Coordonator', role: 'organizer', jid: id };
+      if (!staff) continue;
+      // un coordonator poate fi și voluntar (același număr): atunci poate și prelua/refuza taskurile lui
+      const vol = this.api ? (await this.members().catch(() => [])).find((x) => Boolean(x.active) && x.whatsapp_jid && ids.includes(parseJidInput(x.whatsapp_jid) ?? '')) : undefined;
+      return { user_id: staff, name: phones.names.get(staff) ?? 'Coordonator', role: 'organizer', jid: id, ...(vol ? { memberId: vol.id } : {}) };
     }
     if (!this.api) return null;
     const m = (await this.members()).find((x) => Boolean(x.active) && x.whatsapp_jid && ids.includes(parseJidInput(x.whatsapp_jid) ?? ''));
