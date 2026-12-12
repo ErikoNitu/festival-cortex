@@ -374,3 +374,17 @@
 @media (prefers-reduced-motion: reduce) {
   .octa *, .octa *::before, .octa *::after { animation: none !important; transition: none !important; }
 }
+
+/* 3D map (Venue3D): same night palette; labels like the plan's */
+.o3d { position: absolute; inset: 0; overflow: hidden; background: var(--paper); }
+.o3d-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.o3d-canvas:active { cursor: grabbing; }
+.o3d-labels { position: absolute; inset: 0; pointer-events: none; }
+.o3d-label { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 1px; white-space: nowrap; text-shadow: 0 1px 3px #050505, 0 0 8px #050505; }
+.o3d-label b { font-family: var(--sign); font-size: 14px; font-weight: 700; letter-spacing: 0.02em; color: var(--ink-2); text-transform: uppercase; }
+.o3d-label span { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
+.o3d-label.sel b { color: var(--accent); }
+.o3d-label.over span { padding: 0 6px; border-radius: 3px; background: var(--ink); color: var(--paper); text-shadow: none; }
+.o3d-note { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--ink-2); font-size: 14px; }
+.o3d-toggle { position: absolute; right: 14px; top: 14px; min-width: 44px; justify-content: center; font-weight: 700; }
+.o3d-toggle[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
