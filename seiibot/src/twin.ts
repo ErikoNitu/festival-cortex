@@ -42,6 +42,8 @@ export function envelope(type: string, entity: string, payload: Record<string, u
 export class Phones {
   readonly byJid = new Map<string, string>();
   readonly byStaff = new Map<string, string>();
+  /** contact:<hash> -> jid, pentru cei care ne-au scris (doar în memorie), ca dispeceratul să le poată răspunde. */
+  readonly contacts = new Map<string, string>();
 
   static load(file: string): Phones {
     const p = new Phones();
@@ -65,18 +67,22 @@ export class Phones {
       if (s) return { entity: s, known: true };
     }
     const key = ids.find((i) => i.endsWith('@s.whatsapp.net')) ?? ids[0] ?? 'necunoscut';
-    return { entity: `contact:${createHash('sha256').update(key).digest('hex').slice(0, 12)}`, known: false };
+    const entity = `contact:${createHash('sha256').update(key).digest('hex').slice(0, 12)}`;
+    if (ids[0]) this.contacts.set(entity, key);
+    return { entity, known: false };
   }
 }
 
 /** Răspunsul la un task: „ok”, „ajung în 3 minute”, „nu pot”. null = nu pare răspuns la task. */
 export function parseAck(text: string): { accepted: boolean; eta_min?: number } | null {
   const t = text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
-  if (!t) return null;
-  if (/^(nu\b|refuz|nu pot|nu ajung|imposibil)/.test(t) || /\bnu (pot|ajung)\b/.test(t)) return { accepted: false };
+  // Doar mesaje scurte: un raport („Nu merge casa la bar 3”) nu e răspuns la task.
+  if (!t || t.length > 60) return null;
+  if (/^(refuz|imposibil)\b/.test(t) || /\bnu (pot|ajung)\b/.test(t)) return { accepted: false };
   const eta = /(\d+)\s*(?:de\s*)?(?:min|minute|minut|m\b)/.exec(t);
   if (eta) return { accepted: true, eta_min: Number(eta[1]) };
-  if (/^(ok|okay|da|bine|am inteles|preiau|merg|vin|ajung|pe drum|confirm|sigur|in drum)\b/.test(t)) return { accepted: true };
+  // Fără ETA: doar confirmări scurte („ok”, „vin acum”), nu propoziții care încep cu „vin”.
+  if (t.length <= 25 && /^(ok|okay|da|bine|am inteles|preiau|merg|vin|ajung|pe drum|confirm|sigur|in drum)\b/.test(t)) return { accepted: true };
   return null;
 }
 

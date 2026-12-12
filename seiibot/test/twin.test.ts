@@ -37,6 +37,7 @@ test('Phones: citește harta și dă entitatea celui care scrie', () => {
   assert.equal(unknown.known, false);
   assert.match(unknown.entity, /^contact:[0-9a-f]{12}$/);
   assert.ok(!unknown.entity.includes('40711111111')); // numărul nu iese din bot
+  assert.equal(p.contacts.get(unknown.entity), '40711111111@s.whatsapp.net'); // dar i se poate răspunde
   assert.equal(Phones.load('/nu/exista').byStaff.size, 0);
 });
 
@@ -47,6 +48,8 @@ test('parseAck: OK, ETA, refuz, altceva', () => {
   assert.deepEqual(parseAck('OK, merg acum'), { accepted: true });
   assert.deepEqual(parseAck('nu pot, sunt la alt incident'), { accepted: false });
   assert.deepEqual(parseAck('Nu ajung'), { accepted: false });
+  assert.equal(parseAck('Nu merge casa de marcat la bar 3'), null); // raport, nu refuz
+  assert.equal(parseAck('Vin doi oameni beți spre poarta 2 și împing lumea la intrare'), null);
   assert.equal(parseAck('la ce oră e concertul?'), null);
   assert.equal(parseAck(''), null);
 });

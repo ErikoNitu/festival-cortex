@@ -131,6 +131,8 @@ deploy_web() {
 # Răspunde (orice cod sub 500) în maxim 20 de secunde.
 build_twin() {
   echo "== twin: teste + docker build"
+  # Imaginea care rulează acum rămâne ca rezervă, dacă cea nouă nu pornește.
+  docker image inspect octa-twin:latest >/dev/null 2>&1 && docker tag octa-twin:latest octa-twin:previous
   docker build --network=host -q --target test -f "$SRC/twin/Dockerfile" "$SRC" >/dev/null &&
     docker build --network=host -q -t octa-twin:latest -f "$SRC/twin/Dockerfile" "$SRC" >/dev/null
 }
@@ -140,9 +142,15 @@ deploy_twin() {
   docker network create octa >/dev/null 2>&1 || true
   docker rm -f twin >/dev/null 2>&1 || true
   # Volumul twin-data ține evenimentele între deploy-uri.
-  docker run -d --name twin --restart unless-stopped --network octa -p "$TWIN_PORT:8000" -v twin-data:/var/lib/twin octa-twin:latest >/dev/null
+  run_twin() { docker run -d --name twin --restart unless-stopped --network octa -p "$TWIN_PORT:8000" -v twin-data:/var/lib/twin "$1" >/dev/null; }
+  run_twin octa-twin:latest
+  if ! healthy "http://127.0.0.1:$TWIN_PORT/health"; then
+    echo "twin-ul nu răspunde după deploy: pornesc versiunea dinainte"
+    docker rm -f twin >/dev/null 2>&1 || true
+    docker image inspect octa-twin:previous >/dev/null 2>&1 && run_twin octa-twin:previous
+    return 1
+  fi
   docker image prune -f >/dev/null
-  healthy "http://127.0.0.1:$TWIN_PORT/health" || { echo "twin-ul nu răspunde după deploy"; return 1; }
 }
 
 healthy() {
