@@ -1,4 +1,5 @@
 import { parseJidInput } from '../jid.js';
+import { rank, type Near } from '../dispatch.js';
 import type { Fns } from './sandbox.js';
 import { personalData } from './privacy.js';
 
@@ -42,6 +43,15 @@ export type Hooks = {
   notifyOrganizers(text: string): Promise<void>;
   /** Tichetul a fost dat cuiva de bot: alerta „tichet nou” (TicketFeed) nu-l mai anunță o dată. */
   delivered(ticketId: number): void;
+  /** Voluntarul a primit taskul: urmărim dacă confirmă (altfel trece la altcineva). */
+  watch?(ticket: Ticket, member: Member): void;
+  /** Voluntarul a confirmat / a refuzat taskul (refuzul îl trece imediat la altcineva). */
+  accepted?(ticketId: number): void;
+  declined?(ticketId: number): Promise<boolean>;
+  /** Omul spune unde e / dacă e liber; întoarce numele zonei recunoscute (undefined = n-am recunoscut locul). */
+  status?(jid: string, patch: { available?: boolean; location?: string }): Promise<{ zone?: string }>;
+  /** Unde sunt voluntarii față de un loc (pentru find_available_volunteers). */
+  near?(location: string): Promise<Near | undefined>;
 };
 
 export type ToolContext = {
@@ -77,7 +87,7 @@ type Ticket = {
   created_by_you: boolean;
   assigned_to_you: boolean;
 };
-type Volunteer = { id: string; name: string; kind: "volunteer" | "organizer"; open_tickets?: number };
+type Volunteer = { id: string; name: string; kind: "volunteer" | "organizer"; open_tickets?: number; walk_min?: number; on_break?: boolean };
 type CrowdPeak = { zone: string; peak_people: number; peak_density: number; peak_pct_capacity: number; peak_time: string; peak_delta?: number };
 type CrowdSim = { day: string; total: number; top_crowded: CrowdPeak[]; mass_err_max: number; elapsed_ms: number };
 
@@ -91,8 +101,14 @@ declare const festival: {
   /** Only tickets the user created. Needs the user's "da" to "#<ref> <title>. Confirmi? da/nu" in this turn. */
   cancel_ticket(args: { ticket_id: string }): Promise<Ticket>;
   list_my_tickets(): Promise<Ticket[]>;
-  /** Organizers only, to choose an assignee: volunteers and the other organizers (kind "organizer").
-   *  location/role are accepted but not filtered on yet. */
+  /** Volunteers: a task assigned to you, when the user says "preiau" / "ok, mă ocup" / "merg acum". */
+  accept_ticket(args: { ticket_id: string }): Promise<Ticket>;
+  /** Volunteers: when the user says they can't do an assigned task ("nu pot"); it goes to someone else. */
+  decline_ticket(args: { ticket_id: string; reason?: string }): Promise<{ ok: true }>;
+  /** Anyone: where the user is now ("sunt la Food Court 2") and/or whether they are free ("iau pauză" -> available false, "m-am întors" -> true). */
+  set_status(args: { available?: boolean; location?: string }): Promise<{ available?: boolean; zone?: string; recognized: boolean }>;
+  /** Organizers only, to choose an assignee: volunteers (best first: on duty, close to location, least busy; walk_min = minutes
+   *  of walking to location) and the other organizers (kind "organizer"). */
   find_available_volunteers(args?: { location?: string; role?: string }): Promise<Volunteer[]>;
   /** Organizers only. Runs the calibrated crowd world model for a festival day ("2027-07-07".."2027-07-11", default Saturday "2027-07-10", total default 140000).
    *  Optional what-if interventions: closed_gates ([{zone:"zone:gate-north", start_min:120, end_min:240}]), closed_edges ([{a, b, start_min, end_min}]), or shift ({"zone:main-stage": 60}). Minutes are from 12:00Z (15:00 local). */
@@ -116,7 +132,7 @@ export function taskText(t: Ticket): string {
     `Prioritate: ${PRIORITY_RO[t.priority] ?? t.priority}`,
     ...(t.due_date ? [`Termen: ${t.due_date}`] : []),
     '',
-    'Scrie-mi aici când e gata sau dacă ai o problemă.',
+    'Răspunde „preiau” ca să confirmi, sau „nu pot” dacă nu poți. Scrie-mi și când e gata.',
   ].join('\n');
 }
 
@@ -272,6 +288,7 @@ export function makeTools(ctx: ToolContext): Fns {
       await checkForVolunteer(t, to);
       const updated = await backend.update(t.id, { assignee_id: to.id });
       await sendTask(updated, to);
+      hooks.watch?.(updated, to);
       return view(updated);
     },
 
@@ -307,13 +324,51 @@ export function makeTools(ctx: ToolContext): Fns {
       return all.filter((t) => mine(t) || (!isOrg && assignedToMe(t))).slice(0, 20).map(view);
     },
 
-    async find_available_volunteers() {
+    async accept_ticket(a) {
+      const t = await visible(a.ticket_id);
+      if (!assignedToMe(t)) throw new Refused('Poți prelua doar tichetele asignate ție.');
+      if (t.status === 'done' || t.status === 'canceled') throw new Refused(`#${t.key} e deja închis.`);
+      hooks.accepted?.(t.id);
+      return view(t.status === 'in_progress' ? t : await backend.update(t.id, { status: 'in_progress' }));
+    },
+
+    async decline_ticket(a) {
+      const t = await visible(a.ticket_id);
+      if (!assignedToMe(t)) throw new Refused('Poți refuza doar tichetele asignate ție.');
+      if (t.status === 'done' || t.status === 'canceled') throw new Refused(`#${t.key} e deja închis.`);
+      const moved = (await hooks.declined?.(t.id)) ?? false;
+      if (!moved) {
+        // Nu era urmărit (dat de un coordonator mai demult): îl scoatem de la voluntar și anunțăm coordonatorii.
+        await backend.update(t.id, { assignee_id: null, status: 'todo' });
+        const why = str(a.reason, 200);
+        await hooks.notifyOrganizers(`↩️ #${t.key} ${t.title}: ${who.name} nu poate prelua taskul${why ? ` (${why})` : ''}. Trebuie dat altcuiva.`);
+      }
+      return { ok: true };
+    },
+
+    async set_status(a) {
+      const location = str(a.location, 120);
+      const available = typeof a.available === 'boolean' ? a.available : undefined;
+      if (!location && available === undefined) throw new Refused('Spune unde ești sau dacă ești liber / în pauză.');
+      const r = (await hooks.status?.(who.jid, { available, location: location || undefined })) ?? {};
+      return { available, zone: r.zone, recognized: !location || Boolean(r.zone) };
+    },
+
+    async find_available_volunteers(a) {
       if (!isOrg) throw new Refused('Nu pot oferi informații despre alți voluntari.');
-      const volunteers = (await backend.members())
-        .filter((m) => Boolean(m.active) && m.whatsapp_jid && parseJidInput(m.whatsapp_jid))
-        .sort((x, y) => (x.open_tickets ?? 0) - (y.open_tickets ?? 0))
+      const near = a?.location && hooks.near ? await hooks.near(str(a.location, 120)).catch(() => undefined) : undefined;
+      const all = (await backend.members()).filter((m) => Boolean(m.active) && m.whatsapp_jid && parseJidInput(m.whatsapp_jid));
+      const onDuty = rank(all, near);
+      const volunteers = [...onDuty, ...all.filter((m) => !onDuty.includes(m))]
         .slice(0, 10)
-        .map((m) => ({ id: `vol-${m.id}`, name: m.name, kind: 'volunteer', open_tickets: m.open_tickets ?? 0 }));
+        .map((m) => ({
+          id: `vol-${m.id}`,
+          name: m.name,
+          kind: 'volunteer',
+          open_tickets: m.open_tickets ?? 0,
+          ...(near?.eta(m) !== undefined ? { walk_min: near.eta(m) } : {}),
+          ...(near?.away(m) ? { on_break: true } : {}),
+        }));
       const team = ctx.team.filter((o) => o.jid !== who.jid).map((o) => ({ id: o.id, name: o.name, kind: 'organizer' }));
       return [...volunteers, ...team];
     },

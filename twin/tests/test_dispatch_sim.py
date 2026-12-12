@@ -62,3 +62,11 @@ def test_sim_play_publishes_occupancy(client):
     s = client.get("/sim/status").json()
     assert s["scenario"] == "saturday-headliner" and s["sim_time"].startswith("2027-07-10T21:00")
     assert client.post("/sim/stop").json() == {"running": False}
+
+
+def test_walk_minutes_to_zone(client):
+    r = client.get("/walk", params={"to": "zone:main-stage"}).json()
+    eta = r["eta_min"]
+    assert eta["zone:main-stage"] == 0
+    assert 0 < eta["zone:golden-circle"] < eta["zone:camping"]
+    assert client.get("/walk", params={"to": "zone:nowhere"}).status_code == 404
