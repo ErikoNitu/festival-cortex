@@ -2,7 +2,7 @@
 //   ?coada=3&q=scena&cine=12&cat=tehnic&pri=urgent&f=triage   filters
 //   &zona=zone:main-stage   tickets in one zone of the map (from the map's zone click)
 //   &v=backlog|toate   which statuses (active by default) · &proiect=4|fara · &eticheta=2 · &termen=intarziate|saptamana|fara
-//   #t12 a ticket · #nou a new ticket · #voluntari · #manageri · #cozi · #proiecte · #etichete · #mesaje (or #mesaje/staff:ana-pop)
+//   #t12 a ticket · #nou a new ticket · #raport the status report · #voluntari · #manageri · #cozi · #proiecte · #etichete · #mesaje (or #mesaje/staff:ana-pop)
 import { useSyncExternalStore } from 'react'
 import type { Priority } from './api'
 
@@ -29,7 +29,7 @@ export interface Filters {
   /** a zone id (zone:main-stage) or '' */
   zona: string
 }
-export type Panel = { kind: 'ticket'; id: number } | { kind: 'new' } | { kind: 'team' } | { kind: 'managers' } | { kind: 'queues' } | { kind: 'projects' } | { kind: 'labels' } | { kind: 'messages'; with: string } | { kind: 'none' }
+export type Panel = { kind: 'ticket'; id: number } | { kind: 'new' } | { kind: 'team' } | { kind: 'managers' } | { kind: 'queues' } | { kind: 'projects' } | { kind: 'labels' } | { kind: 'messages'; with: string } | { kind: 'report' } | { kind: 'none' }
 
 const EVENT = 'tichete:route'
 const subscribe = (l: () => void) => {
@@ -82,6 +82,8 @@ function parse(key: string) {
               ? { kind: 'projects' }
               : h === 'etichete'
                 ? { kind: 'labels' }
+                : h === 'raport'
+                  ? { kind: 'report' }
                 : h === 'mesaje' || h.startsWith('mesaje/')
                   ? { kind: 'messages', with: decodeURIComponent(h.slice('mesaje/'.length)) }
                   : { kind: 'none' }
