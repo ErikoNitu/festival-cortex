@@ -82,6 +82,7 @@ def test_assigning_a_volunteer_is_a_task_and_an_update(app):
     task, upd = sent
     check_envelope(task, "task.assigned", "task:")
     assert task["payload"]["assignee"] == "staff:ana-pop" and task["payload"]["incident"] == t["incident_id"]
+    assert None not in task["payload"].values()  # the twin rejects null for typed fields (due: expected string)
     check_envelope(upd, "incident.updated", "incident:")
     assert upd["payload"]["status"] == "assigned" and upd["payload"]["assignee"] == "staff:ana-pop"
 
