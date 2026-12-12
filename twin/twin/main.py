@@ -8,9 +8,11 @@ Plugin hooks: for each of `flow`, `dispatch`, `livesim` (if the module exists) w
 
 import asyncio
 import logging
+import os
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from fnmatch import fnmatchcase
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -44,14 +46,16 @@ def _kind(entity: str) -> str:
     return entity.split(":", 1)[0]
 
 
-def create_app(world: World | None = None) -> FastAPI:
-    store, bus = Store(), Bus()
+def create_app(world: World | None = None, db_path: str | Path | None = None) -> FastAPI:
+    """db_path None or ':memory:' keeps state in memory only."""
+    store, bus = Store(db_path), Bus()
     world = world or World()
 
     async def publish(envelopes: Envelope | list[Envelope]) -> None:
         """Store + fan out (same path as POST /events). Does not validate."""
-        for e in [envelopes] if isinstance(envelopes, Envelope) else envelopes:
-            store.put(e)
+        envs = [envelopes] if isinstance(envelopes, Envelope) else list(envelopes)
+        store.put_many(envs)
+        for e in envs:
             bus.emit(e)
 
     @asynccontextmanager
@@ -187,4 +191,4 @@ def create_app(world: World | None = None) -> FastAPI:
     return app
 
 
-app = create_app()
+app = create_app(os.environ.get("TWIN_DB_PATH") or World().root / "data" / "twin.db")
