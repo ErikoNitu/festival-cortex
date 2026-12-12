@@ -3,6 +3,12 @@
 import { useEffect, useState } from 'react'
 import { api, type Zone } from './api'
 
+// "Alege pe hartă": a form asks the live map (MiniMap) for the next zone clicked on it.
+export const PICK_ZONE = 'tichete:pick-zone'
+export function pickZoneOnMap(done: (zone: string) => void) {
+  window.dispatchEvent(new CustomEvent(PICK_ZONE, { detail: done }))
+}
+
 let cache: Zone[] | null = null
 let pending: Promise<Zone[]> | null = null
 

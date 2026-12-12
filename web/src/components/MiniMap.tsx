@@ -10,7 +10,7 @@ import { Map as MapIcon, Maximize2, Minimize2, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { openPanel, setFilters } from '../route'
 import { useStore } from '../store'
-import { useZones, zoneName } from '../zones'
+import { PICK_ZONE, useZones, zoneName } from '../zones'
 
 const LOCAL = location.hostname === 'localhost' || location.hostname === '127.0.0.1'
 const OCTA = (import.meta.env.VITE_OCTA_URL as string | undefined) || (LOCAL ? 'http://localhost:5173' : 'https://mountainthankyou.alexmicu.site')
@@ -38,7 +38,23 @@ export function MiniMap({ focusId, panelOpen }: { focusId: number | null; panelO
   const [expanded, setExpanded] = useState(false)
   const [hidden, setHidden] = useState(readHidden)
   const [ready, setReady] = useState(false)
+  // A form waiting for a zone ("Alege pe hartă"): the next zone click goes to it, not to the filter.
+  const [picking, setPicking] = useState<((zone: string) => void) | null>(null)
   const frame = useRef<HTMLIFrameElement>(null)
+
+  useEffect(() => {
+    const onPick = (e: Event) => {
+      const done = (e as CustomEvent<(zone: string) => void>).detail
+      setPicking(() => done)
+      setHidden(false)
+      setExpanded(true)
+    }
+    window.addEventListener(PICK_ZONE, onPick)
+    return () => window.removeEventListener(PICK_ZONE, onPick)
+  }, [])
+  useEffect(() => {
+    if (!expanded) setPicking(null)
+  }, [expanded])
 
   const focus = useMemo(() => {
     const t = focusId == null ? undefined : tickets.find((x) => x.id === focusId)
@@ -64,7 +80,8 @@ export function MiniMap({ focusId, panelOpen }: { focusId: number | null; panelO
       const m = e.data as { type?: string; zone?: string; incident?: string }
       if (m?.type === 'octa:ready') setReady(true)
       else if (m?.type === 'octa:zone-click' && m.zone) {
-        setFilters({ zona: m.zone })
+        if (picking) picking(m.zone)
+        else setFilters({ zona: m.zone })
         setExpanded(false)
       } else if (m?.type === 'octa:incident-click' && m.incident) {
         const t = tickets.find((x) => x.incident_id === m.incident)
@@ -76,7 +93,7 @@ export function MiniMap({ focusId, panelOpen }: { focusId: number | null; panelO
     }
     window.addEventListener('message', onMsg)
     return () => window.removeEventListener('message', onMsg)
-  }, [tickets])
+  }, [tickets, picking])
 
   useEffect(() => {
     if (ready) post({ type: 'octa:focus', zone: focus.zone, incident: focus.incident })
@@ -130,7 +147,11 @@ export function MiniMap({ focusId, panelOpen }: { focusId: number | null; panelO
         </span>
       </header>
       <iframe ref={frame} className="minimap-frame" src={src} title="Harta live: ocupare, tichete deschise pe zone, oameni liberi" allow="fullscreen" />
-      {expanded && <p className="minimap-hint">Apasă pe o zonă ca să vezi tichetele de acolo · Esc revine la listă</p>}
+      {expanded && (
+        <p className={`minimap-hint${picking ? ' picking' : ''}`}>
+          {picking ? 'Apasă pe zona unde e problema: acolo apare pinul tichetului · Esc renunță' : 'Apasă pe o zonă ca să vezi tichetele de acolo · Esc revine la listă'}
+        </p>
+      )}
     </section>
   )
 }
