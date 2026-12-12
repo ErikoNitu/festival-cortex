@@ -14,6 +14,14 @@
   --accent: #00ff00;
   --accent-hover: #5cff5c;
   --on-ink: #050505;
+  --warn: #ffb020;
+  --over: var(--pin, #ff3b30);
+  --d-sec: #5b8cff;
+  --d-med: #ff5c7a;
+  --d-fnb: #ffb020;
+  --d-fac: #2ec4b6;
+  --d-tech: #b57bff;
+  --d-ops: #9aa0a6;
   --sign: 'Big Shoulders Display Variable', 'Arial Narrow', sans-serif;
   --text: 'Inter Tight Variable', system-ui, sans-serif;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -103,11 +111,13 @@
 /* ---------- top bar ---------- */
 .otop { display: flex; align-items: center; gap: 14px 18px; padding: 10px 18px; border-bottom: 1px solid var(--rule); min-width: 0; }
 .obrand { font: 900 34px/0.8 var(--sign); text-transform: uppercase; color: var(--ink); text-decoration: none; padding-top: 3px; }
-.otime { display: flex; align-items: center; gap: 10px 14px; min-width: 0; }
-.oscen .input { min-height: 40px; height: 40px; padding-block: 0; border-radius: 999px; font-size: 14px; font-weight: 650; max-width: 220px; }
-.ohour { display: flex; align-items: center; gap: 10px; }
+.otime { display: flex; flex: 1 1 auto; align-items: center; gap: 10px 14px; min-width: 0; }
+/* Controls keep their shape; the hour slider is what gives way when the bar gets narrow. */
+.otop .seg { flex-wrap: nowrap; flex-shrink: 0; }
+.otop .btn { flex-shrink: 0; white-space: nowrap; }
+.ohour { display: flex; flex: 1 1 auto; align-items: center; gap: 10px; min-width: 0; }
 .ohour .sign { min-width: 66px; font: 900 30px/0.9 var(--sign); }
-.ohour input { width: clamp(120px, 14vw, 220px); }
+.ohour input { flex: 1 1 auto; width: auto; min-width: 72px; max-width: 220px; }
 .oconn { display: inline-flex; align-items: center; gap: 7px; color: var(--ink-2); font-size: 13px; font-weight: 600; }
 .oconn i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
 .oconn.live i { background: var(--accent); box-shadow: 0 0 0 4px rgb(0 255 0 / 0.18); }
@@ -130,6 +140,13 @@
 .ocols span:nth-child(2) { min-width: 140px; }
 .ocols span:last-child { min-width: 64px; text-align: right; }
 .ocols.two { grid-template-columns: minmax(0, 1fr) auto; }
+/* Zone table: header and rows share one grid, so the labels sit over their columns (name | bar | % | people). */
+.ocols.zone, .olist.zones .orow-main { grid-template-columns: minmax(0, 1fr) 72px 72px 56px; gap: 10px; }
+.ocols.zone span:nth-child(2) { grid-column: 2 / 4; min-width: 0; }
+.ocols.zone span:last-child { grid-column: 4; min-width: 0; }
+.olist.zones .orow-main { min-height: 40px; padding-block: 4px; }
+.olist.zones .orow-main > :first-child { grid-column: auto; }
+.olist.zones .orow-side { display: contents; }
 .ocols.two span:nth-child(2) { min-width: 0; }
 .odue { display: grid; justify-items: end; gap: 1px; }
 .odue b { font: 800 20px/1 var(--sign); text-transform: uppercase; color: var(--ink); }
@@ -160,12 +177,14 @@
 .orow-detail { margin: 0; padding: 0 16px 16px; color: var(--ink-2); max-width: 60ch; }
 .orow-actions { padding: 12px 16px 6px; }
 
-.oload { display: inline-flex; align-items: center; gap: 10px; }
-.oload i { position: relative; width: 72px; height: 6px; border-radius: 3px; background: var(--raised-2); overflow: hidden; }
+.oload { display: contents; }
+.oload i { position: relative; height: 6px; border-radius: 3px; background: var(--raised-2); overflow: hidden; }
 .oload i span { position: absolute; inset: 0 auto 0 0; background: var(--ink); }
-.oload b { min-width: 58px; font: 800 22px/1 var(--sign); text-align: right; }
-.oload.over i span { background: var(--hazard); }
-.oload.over b { padding: 2px 6px 0; border-radius: 6px; background: var(--ink); color: var(--on-ink); animation: o-urgent 1.6s ease-out infinite; }
+.oload b { font: 800 18px/1 var(--sign); text-align: right; }
+.oload.warn i span { background: var(--warn); }
+.oload.warn b { color: var(--warn); }
+.oload.over i span { background: var(--over); }
+.oload.over b { color: var(--over); }
 
 .ozone-detail { display: grid; gap: 14px; padding: 0 16px 16px 16px; }
 .ozone-detail dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 13px; }
@@ -266,13 +285,15 @@
 .omark.hov circle:first-child, .omark.hov rect { stroke: var(--ink); stroke-width: 3; }
 .omap-tools { position: absolute; right: 14px; bottom: 60px; display: grid; gap: 6px; }
 .olayers { position: absolute; top: 14px; left: 14px; z-index: 2; }
-.olayers > .chip { background: rgb(5 5 5 / 0.82); backdrop-filter: blur(6px); }
-.olayers-pop { position: absolute; top: calc(100% + 8px); left: 0; display: grid; gap: 2px; width: 280px; padding: 12px; border-radius: 16px; background: var(--raised); box-shadow: 0 0 0 1px var(--rule-2), var(--shadow); }
-.olayers-pop .label { margin: 8px 0 4px; }
+.olayers > .chip { white-space: nowrap; background: rgb(5 5 5 / 0.82); backdrop-filter: blur(6px); }
+.olayers-pop { position: absolute; top: calc(100% + 8px); left: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; width: max-content; min-width: 260px; max-width: min(380px, calc(100vw - 28px)); padding: 8px; border-radius: 14px; background: var(--raised); box-shadow: 0 0 0 1px var(--rule-2), var(--shadow); }
+.olayers-pop .label { margin: 8px 8px 4px; }
 .olayers-pop .label:first-child { margin-top: 0; }
-.oradio { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 6px; border-radius: 10px; font-weight: 600; cursor: pointer; }
+.oradio { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 8px; border-radius: 10px; white-space: nowrap; font-weight: 600; cursor: pointer; }
 .oradio:hover { background: var(--raised-2); }
-.oradio input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+.oradio .oltext { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.oradio small { flex: none; margin-left: auto; padding-left: 16px; }
+.oradio input { flex: none; accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
 .omap-caption { position: absolute; left: 14px; bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; max-width: calc(100% - 28px); padding: 7px 14px; border-radius: 999px; background: rgb(5 5 5 / 0.82); color: var(--ink-2); font-size: 12px; font-weight: 600; }
 .olegend { display: inline-flex; align-items: center; gap: 8px; }
 .olegend i { display: inline-block; height: 9px; border-radius: 2px; }
@@ -299,7 +320,7 @@
 .olegend .pinkey { width: 10px; height: 14px; margin-left: 6px; border-radius: 50% 50% 50% 0; rotate: -45deg; background: var(--pin, #ff3b30); }
 
 /* ---------- Rulează simularea: button, HUD, callouts, summary, particle layer ---------- */
-.octa .btn.bigrun { height: 48px; padding: 0 26px; font-size: 16px; font-weight: 800; }
+.octa .btn.bigrun { padding: 0 20px; font-weight: 800; }
 .ocrowd { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .ozone.flash { animation: o-flash 1.2s ease-in-out 3; }
 @keyframes o-flash { 50% { stroke: var(--ink); stroke-width: 7; } }
@@ -340,7 +361,7 @@
 /* ---------- narrow screens: map on top, the board under it ---------- */
 @media (max-width: 1100px) {
   .otop { flex-wrap: wrap; }
-  .otime { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .otime:has(.seg) { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; } /* plan's day + hour controls get their own row; Live's clock stays */
   .otop-end .btn { padding: 0 12px; }
 }
 @media (max-width: 860px) {
@@ -352,7 +373,6 @@
   .otop-end .btn { height: 36px; font-size: 13px; }
   .ohour .sign, .oclock { font-size: 24px; min-width: 0; }
   .orow-main { padding-inline: 12px; gap: 10px; }
-  .oload i { width: 44px; }
   .form-2 { grid-template-columns: 1fr; }
   .omap-tools { display: none; }
   .omap-caption { display: none; }

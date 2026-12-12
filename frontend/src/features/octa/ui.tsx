@@ -182,12 +182,12 @@ export function ZoneRows({
     )
   return (
     <div className="oscroll">
-      <div className="ocols" aria-hidden="true">
+      <div className="ocols zone" aria-hidden="true">
         <span>Zona</span>
         <span>{layer.name}</span>
         <span>{layer.relativeTo ? 'Oameni' : ''}</span>
       </div>
-      <ul className="olist">
+      <ul className="olist zones">
         {rows.map(({ z, r }) => {
           const p = envs[z.id]?.payload as { people?: number; capacity?: number } | undefined
           return (
@@ -201,7 +201,7 @@ export function ZoneRows({
               urgent={r?.over}
               title={z.name}
               side={
-                <span className={`oload${r?.over ? ' over' : ''}`}>
+                <span className={`oload${r?.over ? ' over' : r && r.level >= 0.85 ? ' warn' : ''}`}>
                   <i>
                     <span
                       style={{

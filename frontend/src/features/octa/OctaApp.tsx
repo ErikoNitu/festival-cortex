@@ -1,11 +1,11 @@
 // Octa (frontend/DESIGN.md §0): the board says what, the map says where. Înainte = what if; Live = now.
-import { Bot, Layers, X } from 'lucide-react'
+import { Layers } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { twin, type Envelope } from './api'
 import { maxOf, read, type Layer } from './layers'
 import { LiveBoard } from './live'
 import { OctaMap, type Mark } from './OctaMap'
-import { DAYS, hourLabel, PlanBoard, scenarioName, usePlanZones, utcAt } from './plan'
+import { DAYS, hourLabel, PlanBoard, usePlanZones, utcAt } from './plan'
 import { setRoute, useRoute } from './route'
 import { pinMarks } from './pins'
 import { stopSim, useSim } from './sim'
@@ -19,7 +19,6 @@ export function OctaApp() {
   const layers = useOcta((s) => s.layers)
   const loadError = useOcta((s) => s.loadError)
   const [hovered, setHovered] = useState<string | null>(null)
-  const [assistant, setAssistant] = useState(false)
   useEffect(() => void start(), [])
   useEffect(() => {
     document.title = route.mode === 'live' ? 'Cortex · Live' : 'Cortex · Înainte'
@@ -41,11 +40,11 @@ export function OctaApp() {
     if (simPhase !== 'idle' && (simKind === 'live') !== live) stopSim()
   }, [live, simKind, simPhase])
 
-  // Keyboard: Esc closes what is open; ? shows the shortcuts in the assistant panel's footer.
+  // Keyboard: Esc closes what is open.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, textarea, select')) return
-      if (e.key === 'Escape') route.sel ? setRoute({ sel: '' }) : setAssistant(false)
+      if (e.key === 'Escape' && route.sel) setRoute({ sel: '' })
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
@@ -74,12 +73,10 @@ export function OctaApp() {
 
   return (
     <div className="octa">
-      <Header route={route} onAssistant={() => setAssistant((a) => !a)} />
+      <Header route={route} />
       <div className="obody">
         <aside className="oboard" aria-label={live ? 'Ce se întâmplă acum' : 'Prognoze și scenarii'}>
-          {assistant ? (
-            <Assistant onClose={() => setAssistant(false)} />
-          ) : live ? (
+          {live ? (
             <LiveBoard world={world} route={route} hovered={hovered ?? undefined} onHover={setHovered} layer={layer} />
           ) : (
             <PlanBoard world={world} route={route} hovered={hovered ?? undefined} onHover={setHovered} layer={layer} envs={envs} />
@@ -92,9 +89,8 @@ export function OctaApp() {
   )
 }
 
-function Header({ route, onAssistant }: { route: ReturnType<typeof useRoute>; onAssistant: () => void }) {
+function Header({ route }: { route: ReturnType<typeof useRoute> }) {
   const conn = useOcta((s) => s.conn)
-  const scenarios = useOcta((s) => s.scenarios)
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 15_000)
@@ -116,19 +112,6 @@ function Header({ route, onAssistant }: { route: ReturnType<typeof useRoute>; on
       </nav>
       {!live ? (
         <div className="otime">
-          <label className="oscen">
-            <span className="sr-only">Scenariu</span>
-            <select className="input select-input" value={route.scenario} onChange={(e) => setRoute({ scenario: e.target.value })}>
-              <option value="baseline">De bază</option>
-              {scenarios
-                .filter((s) => s.scenario_id !== 'baseline' && s.status === 'completed')
-                .map((s) => (
-                  <option key={s.scenario_id} value={s.scenario_id}>
-                    {scenarioName(s)}
-                  </option>
-                ))}
-            </select>
-          </label>
           <div className="seg" role="group" aria-label="Ziua">
             {DAYS.map((d, i) => (
               <button key={d.date} aria-pressed={route.day === i} onClick={() => setRoute({ day: i })} title={d.long}>
@@ -168,10 +151,6 @@ function Header({ route, onAssistant }: { route: ReturnType<typeof useRoute>; on
         <a className="btn ghost wide-only" href="https://hack.alexmicu.site/" target="_blank" rel="noreferrer">
           Tichete ↗
         </a>
-        <button className="btn ghost" onClick={onAssistant} aria-label="Asistent">
-          <Bot size={16} strokeWidth={1.75} aria-hidden="true" />
-          <span className="wide-only">Asistent</span>
-        </button>
       </div>
     </header>
   )
@@ -333,14 +312,14 @@ function MapPane({
                 <span className="label">Pe zone (din registrul twin-ului)</span>
                 {heatmaps.map((l) => (
                   <label key={l.type} className="oradio">
-                    <input type="radio" name="olayer" checked={l.type === layer.type} onChange={() => setRoute({ layer: l.type })} /> {l.name}
+                    <input type="radio" name="olayer" checked={l.type === layer.type} onChange={() => setRoute({ layer: l.type })} /> <span className="oltext" title={l.name}>{l.name}</span>
                     {l.unit && <small className="muted"> {l.unit === 'people' ? 'oameni' : l.unit}</small>}
                   </label>
                 ))}
                 {points.length > 0 && <span className="label">Puncte</span>}
                 {points.map((l) => (
                   <label key={l.type} className="oradio">
-                    <input type="checkbox" checked={!!on[l.type]} onChange={(e) => setOn((o) => ({ ...o, [l.type]: e.target.checked }))} /> {l.name}
+                    <input type="checkbox" checked={!!on[l.type]} onChange={(e) => setOn((o) => ({ ...o, [l.type]: e.target.checked }))} /> <span className="oltext" title={l.name}>{l.name}</span>
                   </label>
                 ))}
               </div>
@@ -370,35 +349,6 @@ function Legend({ layer }: { layer: Layer }) {
       {layer.relativeTo ? '0% → plin' : layer.unit === '0-1' ? 'risc mic → mare' : 'puțin → mult'}
       <i className="hatch" aria-hidden="true" /> {layer.relativeTo ? 'peste capacitate' : layer.unit === '0-1' ? 'risc ≥ 0,8' : ''}
     </span>
-  )
-}
-
-function Assistant({ onClose }: { onClose: () => void }) {
-  return (
-    <div className="osheet">
-      <div className="osheet-head">
-        <h2>Asistent</h2>
-        <button className="icon-btn" onClick={onClose} aria-label="Închide asistentul">
-          <X size={18} strokeWidth={1.75} />
-        </button>
-      </div>
-      <p>
-        Asistentul (brain-ul din <code>CLAUDE.md</code>, <code>POST /chat</code>) nu e încă construit, așa că nu pot răspunde la întrebări aici. Până atunci, tot ce ar ști el e pe
-        ecran:
-      </p>
-      <ul className="olist plain">
-        <li>
-          <b>„Ce probleme avem la main stage?”</b> → Live, clic pe Main Stage: ocuparea și incidentele ei.
-        </li>
-        <li>
-          <b>„Ce se întâmplă dacă dăm 1+1 joi?”</b> → Înainte · Scenarii · Simulează.
-        </li>
-        <li>
-          <b>„Ce trebuie comandat?”</b> → Înainte · Achiziții.
-        </li>
-      </ul>
-      <p className="muted">Scurtături: Esc închide ce e deschis.</p>
-    </div>
   )
 }
 
