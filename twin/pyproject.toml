@@ -1,0 +1,25 @@
+[project]
+name = "octa-twin"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["fastapi", "uvicorn[standard]"]
+# octa-contracts is installed separately: pip install -e contracts/py -e twin[dev]
+
+[project.optional-dependencies]
+dev = ["pytest", "httpx"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["twin"]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+ignore = ["SIM118"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

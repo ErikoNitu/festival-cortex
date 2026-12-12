@@ -1,0 +1,20 @@
+type: message.received
+version: 1
+owner: gateway
+entity_kind: staff
+description: Mesaj primit pe WhatsApp (text sau voce transcrisa).
+payload:
+  chat_id:
+    type: string
+    required: true
+  text:
+    type: string
+  transcript:
+    type: string
+  media:
+    type: array
+    items: object
+  role:
+    type: string
+  lang:
+    type: string

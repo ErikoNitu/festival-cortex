@@ -1,0 +1,16 @@
+{
+  "id": "01JF8Z7Q4N2W8R3T5Y6V7J8P9R",
+  "type": "zone.forecast.occupancy",
+  "version": 1,
+  "source": "twin",
+  "entity": "zone:main-stage",
+  "time": "2027-07-10T19:00:00Z",
+  "emitted_at": "2026-12-13T10:42:11Z",
+  "scenario": "baseline",
+  "payload": {
+    "people": 31200,
+    "capacity": 25000,
+    "p10": 26500,
+    "p90": 35000
+  }
+}
