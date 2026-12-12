@@ -41,14 +41,12 @@ export const config = {
    * Cui merge alerta unui tichet, după arie: `urgenta=07..,transport=07..,artisti=07..,pr=07..`.
    * Aria fără număr (și „altele”) merge la ALERT_NUMBER.
    */
+  /** Arie -> responsabil: număr de telefon sau `staff:<id>` din harta de telefoane (ex. `urgenta=staff:ana-pop`). */
   routes: Object.fromEntries(
     (process.env.ROUTES ?? '')
       .split(',')
       .map((pair) => pair.split('=').map((s) => s.trim()))
-      .flatMap(([area, nr]) => {
-        const jid = parseJidInput(nr ?? '');
-        return area && jid ? [[area, jid]] : [];
-      }),
+      .flatMap(([area, to]) => (area && to && (to.startsWith('staff:') || parseJidInput(to)) ? [[area, to]] : [])),
   ) as Record<string, string>,
   logLevel: process.env.LOG_LEVEL ?? 'info',
 };

@@ -13,13 +13,14 @@ import makeWASocket, {
 import type { WAMessage, WASocket } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import qrcode from 'qrcode-terminal';
-import { AREAS, classifyArea, classifyTicket, isForBot, stripMention, transcribe, type Area, type Line } from './ai.js';
+import { AREAS, classifyArea, isForBot, stripMention, transcribe, triage, type Area, type Line } from './ai.js';
+import { dispatch } from './dispatch.js';
 import { openRouter, reply } from './assistant/agent.js';
 import { Directory } from './assistant/identity.js';
 import type { Who } from './assistant/tools.js';
 import { TicketsApi } from './ticketsapi.js';
 import { config } from './config.js';
-import { isLid, isPn, normJid } from './jid.js';
+import { isLid, isPn, normJid, parseJidInput } from './jid.js';
 import { Sender } from './sender.js';
 import { TICKET_USAGE, createTicket, parseTicketCommand } from './tickets.js';
 import { HealthWatch, outageAlert, ticketAlert } from './alerts.js';
@@ -86,13 +87,15 @@ const remember = (chat: string, line: Line): void => {
 let members = { at: 0, ids: new Set<string>() };
 /** Poate scrie botului în privat: e pe lista de numere permise (echipa, responsabilii) sau e membru al grupului. */
 async function isMember(ids: string[]): Promise<boolean> {
-  const allowed = new Set([...config.allowedJids, ...Object.values(config.routes), config.alertJid, ...phones.byJid.keys()].filter(Boolean));
+  const allowed = new Set([...config.allowedJids, ...Object.values(config.routes).map(routeJid), config.alertJid, ...phones.byJid.keys()].filter(Boolean));
   if (ids.some((id) => allowed.has(id))) return true;
   if (Date.now() - members.at > 5 * 60_000 && sock) {
     try {
-      const meta = await sock.groupMetadata(config.groupJid);
-      members = { at: Date.now(), ids: new Set(meta.participants.flatMap((p) => [p.id, p.lid, p.phoneNumber]).map(normJid).filter(Boolean)) };
-      log.info({ participants: meta.participants.length, ids: members.ids.size }, 'membri grup actualizați');
+      // Membrii tuturor grupurilor botului.
+      const groups = Object.values(await sock.groupFetchAllParticipating());
+      const participants = groups.flatMap((g) => g.participants);
+      members = { at: Date.now(), ids: new Set(participants.flatMap((p) => [p.id, p.lid, p.phoneNumber]).map(normJid).filter(Boolean)) };
+      log.info({ groups: groups.length, ids: members.ids.size }, 'membri grupuri actualizați');
     } catch (err) {
       // Botul nu (mai) e în grup: rămâne doar lista de numere permise.
       members = { at: Date.now(), ids: new Set() };
@@ -148,6 +151,23 @@ function allowed(key: string): boolean {
   recent.push(now);
   rate.set(key, recent);
   return true;
+}
+
+/** Echipa din harta de telefoane (organizatorii), cu numele din comentarii. */
+function team(): { name: string; jid: string }[] {
+  return [...phones.byStaff].flatMap(([staff, jid]) => (phones.names.has(staff) ? [{ name: phones.names.get(staff)!, jid }] : []));
+}
+
+/** `ROUTES`: număr sau `staff:<id>` -> JID ('' dacă nu se găsește). */
+function routeJid(to: string | undefined): string {
+  if (!to) return '';
+  return to.startsWith('staff:') ? (phones.byStaff.get(to) ?? '') : (parseJidInput(to) ?? '');
+}
+
+/** Responsabilul ariei (ROUTES) sau, fără el, toată echipa. */
+function coordinators(area: Area): string[] {
+  const one = routeJid(config.routes[area]);
+  return one ? [one] : [...new Set(phones.byStaff.values())];
 }
 
 /** Cu grup de alerte, tichetele noi le anunță deja TicketFeed; fără el, scriem fiecărui om din echipă. */
@@ -257,7 +277,7 @@ if (config.alertJid && config.ticketsBotEmail && config.ticketsBotPassword) {
         } catch (err) {
           log.warn({ err: (err as Error).message, id: t.id }, 'rutare eșuată, trimit la destinatarul implicit');
         }
-        const to = config.routes[area] ?? config.alertJid;
+        const to = routeJid(config.routes[area]) || config.alertJid;
         await sender.send(to, { text: ticketAlert(t, config.ticketsPublicUrl, area === 'altele' ? undefined : AREAS[area]) });
         feed.markSeen(t.id);
         log.info({ id: t.id, area, routed: to !== config.alertJid }, 'alertă tichet trimisă');
@@ -376,18 +396,32 @@ const AUTO_TICKET_P = 0.8;
 /** Grup, mesaj care nu e pentru bot: dacă cere ceva concret, devine tichet. */
 async function autoTicket(msg: WAMessage, chat: string, text: string, ids: string[], history: Line[]) {
   const clean = stripMention(text, ownIds());
-  if (config.autoTickets && config.ticketsToken && clean.length >= 12 && budgetLeft()) {
-    try {
-      const c = await classifyTicket(config.openrouterKey, config.aiModels[0], clean, history.slice(-5));
-      spent.usd += c.cost;
-      if (c.p >= AUTO_TICKET_P) {
-        log.info({ p: c.p }, 'tichet detectat automat');
-        if (takeTurn(ids[0] || 'owner')) return fileTicket(msg, chat, clean, ids, history, true);
-        return; // aceeași persoană a mai cerut ceva acum câteva secunde
-      }
-    } catch (err) {
-      log.warn({ err: (err as Error).message }, 'clasificare eșuată'); // continuăm ca mesaj normal
-    }
+  if (!config.autoTickets || clean.length < 12 || !budgetLeft()) return;
+  const dispatching = Boolean(config.ticketsBotEmail && config.ticketsBotPassword);
+  if (!dispatching && !config.ticketsToken) return;
+  try {
+    const organizers = team();
+    const volunteers = dispatching ? await directory.members() : [];
+    const t = await triage(config.openrouterKey, config.aiModels[0], clean, history.slice(-5), [...organizers.map((o) => o.name), ...volunteers.map((m) => m.name)]);
+    spent.usd += t.cost;
+    if (t.p < AUTO_TICKET_P) return;
+    log.info({ p: t.p, area: t.area, critical: t.critical, named: Boolean(t.named) }, 'tichet detectat automat');
+    if (!takeTurn(ids[0] || 'owner')) return; // aceeași persoană a mai cerut ceva acum câteva secunde
+    if (!dispatching) return void (await fileTicket(msg, chat, clean, ids, history, true));
+    const { ticket, sentTo } = await dispatch(
+      { backend: directory.backend(), notify: async (jid, body) => void (await sender.send(jid, { text: body })), coordinators, organizers },
+      t,
+      { name: msg.pushName || 'cineva', jid: ids.find(isPn) ?? ids[0] ?? '', ids },
+    );
+    log.info({ id: ticket.id, priority: ticket.priority, sentTo }, 'tichet creat și trimis');
+    // În grup fără nume: acolo pot fi și voluntari, care nu află cine a primit taskul.
+    await sender.send(
+      chat,
+      { text: `📋 *#${ticket.key} ${ticket.title}*: trimis ${sentTo === 'person' ? 'cui se ocupă' : 'coordonatorilor'}.\n_(Detectat automat. Dacă nu era nevoie, un coordonator îl închide.)_` },
+      { quoted: msg },
+    );
+  } catch (err) {
+    log.warn({ err: (err as Error).message }, 'tichet automat eșuat'); // fără textul mesajului
   }
 }
 
@@ -396,9 +430,8 @@ async function onMessage(msg: WAMessage): Promise<void> {
   const chat = msg.key.remoteJid;
   if (!chat || chat === 'status@broadcast' || !msg.message) return;
   if (msg.key.fromMe && sender.hasSent(msg.key.id)) return; // anti-buclă
-  if (!config.groupJid) return;
-  // Grupul hackathonului (oricine de acolo) sau privat de la un membru al grupului; restul se ignoră.
-  const isGroup = chat === config.groupJid;
+  // Orice grup în care e botul (oricine de acolo) sau privat de la cineva cunoscut; restul se ignoră.
+  const isGroup = chat.endsWith('@g.us');
   const ids = (isGroup ? [msg.key.participant, msg.key.participantAlt] : [msg.key.remoteJid, msg.key.remoteJidAlt])
     .map(normJid)
     .filter(Boolean);
@@ -538,7 +571,6 @@ async function connect(): Promise<void> {
         // Lista grupurilor în log, ca să găsim GROUP_JID.
         const groups = Object.values(await s.groupFetchAllParticipating()).map((g) => ({ jid: g.id, name: g.subject }));
         log.info({ groups }, 'grupuri');
-        if (!config.groupJid) log.warn('GROUP_JID e gol: botul ignoră tot; pune JID-ul grupului în .env');
       }
 
       if (connection === 'close') {
