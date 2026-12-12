@@ -105,7 +105,10 @@ function Thread({ entity, name, messages, onSent }: { entity: string; name: stri
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const end = useRef<HTMLDivElement>(null)
-  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [messages.length])
+  // In braces: newer browsers return a Promise from scrollIntoView, and React would take it for a cleanup.
+  useEffect(() => {
+    void end.current?.scrollIntoView({ block: 'end' })
+  }, [messages.length])
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault()
