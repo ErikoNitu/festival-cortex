@@ -5,9 +5,9 @@ own clock is internal and exposed at GET /sim/status. Incidents are never publis
 """
 
 import asyncio
-from itertools import pairwise
 import re
 from datetime import UTC, datetime, timedelta
+from itertools import pairwise
 
 import yaml
 from fastapi import FastAPI, HTTPException
