@@ -59,9 +59,13 @@ main() {
   local bot=0 app=0 web=0 twin=0 models=0
   [ -d "$BOT_DIR" ] && touches '^seiibot/' && bot=1
   [ -d "$TICKETS_DIR" ] && touches '^(app/|requirements|tests/|seiibot/deploy/tickets\.service)' && app=1
-  command -v docker >/dev/null && touches '^frontend/' && web=1
-  command -v docker >/dev/null && touches '^(twin/|contracts/|data/|\.dockerignore)' && twin=1
-  command -v docker >/dev/null && touches '^(models/|contracts/|data/)' && models=1
+  # Un container care lipsește se deployează chiar dacă fișierele lui nu s-au schimbat: la primul
+  # deploy al unei componente noi rulează încă scriptul vechi (bash l-a citit înainte de checkout),
+  # care nu o cunoaște, iar rulările următoare văd doar diff-ul de la ultimul deploy.
+  missing() { ! docker container inspect "$1" >/dev/null 2>&1; }
+  command -v docker >/dev/null && { touches '^frontend/' || missing octa-frontend; } && web=1
+  command -v docker >/dev/null && { touches '^(twin/|contracts/|data/|\.dockerignore)' || missing twin; } && twin=1
+  command -v docker >/dev/null && { touches '^(models/|contracts/|data/|\.dockerignore)' || missing models; } && models=1
   if [ $bot = 0 ] && [ $app = 0 ] && [ $web = 0 ] && [ $twin = 0 ] && [ $models = 0 ]; then echo "nimic de deploy-at pe serverul ăsta"; echo "$new" >"$STATE/deployed"; exit 0; fi
 
   [ $bot = 0 ] || test_bot || { echo "teste SeiiBot picate: nimic nu s-a schimbat în producție"; exit 1; }
