@@ -1,0 +1,26 @@
+type: zone.forecast.occupancy
+version: 1
+owner: twin
+entity_kind: zone
+description: Ocupare prognozata pe zona si ora, produsa de simularea de flux.
+payload:
+  people:
+    type: number
+    min: 0
+    required: true
+  capacity:
+    type: number
+    min: 0
+    required: true
+  p10:
+    type: number
+    min: 0
+  p90:
+    type: number
+    min: 0
+display:
+  layer: heatmap
+  value: people
+  relative_to: capacity
+  scale: green-red
+  unit: people

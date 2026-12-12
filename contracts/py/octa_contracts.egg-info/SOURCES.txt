@@ -1,0 +1,11 @@
+pyproject.toml
+octa_contracts/__init__.py
+octa_contracts/client.py
+octa_contracts/envelope.py
+octa_contracts/registry.py
+octa_contracts.egg-info/PKG-INFO
+octa_contracts.egg-info/SOURCES.txt
+octa_contracts.egg-info/dependency_links.txt
+octa_contracts.egg-info/requires.txt
+octa_contracts.egg-info/top_level.txt
+tests/test_contracts.py

@@ -1,0 +1,23 @@
+{
+  "id": "01JF8Z7Q4N2W8R3T5Y6V7J8P9X",
+  "type": "message.received",
+  "version": 1,
+  "source": "gateway",
+  "entity": "staff:ana-pop",
+  "time": "2027-07-10T19:09:40Z",
+  "emitted_at": "2026-12-13T10:42:11Z",
+  "scenario": "live",
+  "payload": {
+    "chat_id": "40712345678",
+    "text": "",
+    "transcript": "cineva a lesinat langa bariera din stanga la main stage",
+    "media": [
+      {
+        "kind": "audio",
+        "url": "media/voice-1.ogg"
+      }
+    ],
+    "role": "voluntar-info",
+    "lang": "ro"
+  }
+}
