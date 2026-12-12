@@ -1,0 +1,16 @@
+type: incident.updated
+version: 1
+owner: twin
+entity_kind: incident
+description: Schimbare de status a unui incident. Owner twin; folosit si de frontend
+  (asignare).
+payload:
+  status:
+    type: string
+    enum:
+    - open
+    - assigned
+    - resolved
+    required: true
+  assignee:
+    type: string

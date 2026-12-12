@@ -1,0 +1,10 @@
+type: attendance.forecast
+version: 1
+owner: models
+entity_kind: festival
+description: Prognoza de participare pe zi.
+payload:
+  days:
+    type: array
+    required: true
+    items: object

@@ -1,0 +1,38 @@
+{
+  "id": "01JF8Z7Q4N2W8R3T5Y6V7J8P9V",
+  "type": "attendance.forecast",
+  "version": 1,
+  "source": "models",
+  "entity": "festival:bp2027",
+  "time": "2027-07-08T00:00:00Z",
+  "emitted_at": "2026-12-13T10:42:11Z",
+  "scenario": "baseline",
+  "payload": {
+    "days": [
+      {
+        "date": "2027-07-08",
+        "people": 45000,
+        "p10": 41000,
+        "p90": 49000
+      },
+      {
+        "date": "2027-07-09",
+        "people": 52000,
+        "p10": 47000,
+        "p90": 57000
+      },
+      {
+        "date": "2027-07-10",
+        "people": 60000,
+        "p10": 54000,
+        "p90": 66000
+      },
+      {
+        "date": "2027-07-11",
+        "people": 49000,
+        "p10": 44000,
+        "p90": 54000
+      }
+    ]
+  }
+}

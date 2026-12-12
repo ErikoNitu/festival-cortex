@@ -1,0 +1,15 @@
+{
+  "id": "01JF8Z7Q4N2W8R3T5Y6V7J8P9T",
+  "type": "staff.status",
+  "version": 1,
+  "source": "brain",
+  "entity": "staff:dan-ionescu",
+  "time": "2027-07-10T18:45:00Z",
+  "emitted_at": "2026-12-13T10:42:11Z",
+  "scenario": "live",
+  "payload": {
+    "available": true,
+    "zone": "zone:main-stage",
+    "note": "la bariera stanga"
+  }
+}
