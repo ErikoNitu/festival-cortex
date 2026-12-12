@@ -413,3 +413,48 @@
 .o3d-marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .omap svg.o3d-mark { position: absolute; left: 0; top: 0; width: 120px; height: 120px; overflow: visible; pointer-events: none; cursor: auto; background: none; box-shadow: none; border: 0; outline: 0; padding: 0; border-radius: 0; } /* not the plan svg's 100% nor the app's .count chip */
 .o3d-mark .pin-shape, .o3d-mark .hit, .o3d-mark .pin-count { pointer-events: auto; cursor: pointer; }
+
+/* ---------- the official map under the zones (Basemap.tsx; Nibiru night palette, the pinks are the map's moment) ---------- */
+.obase {
+  --ground: #0e1510; --lawn2: #17291d; --paved: #2a2723; --edge: #1b1916; --sand: #1c1a14; --sea: #0a1620; --wave: #1b3a4d;
+  --road: #1a1a1a; --roadline: #3a3a3a; --rail: #555; --sleeper: #2d2a28; --bld: #7a3560; --bld2: #b0125f; --bld3: #4a1d40;
+  --plum: #5b2250; --asph: #1d1d1c; --tree1: #16301c; --tree2: #1f3f25; --treesh: rgb(0 0 0 / 0.4); --label: rgb(255 255 255 / 0.66);
+  --foodtint: #3a2433; --camp: #112019; --terr: #3a322b; --conc: #2a2827; --plaza: #4a423a; --alley: #3b342d; --util: #4a2e45;
+}
+.omap .obase * { vector-effect: none; }
+.obase .ground { fill: var(--ground); }
+.obase .sea { fill: var(--sea); } .obase .sand { fill: var(--sand); }
+.obase .wave { fill: none; stroke: var(--wave); stroke-width: 1.3; stroke-linecap: round; stroke-dasharray: 9 15; opacity: 0.9; }
+.obase .foam { fill: none; stroke: var(--wave); stroke-width: 2.4; opacity: 0.8; }
+.obase .road { fill: none; stroke: var(--road); stroke-linecap: round; stroke-linejoin: round; }
+.obase .roadline { fill: none; stroke: var(--roadline); stroke-width: 0.7; stroke-dasharray: 5 5; }
+.obase .sleepers { fill: none; stroke: var(--sleeper); stroke-width: 5; stroke-dasharray: 0.9 2.2; }
+.obase .rail { fill: none; stroke: var(--rail); stroke-width: 0.8; }
+.obase .o-rail { fill: var(--road); }
+.obase .o-grass path { fill: var(--lawn2); } .obase .o-terr path { fill: var(--terr); } .obase .o-conc path { fill: var(--conc); }
+.obase .o-plaza path { fill: var(--plaza); } .obase .o-alley path { fill: var(--alley); } .obase .o-sand path { fill: var(--sand); }
+.obase .k-food { fill: var(--bld); } .obase .k-bar, .obase .k-med { fill: var(--bld3); } .obase .k-spons, .obase .k-gate, .obase .k-stage { fill: var(--bld2); }
+.obase .k-util { fill: var(--util); } .obase .k-wheel { fill: var(--plaza); } .obase .k-camp { fill: var(--camp); stroke: var(--lawn2); stroke-width: 1.5; }
+.obase .k-park, .obase .k-bus { fill: var(--asph); } .obase .k-skate { fill: #bfd7ea; }
+.obase .k-court_p { fill: #3f74d8; stroke: #fff; stroke-width: 0.6; } .obase .k-court_b { fill: #f0883a; stroke: #fff; stroke-width: 0.6; }
+.obase .k-fence { fill: none; stroke: var(--bld2); stroke-width: 1.1; stroke-dasharray: 3 2; }
+.obase .k-track { fill: var(--foodtint); fill-opacity: 0.55; stroke: var(--bld); stroke-width: 0.8; }
+.obase .bstroke { stroke: rgb(0 0 0 / 0.18); stroke-width: 0.35; }
+.obase .shadow { fill: rgb(0 0 0 / 0.16); }
+.obase .t-sh { fill: var(--treesh); } .obase .t-1 { fill: var(--tree1); } .obase .t-2 { fill: var(--tree2); }
+.obase .heli { fill: var(--asph); stroke: var(--edge); stroke-width: 2; }
+.obase .heli-h { font: 800 20px var(--sign); fill: var(--plum); text-anchor: middle; }
+/* captions, building names and stage letters keep their screen size: --ps is plan metres per pixel, set on the svg */
+.obase .ps { transform: scale(var(--ps, 1)); }
+.obase .lab { font: 650 19px/1 var(--text); letter-spacing: 0.07em; fill: var(--label); text-anchor: middle; paint-order: stroke; stroke: var(--wall); stroke-width: 3px; stroke-linejoin: round; }
+.obase .lab.s { font-size: 12px; letter-spacing: 0.05em; }
+.obase .lab.t { font-size: 9px; letter-spacing: 0.01em; font-weight: 600; stroke-width: 2.4px; }
+.obase .l2 { display: none; }
+.omap svg.lod2 .obase .l2 { display: inline; }
+.obase .badge { fill: var(--plum); stroke: #fff; stroke-width: 1.4; }
+.obase .badgetx { font: 800 12px var(--sign); fill: #fff; text-anchor: middle; }
+/* the twin's zones over the drawing: a hairline, the layer's tint, nothing else */
+.omap svg.has-base .ozone { stroke: rgb(255 255 255 / 0.35); stroke-dasharray: 4 3; }
+.omap svg.has-base .ozone:hover, .omap svg.has-base .ozone.hov { stroke: var(--ink); stroke-dasharray: none; }
+.omap svg.has-base .ozone.sel { stroke: var(--accent); stroke-dasharray: none; }
+.o3d-badge { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #5b2250; border: 1.5px solid #fff; color: #fff; font: 800 13px var(--sign); }
