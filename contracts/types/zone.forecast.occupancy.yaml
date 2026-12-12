@@ -18,6 +18,10 @@ payload:
   p90:
     type: number
     min: 0
+  density:
+    type: number
+    min: 0
+    description: oameni pe m² de suprafață utilă (opțional)
 display:
   layer: heatmap
   value: people
