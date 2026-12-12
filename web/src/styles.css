@@ -558,3 +558,7 @@ textarea.input { resize: vertical; line-height: 1.45; }
 .report th, .report td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
 .report th { color: var(--ink-2); font-weight: 700; }
 .report td:not(:first-child) { font-variant-numeric: tabular-nums; }
+.zone-row { display: flex; gap: 8px; align-items: stretch; }
+.zone-row .select-input { flex: 1; min-width: 0; }
+.zone-row .btn { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.minimap-hint.picking { background: var(--accent, #2f7d4f); color: #fff; }
