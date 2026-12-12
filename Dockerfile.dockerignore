@@ -1,0 +1,23 @@
+# For the root Dockerfile (the ticket app) only: Docker reads <Dockerfile>.dockerignore first, so the
+# twin keeps the repo-wide .dockerignore. Only what this image needs: app/, requirements.txt and web/.
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+data
+**/node_modules
+graphify-out
+frontend
+tests
+web/explore
+*.md
+!README.md
+Dockerfile
+docker-compose.yml
+.dockerignore
+Dockerfile.dockerignore

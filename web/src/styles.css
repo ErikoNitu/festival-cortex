@@ -486,3 +486,8 @@ textarea.input { resize: vertical; line-height: 1.45; }
 @media (max-width: 760px) {
   .views { margin-top: 10px; }
 }
+
+/* Octa: the volunteer's acknowledgement and staff id */
+.who-name .ack, .assignee .ack { display: block; color: var(--ink-2); font-size: 12.5px; font-weight: 550; }
+.assignee .ack { display: inline; }
+.staff-id { display: block; color: var(--ink-3); font-size: 12.5px; font-variant-numeric: tabular-nums; }

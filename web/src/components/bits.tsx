@@ -88,7 +88,9 @@ export function useNow(every = 30_000) {
 }
 
 /** The ticket's code, Linear-style: the queue's key small, the number big (GEN-12). */
-export function Code({ t, className = 'nr' }: { t: { key: string; number: number }; className?: string }) {
+export function Code({ t, className = 'nr' }: { t: { key: string | null; number: number | null; id?: number }; className?: string }) {
+  // Tolerant reader: a ticket without a code (an old row, a queue without a key) still shows, as #id.
+  if (!t.key || t.number == null) return <span className={`${className} num`}>#{t.id ?? t.number ?? '?'}</span>
   const prefix = t.key.slice(0, t.key.length - String(t.number).length)
   return (
     <span className={`${className} num`} aria-label={t.key}>

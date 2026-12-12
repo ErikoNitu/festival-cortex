@@ -1,0 +1,21 @@
+# The ticket app on port 6767.
+#   cp .env.example .env      # then set INTAKE_TOKEN, PUBLIC_URL and an AI key (see README.md)
+#   docker compose up -d --build
+#   docker compose exec tickets python -m app.cli create-manager email@exemplu.ro "Nume Prenume"
+services:
+  tickets:
+    build: .
+    image: festival-cortex-tickets
+    container_name: tickets
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Inside the container the database lives in the volume, whatever .env says.
+      DB_PATH: /data/tickets.db
+    ports:
+      - "6767:6767"
+    volumes:
+      - tickets-data:/data
+
+volumes:
+  tickets-data:

@@ -35,6 +35,12 @@ export interface Ticket {
   created_by_name: string | null
   created_at: string
   updated_at: string
+  /** Octa ids (app/octa.py): the ticket is this incident, the assignment this task. */
+  incident_id?: string | null
+  task_id?: string | null
+  /** The volunteer accepted the task (task.acknowledged from the twin), with an ETA in minutes. */
+  ack_at?: string | null
+  ack_eta_min?: number | null
 }
 
 /** A volunteer: gets tickets, has no account. */
@@ -42,6 +48,8 @@ export interface Member {
   id: number
   name: string
   whatsapp_jid: string | null
+  /** staff:<slug>, the id Octa knows the volunteer by (data/people/staff.yaml). */
+  staff_id?: string | null
   /** SQLite returns 0/1. */
   active: number | boolean
   open_tickets: number
