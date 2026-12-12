@@ -146,7 +146,8 @@ def test_pipeline_fast_and_complete(calib, world):
         assert dt.date(2026, 12, 12) <= dt.date.fromisoformat(r["order_by"]) < ED.fest_start
         assert r["cost_late_eur"] > r["cost_at_order_by_eur"] > 0
     f = recs["item:fences"]
-    assert 150 <= f["quantity"] <= 450
+    # the official map's main-stage field (~14.5k m2) is far smaller than the old traced lawn, so more overflow barrier
+    assert 150 <= f["quantity"] <= 700
     assert dt.date(2027, 4, 1) <= dt.date.fromisoformat(f["order_by"]) <= dt.date(2027, 5, 15)
 
 

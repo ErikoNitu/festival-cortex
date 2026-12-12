@@ -131,7 +131,8 @@ def test_twin_occupancy_through_derived_chain(reg, artifacts):
     assert cap.events[-1]["type"] == "scenario.completed"
     assert summary["occupancy_source"] == "twin"
     fences = next(p for p in summary["procurement"] if p["item"] == "item:fences")
-    assert 150 <= fences["quantity"] <= 500
+    # official map: the main-stage field is ~14.5k m2, so a full Saturday overflows it and needs ~1 km of barrier
+    assert 150 <= fences["quantity"] <= 1500
 
 
 def test_http_api(monkeypatch, artifacts):
