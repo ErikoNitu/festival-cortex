@@ -66,7 +66,7 @@
   const W = await loadWorld()
   const { P, map } = W
   // official map vector model (local, gitignored); falls back to the procedural drawing when missing
-  const off = await fetch('./local/nibiru-official.geojson').then((r) => r.json()).catch(() => null)
+  const off = await fetch('/twin/map/basemap').then((r) => r.json()).catch(() => null)
   const OF = { surf: [], bld: [], prop: [] }
   for (const f of off?.features || []) {
     const p = f.properties || {}, g = f.geometry
