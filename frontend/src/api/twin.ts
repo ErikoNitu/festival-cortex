@@ -15,6 +15,8 @@ export const WHATSAPP_STAFF: { id: string; name: string; role: string }[] = [
   { id: 'staff:ruxandra-vlad', name: 'Ruxandra Vlad', role: 'coordonator' },
   { id: 'staff:carina-niculescu-3', name: 'Carina Niculescu', role: 'transport' },
   { id: 'staff:sinziana-ciobanu', name: 'Sînziana Ciobanu', role: 'artist-relations' },
+  { id: 'staff:ana-pop', name: 'Ana Pop', role: 'medic' },
+  { id: 'staff:stefan-albu', name: 'Stefan Albu', role: 'paza' },
 ]
 
 /** staff.yaml role -> the console's department (the seed's ids). */
