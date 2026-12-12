@@ -25,6 +25,9 @@ class Zone:
     lon: float
     lat: float
     neighbors: dict[str, float] = field(default_factory=dict)  # zone id -> metres
+    parent: str | None = None  # e.g. golden-circle -> main-stage (front pit of the same stage)
+    density_limit: float | None = None  # people / m2 (twin map v2)
+    usable_m2: float | None = None
 
 
 @dataclass
@@ -132,20 +135,35 @@ def _from_geojson(gj: dict) -> tuple[dict[str, Zone], dict[str, Sponsor]]:
         if fid.startswith("sponsor:") or props.get("kind") == "sponsor" and not fid.startswith(
             "zone:"
         ):
-            sponsors[fid] = Sponsor(fid, str(props.get("name", fid)), lon, lat,
-                                    list(props.get("zones") or props.get("adjacent") or []))
+            zs = list(props.get("zones") or props.get("adjacent") or [])
+            if props.get("zone") and props["zone"] not in zs:
+                zs.insert(0, str(props["zone"]))
+            if "centroid" in props and not (lon or lat):
+                lon, lat = map(float, props["centroid"])
+            sponsors[fid] = Sponsor(fid, str(props.get("name", fid)), lon, lat, zs)
         elif fid.startswith("zone:"):
+            if "centroid" in props:
+                lon, lat = map(float, props["centroid"])
+            dl = props.get("density_limit")
             zones[fid] = Zone(fid, str(props.get("kind", "path")), str(props.get("name", fid)),
-                              int(props.get("capacity") or 1000), lon, lat)
+                              int(props.get("capacity") or 1000), lon, lat,
+                              parent=props.get("parent"),
+                              density_limit=float(dl) if dl is not None else None,
+                              usable_m2=props.get("usable_m2"))
     # adjacency: tolerate a few plausible encodings
     edges = gj.get("adjacency") or gj.get("edges") or []
     for e in edges:
         try:
             a, b = e.get("from") or e.get("a"), e.get("to") or e.get("b")
-            d = float(e.get("distance_m") or e.get("distance") or 0) or None
+            d = float(e.get("distance_m") or e.get("distance") or e.get("m") or 0) or None
         except AttributeError:
             a, b, *rest = e
             d = float(rest[0]) if rest else None
+        if a in sponsors and b in zones or b in sponsors and a in zones:
+            sid, zid = (a, b) if a in sponsors else (b, a)
+            if (d or 0) <= 60 and zid not in sponsors[sid].zones and len(sponsors[sid].zones) < 3:
+                sponsors[sid].zones.append(zid)
+            continue
         if a in zones and b in zones:
             d = d or _haversine_m((zones[a].lon, zones[a].lat), (zones[b].lon, zones[b].lat))
             zones[a].neighbors[b] = d
@@ -168,7 +186,42 @@ def _from_geojson(gj: dict) -> tuple[dict[str, Zone], dict[str, Sponsor]]:
     return zones, sponsors
 
 
+_MAP_CACHE: dict = {}
+# stage-front pits (kind stage with a parent stage) share the parent's lineup
+STAGE_ALIAS: dict[str, str] = {}
+
+
+def load_assets() -> list[dict]:
+    """Properties of the twin's `asset:*` features (fences, toilets, generators ...). [] if none."""
+    if not MAP_PATH.exists():
+        return []
+    try:
+        gj = json.loads(MAP_PATH.read_text())
+    except Exception:
+        return []
+    return [dict(f.get("properties") or {}) for f in gj.get("features", [])
+            if str((f.get("properties") or {}).get("id", "")).startswith("asset:")]
+
+
 def load_map() -> tuple[dict[str, Zone], dict[str, Sponsor]]:
+    """Zones and sponsors (cached copy semantics: callers must not mutate)."""
+    key = (MAP_PATH.exists() and MAP_PATH.stat().st_mtime)
+    if _MAP_CACHE.get("key") != key:
+        _MAP_CACHE["key"] = key
+        _MAP_CACHE["val"] = _load_map()
+        STAGE_ALIAS.clear()
+        for z in _MAP_CACHE["val"][0].values():
+            if z.parent and z.parent in _MAP_CACHE["val"][0]:
+                STAGE_ALIAS[z.id] = z.parent
+    return _MAP_CACHE["val"]
+
+
+def stage_ids(zones: dict[str, Zone]) -> list[str]:
+    """Stages with their own lineup (kind stage, no parent)."""
+    return [z.id for z in zones.values() if z.kind == "stage" and not z.parent]
+
+
+def _load_map() -> tuple[dict[str, Zone], dict[str, Sponsor]]:
     """Zones and sponsors from the twin's GeoJSON, or the fallback map."""
     if MAP_PATH.exists():
         try:
@@ -205,77 +258,132 @@ def _night_order(h: int) -> int:
     return h if h >= 6 else h + 24
 
 
-def generate_lineup(year: int) -> list[Slot]:
-    """Deterministic synthetic lineup for an edition. 5 days x 3 stages.
-
-    Main stage: 4 slots/day (18,20,22,00), headliner at 22 (Saturday strongest).
-    Second stage: 4 slots (17,19,21,23). Third: 3 slots (19,21,23).
-    """
-    rng = np.random.default_rng(SEED * 31 + year)
-    slots: list[Slot] = []
+def _synthetic_template() -> list[Slot]:
+    """Old 3-stage template (only used when the twin's lineup.yaml is absent)."""
     plan = {
         "zone:main-stage": [(18, 20), (20, 22), (22, 0), (0, 2)],
         "zone:second-stage": [(17, 19), (19, 21), (21, 23), (23, 1)],
         "zone:third-stage": [(19, 21), (21, 23), (23, 1)],
     }
-    day_boost = [0.0, -0.03, 0.02, 0.08, -0.02]  # Saturday gets the biggest headliner
-    n = 0
+    out = []
     for d in range(5):
         for stage, times in plan.items():
             for i, (s, e) in enumerate(times):
                 head = stage == "zone:main-stage" and s == 22
-                if head:
-                    pop = 0.85 + day_boost[d] + rng.uniform(-0.03, 0.05)
-                elif stage == "zone:main-stage":
-                    pop = 0.45 + 0.1 * i + rng.uniform(-0.1, 0.1)
-                elif stage == "zone:second-stage":
-                    pop = 0.3 + 0.08 * i + rng.uniform(-0.1, 0.1)
+                base = {"zone:main-stage": 0.45 + 0.1 * i, "zone:second-stage": 0.3 + 0.08 * i,
+                        "zone:third-stage": 0.2 + 0.07 * i}[stage]
+                out.append(Slot("tba", 0.85 if head else base, d, stage, s, e, head))
+    return out
+
+
+def _to_dt(v):
+    import datetime as _dt
+
+    if v is None:
+        return None
+    if isinstance(v, _dt.datetime):
+        return v if v.tzinfo else v.replace(tzinfo=_dt.timezone.utc)
+    sv = str(v)
+    if "T" in sv or len(sv) > 10:
+        t = _dt.datetime.fromisoformat(sv.replace("Z", "+00:00"))
+        return t if t.tzinfo else t.replace(tzinfo=_dt.timezone.utc)
+    return None
+
+
+def _parse_twin_lineup() -> list[Slot]:
+    """data/scenarios/lineup.yaml (owner: twin). Accepts UTC ISO start/end (current format) or
+    local "HH:MM" / hour ints with a day (date or wed..sun). [] if absent/unreadable."""
+    if not LINEUP_PATH.exists():
+        return []
+    import datetime as _dt
+
+    import yaml
+
+    from .config import EDITIONS, LOCAL_TZ
+
+    fest_start = EDITIONS[2027].fest_start
+    try:
+        raw = yaml.safe_load(LINEUP_PATH.read_text())
+    except Exception:
+        return []
+    items = (raw.get("slots") or raw.get("lineup") or []) if isinstance(raw, dict) else raw
+    out: list[Slot] = []
+    for it in items or []:
+        try:
+            stage = str(it.get("stage", "zone:main-stage"))
+            if not stage.startswith("zone:"):
+                stage = f"zone:{stage}"
+            pop = float(it.get("popularity", it.get("score", 0.5)))
+            st, en = _to_dt(it.get("start")), _to_dt(it.get("end"))
+            if st is not None:
+                ls = st.astimezone(LOCAL_TZ)
+                night = ls.date() if ls.hour >= 6 else ls.date() - _dt.timedelta(days=1)
+                day = (night - fest_start).days
+                start_h = ls.hour
+                if en is not None:
+                    le = en.astimezone(LOCAL_TZ)
+                    end_h = (le.hour + (1 if le.minute >= 30 else 0)) % 24
                 else:
-                    pop = 0.2 + 0.07 * i + rng.uniform(-0.08, 0.08)
-                n += 1
-                slots.append(Slot(f"artist-{year}-{n:02d}", float(np.clip(pop, 0.05, 1.0)), d,
-                                  stage, s, e, head))
-    return slots
+                    end_h = (start_h + 2) % 24
+            else:
+                day = it.get("day_index", it.get("day"))
+                if isinstance(day, (_dt.date,)) or (isinstance(day, str) and day[:1].isdigit()):
+                    day = (_dt.date.fromisoformat(str(day)[:10]) - fest_start).days
+                elif isinstance(day, str):
+                    day = {"wed": 0, "thu": 1, "fri": 2, "sat": 3, "sun": 4}[day[:3].lower()]
+                start_h = int(str(it.get("start_hour", it.get("start", 20))).split(":")[0])
+                end_h = int(str(it.get("end_hour", it.get("end", start_h + 2))).split(":")[0]) % 24
+            if not 0 <= int(day) < 5:
+                continue
+            if end_h == start_h:
+                end_h = (start_h + 1) % 24
+            out.append(Slot(str(it.get("artist", it.get("name", "tba"))), pop, int(day), stage,
+                            start_h, end_h, bool(it.get("headliner", False))))
+        except Exception:
+            continue
+    # headliner = the most popular main-stage act of each night unless the file says otherwise
+    if out and not any(s.headliner for s in out):
+        main = next((s.stage for s in out if s.stage == "zone:main-stage"), out[0].stage)
+        for d in range(5):
+            day_slots = [s for s in out if s.day_index == d and s.stage == main]
+            if day_slots:
+                max(day_slots, key=lambda s: s.popularity).headliner = True
+    return out
+
+
+def _template() -> list[Slot]:
+    return _parse_twin_lineup() or _synthetic_template()
+
+
+def generate_lineup(year: int) -> list[Slot]:
+    """Deterministic lineup for a past edition: same slot structure as the 2027 lineup (twin's
+    lineup.yaml when present), popularity re-drawn per edition. Headliners stay headliners."""
+    if year == 2027:
+        return load_lineup_2027()
+    rng = np.random.default_rng(SEED * 31 + year)
+    out = []
+    for n, s in enumerate(_template(), start=1):
+        jitter = rng.uniform(-0.05, 0.05) if s.headliner else rng.uniform(-0.12, 0.12)
+        out.append(Slot(f"artist-{year}-{n:03d}", float(np.clip(s.popularity + jitter, 0.05, 1.0)),
+                        s.day_index, s.stage, s.start_hour, s.end_hour, s.headliner))
+    return out
 
 
 def load_lineup_2027() -> list[Slot]:
     """Lineup for the current edition: the twin's lineup.yaml if present, else synthetic."""
-    if LINEUP_PATH.exists():
-        try:
-            import yaml
-
-            raw = yaml.safe_load(LINEUP_PATH.read_text())
-            items = raw.get("slots") or raw.get("lineup") or raw if isinstance(raw, dict) else raw
-            out = []
-            for it in items or []:
-                day = it.get("day_index", it.get("day"))
-                if isinstance(day, str):
-                    day = {"wed": 0, "thu": 1, "fri": 2, "sat": 3, "sun": 4}.get(
-                        day[:3].lower(), None)
-                    if day is None:
-                        import datetime as _dt
-                        from .config import EDITIONS
-                        day = (_dt.date.fromisoformat(str(it.get("day"))[:10])
-                               - EDITIONS[2027].fest_start).days
-                start = it.get("start_hour", it.get("start"))
-                end = it.get("end_hour", it.get("end"))
-                start = int(str(start).split(":")[0]) if start is not None else 20
-                end = int(str(end).split(":")[0]) if end is not None else (start + 2) % 24
-                stage = str(it.get("stage", "zone:main-stage"))
-                if not stage.startswith("zone:"):
-                    stage = f"zone:{stage}"
-                pop = float(it.get("popularity", it.get("score", 0.5)))
-                out.append(Slot(str(it.get("artist", it.get("name", "tba"))), pop, int(day),
-                                stage, start, end, bool(it.get("headliner", pop >= 0.8))))
-            if out:
-                return out
-        except Exception:
-            pass
-    return generate_lineup(2027)
+    slots = _parse_twin_lineup()
+    if slots:
+        return slots
+    rng = np.random.default_rng(SEED * 31 + 2027)
+    return [Slot(f"artist-2027-{n:03d}", float(np.clip(s.popularity + rng.uniform(-0.1, 0.1),
+                                                          0.05, 1.0)),
+                 s.day_index, s.stage, s.start_hour, s.end_hour, s.headliner)
+            for n, s in enumerate(_synthetic_template(), start=1)]
 
 
 def concert_at(lineup: list[Slot], day_index: int, hour: int, stage: str) -> Slot | None:
     """Slot playing on `stage` at local `hour` of festival night `day_index`."""
+    stage = STAGE_ALIAS.get(stage, stage)
     ho = _night_order(hour)
     for s in lineup:
         if s.day_index == day_index and s.stage == stage:

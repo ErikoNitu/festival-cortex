@@ -14,7 +14,7 @@ import pandas as pd
 
 from .config import EDITIONS, HISTORY_DIR, HISTORY_YEARS, ITEMS, SEED, iso_utc, local_hour_to_utc
 from .derived import procurement as proc
-from .mapdata import concert_at, generate_lineup, load_map
+from .mapdata import STAGE_ALIAS, concert_at, generate_lineup, load_map
 
 NIGHT_ORDER = list(range(6, 24)) + list(range(0, 6))  # hours of one festival night, in order
 
@@ -22,22 +22,31 @@ NIGHT_ORDER = list(range(6, 24)) + list(range(0, 6))  # hours of one festival ni
 PRESENCE = {6: .01, 7: .01, 8: .01, 9: .01, 10: .015, 11: .02, 12: .04, 13: .07, 14: .11,
             15: .16, 16: .24, 17: .34, 18: .46, 19: .59, 20: .73, 21: .86, 22: .95, 23: .96,
             0: .86, 1: .62, 2: .40, 3: .22, 4: .10, 5: .04}
-CAMPING_SHARE = 0.22  # share of attendance sleeping in the camping
 
 # ---- ground truth used by the generator (calibration must recover these) ----
-STAGE_PULL = 3.0          # softmax temperature on act popularity (tuned: Saturday headliner ~120-125% of main-stage capacity)
-STAGE_IDLE_W = 0.25
-OTHER_W = {"food": 1.0, "bar": 0.9, "path": 1.8, "backstage": 0.06, "medical": 0.03}
-GATE_FLOW_W = 6.0         # gate weight per unit of |dPresence|
+# Allocation: each zone attracts people in proportion to capacity x attraction(kind, hour).
+STAGE_PULL = 4.5          # attraction of a stage = exp(STAGE_PULL * (popularity - 1)) when playing
+STAGE_IDLE_W = 0.02       # attraction of a stage between acts
+PIT_BOOST = 1.10          # stage-front pit (golden circle) fills faster than its parent lawn
+OTHER_W = {"food": 0.38, "bar": 0.35, "path": 0.10, "plaza": 0.12, "leisure": 0.35,
+           "beach": 0.30, "vip": 0.60, "backstage": 0.10, "medical": 0.04, "parking": 0.02,
+           "sponsor": 0.30}
+GATE_FLOW_W = 0.36        # gate / transport attraction per unit of |dPresence| (x10)
 MEAL = {12: 1.3, 13: 1.6, 14: 1.4, 15: 1.0, 16: 0.9, 17: 1.1, 18: 1.5, 19: 1.8, 20: 1.6,
         21: 1.2, 22: 0.9, 23: 0.8, 0: 0.9, 1: 1.0, 2: 0.8, 3: 0.6}
+DAYTIME = {h: (1.6 if 12 <= h <= 19 else 0.5) for h in range(24)}  # beach / leisure
 
 POWER_BASE = {"stage": 110, "gate": 15, "food": 70, "bar": 55, "camping": 45, "backstage": 60,
-              "medical": 12, "path": 6}
+              "medical": 12, "path": 6, "vip": 40, "leisure": 60, "plaza": 20, "beach": 10,
+              "parking": 8, "transport": 12}
 POWER_PER_PERSON = {"stage": 0.012, "gate": 0.006, "food": 0.05, "bar": 0.04, "camping": 0.02,
-                    "backstage": 0.12, "medical": 0.06, "path": 0.002}
-POWER_NIGHT_LIGHT = {"path": 25, "camping": 20, "gate": 10, "stage": 40}
-CONCERT_KW = {"zone:main-stage": 950, "zone:second-stage": 420, "zone:third-stage": 210}
+                    "backstage": 0.12, "medical": 0.06, "path": 0.002, "vip": 0.08,
+                    "leisure": 0.03, "plaza": 0.004, "beach": 0.002, "transport": 0.004}
+POWER_NIGHT_LIGHT = {"path": 25, "camping": 20, "gate": 10, "stage": 40, "plaza": 15,
+                     "parking": 15, "beach": 10, "transport": 10}
+# concert kW = stage structure PA power (twin assets) or a default, x (0.6 + 0.4 * popularity)
+CONCERT_KW = {"zone:main-stage": 950, "zone:arena": 480, "zone:essence-stage": 420,
+              "zone:hype-stage": 560, "zone:beach-stage": 260}
 
 FOOD_RATE = {"food": 0.55, "bar": 0.75}  # portions per person-hour at MEAL == 1, 25C
 FOOD_TEMP_COEF = 0.025                    # +2.5% per degree above 25C
@@ -58,33 +67,38 @@ def _rng(seed: int, *keys: int) -> np.random.Generator:
     return np.random.default_rng([seed, *keys])
 
 
+def _attraction(z, h: int, p: float, prev_p: float, day_index: int, lineup) -> float:
+    k = z.kind
+    if k == "stage":
+        s = concert_at(lineup, day_index, h, z.id)
+        a = math.exp(STAGE_PULL * (s.popularity - 1.0)) if s else STAGE_IDLE_W
+        return a * (PIT_BOOST if z.parent else 1.0)
+    if k in ("gate", "transport"):
+        return 0.01 + GATE_FLOW_W * 10 * abs(p - prev_p)
+    if k == "food":
+        return OTHER_W["food"] * MEAL.get(h, 0.5)
+    if k == "bar":
+        return OTHER_W["bar"] * (1.4 if _is_night(h) else 0.7)
+    if k in ("beach", "leisure"):
+        return OTHER_W[k] * DAYTIME[h]
+    return OTHER_W.get(k, 0.1)
+
+
 def simulate_occupancy(people: float, day_index: int, lineup, zones, rng=None) -> dict:
-    """{hour: {zone: people}} for one festival day. rng=None -> noiseless expectation."""
+    """{hour: {zone: people}} for one festival day. rng=None -> noiseless expectation.
+    People on site are shared between zones in proportion to capacity x attraction."""
     out = {}
     prev_p = PRESENCE[5]
     for h in NIGHT_ORDER:
         p = PRESENCE[h]
         on_site = people * p
-        w = {}
-        for zid, z in zones.items():
-            k = z.kind
-            if k == "stage":
-                s = concert_at(lineup, day_index, h, zid)
-                w[zid] = math.exp(STAGE_PULL * s.popularity) if s else STAGE_IDLE_W
-            elif k == "gate":
-                w[zid] = 0.05 + GATE_FLOW_W * abs(p - prev_p) * (z.capacity / 3000)
-            elif k in ("food", "bar"):
-                w[zid] = OTHER_W[k] * (MEAL.get(h, 0.5) if k == "food" else
-                                       (1.4 if _is_night(h) else 0.7))
-            elif k == "camping":
-                continue
-            else:
-                w[zid] = OTHER_W.get(k, 0.2)
-        tot = sum(w.values())
+        w = {zid: z.capacity * _attraction(z, h, p, prev_p, day_index, lineup)
+             for zid, z in zones.items() if z.kind != "camping"}
+        tot = sum(w.values()) or 1.0
         row = {zid: on_site * wi / tot for zid, wi in w.items()}
         for zid, z in zones.items():
             if z.kind == "camping":
-                row[zid] = people * CAMPING_SHARE * (1 - 0.75 * p)
+                row[zid] = z.capacity * (0.95 - 0.7 * p)
         if rng is not None:
             row = {zid: v * float(rng.lognormal(0, 0.05)) for zid, v in row.items()}
         out[h] = row
@@ -128,8 +142,8 @@ def generate_onsite(attendance_daily: pd.DataFrame, seed: int = SEED, out_dir=HI
                 hour_kw = 0.0
                 for zid, z in zones.items():
                     ppl = occ[h][zid]
-                    occ_rows.append({**common, "zone": zid, "people": int(round(ppl)),
-                                     "capacity": z.capacity})
+                    occ_rows.append({**common, "hour_utc": int(t_iso[11:13]), "zone": zid,
+                                     "people": int(round(ppl)), "capacity": z.capacity})
                     peak_zone[zid] = max(peak_zone.get(zid, 0.0), ppl)
                     # power
                     k = z.kind
@@ -138,7 +152,8 @@ def generate_onsite(attendance_daily: pd.DataFrame, seed: int = SEED, out_dir=HI
                         kw += POWER_NIGHT_LIGHT.get(k, 0)
                     s = concert_at(lineup, d, h, zid) if k == "stage" else None
                     if s:
-                        kw += CONCERT_KW.get(zid, 200) * (0.6 + 0.4 * s.popularity)
+                        kw += CONCERT_KW.get(STAGE_ALIAS.get(zid, zid), 200) * (
+                            0.15 if zid in STAGE_ALIAS else 1.0) * (0.6 + 0.4 * s.popularity)
                     kw *= float(rng.lognormal(0, 0.04))
                     hour_kw += kw
                     pw_rows.append({**common, "zone": zid, "kw": round(kw, 1)})
@@ -197,14 +212,21 @@ def _procurement_history(peaks: dict, zones, seed: int) -> list[dict]:
     for year in HISTORY_YEARS:
         ed = EDITIONS[year]
         pk = peaks[year]
-        need = proc.needs(pk["zone"], caps, kinds, pk["attendance"], pk["kw"])
+        need = proc.needs(pk["zone"], caps, kinds, pk["attendance"], pk["kw"],
+                          proc.planned_layout()["fences_by_zone"])
         rng = _rng(seed, year, 99)
         infl = (1 + ATTENDANCE_INFLATION) ** (year - 2027)
         for item in ITEMS:
             rule = proc.ITEM_RULES[item]
             actual = proc._round_up(need[item], rule["round_to"])
             plan_base = prev_need[item] if prev_need else need[item] * 0.85
-            under = rng.uniform(0.45, 0.65) if item == "item:fences" else rng.uniform(0.85, 1.0)
+            if item == "item:fences":
+                under = rng.uniform(0.45, 0.65)
+            elif proc.LATE_COSTS.get(item, {}).get("category") == "consumabile":
+                # consumables are planned by gut feeling and topped up in the last days
+                under = rng.uniform(0.55, 0.80)
+            else:
+                under = rng.uniform(0.85, 1.0)
             planned = proc._round_up(plan_base * under, rule["round_to"])
             days_before = int(rng.integers(95, 150))
             mult = float(proc.price_multiplier(days_before, rule["flat_days"],
@@ -232,10 +254,10 @@ def _procurement_history(peaks: dict, zones, seed: int) -> list[dict]:
 def fake_attendance(seed: int = SEED) -> pd.DataFrame:
     """Stand-in for fork A's attendance_daily.csv (development / tests only)."""
     rows = []
-    shape = [0.66, 0.72, 0.82, 1.0, 0.79]  # matches synth_sales scale (Saturday ~50-62k)
+    shape = [0.66, 0.72, 0.82, 1.0, 0.79]  # matches synth_sales scale (Saturday ~120-150k)
     for year in HISTORY_YEARS:
         rng = _rng(seed, year, 7)
-        sat = 50300 * (1 + 0.055 * (year - 2023)) * rng.uniform(0.95, 1.05)
+        sat = 121000 * (1 + 0.055 * (year - 2023)) * rng.uniform(0.95, 1.05)
         for d in range(5):
             ppl = int(sat * shape[d] * rng.uniform(0.97, 1.03))
             pas, vip = int(ppl * 0.5), int(ppl * 0.035)

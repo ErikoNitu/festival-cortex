@@ -11,45 +11,45 @@
     "curve": [
       {
         "date": "2026-10-05",
-        "sold": 1800,
-        "p10": 1800,
-        "p90": 1800,
+        "sold": 4095,
+        "p10": 4095,
+        "p90": 4095,
         "observed": true
       },
       {
         "date": "2026-12-12",
-        "sold": 21400,
-        "p10": 21400,
-        "p90": 21400,
+        "sold": 74849,
+        "p10": 74849,
+        "p90": 74849,
         "observed": true
       },
       {
         "date": "2027-03-31",
-        "sold": 52000,
-        "p10": 45800,
-        "p90": 58900,
+        "sold": 201667,
+        "p10": 194173,
+        "p90": 209361,
         "observed": false
       },
       {
         "date": "2027-07-06",
-        "sold": 98500,
-        "p10": 86200,
-        "p90": 111000,
+        "sold": 262117,
+        "p10": 245694,
+        "p90": 279027,
         "observed": false
       }
     ],
-    "revenue_eur": 9850000,
-    "revenue_p10_eur": 8620000,
-    "revenue_p90_eur": 11100000,
-    "tickets_total": 98500,
+    "revenue_eur": 22626248,
+    "revenue_p10_eur": 20949805,
+    "revenue_p90_eur": 24243751,
+    "tickets_total": 262117,
     "by_type": {
-      "pass": 26000,
-      "vip": 1900,
-      "day-wed": 7900,
-      "day-thu": 10800,
-      "day-fri": 16800,
-      "day-sat": 23900,
-      "day-sun": 11200
+      "pass": 101865,
+      "vip": 5966,
+      "day-wed": 15825,
+      "day-thu": 20369,
+      "day-fri": 32014,
+      "day-sat": 54344,
+      "day-sun": 31777
     },
     "observed_until": "2026-12-12"
   }

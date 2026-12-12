@@ -43,6 +43,18 @@ jobs:
       - run: pip install -e contracts/py -e 'twin[dev]'
       - run: python -m pytest -q twin contracts/py
 
+  models:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: models
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --python 3.12
+      - run: OCTA_PUBLISH=0 uv run python -m octa_models.seed --quick --no-publish
+      - run: OCTA_PUBLISH=0 OCTA_SUBSCRIBE=0 uv run pytest -q
+
   deploy-script:
     runs-on: ubuntu-latest
     steps:

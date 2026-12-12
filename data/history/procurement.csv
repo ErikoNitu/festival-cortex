@@ -1,39 +1,89 @@
 edition,item,ordered_date,quantity,unit,unit_price_eur,total_eur,emergency
-2023,item:fences,2023-03-11,90.0,m,20.32,1828.57,False
-2023,item:fences,2023-07-03,70.0,m,47.71,3339.91,True
-2023,item:toilets,2023-03-09,385.0,buc,70.09,26985.31,False
-2023,item:toilets,2023-07-02,120.0,buc,135.47,16255.87,True
-2023,item:generators,2023-03-24,8.0,buc (500 kVA),2819.54,22556.35,False
-2023,item:generators,2023-06-29,2.0,buc (500 kVA),7031.86,14063.73,True
-2023,item:security-crews,2023-03-26,31.0,echipaje (4 agenți),1203.66,37313.35,False
-2023,item:security-crews,2023-06-29,12.0,echipaje (4 agenți),2473.78,29685.38,True
-2023,item:ambulances,2023-03-18,5.0,buc,2046.38,10231.89,False
-2023,item:ambulances,2023-07-03,2.0,buc,3852.72,7705.45,True
-2024,item:fences,2024-03-05,100.0,m,20.52,2052.08,False
-2024,item:fences,2024-06-28,100.0,m,48.01,4800.61,True
-2024,item:toilets,2024-02-29,460.0,buc,70.77,32552.24,False
-2024,item:toilets,2024-06-28,75.0,buc,152.47,11434.9,True
-2024,item:generators,2024-03-19,9.0,buc (500 kVA),2858.81,25729.28,False
-2024,item:generators,2024-07-01,1.0,buc (500 kVA),7243.95,7243.95,True
-2024,item:security-crews,2024-02-07,39.0,echipaje (4 agenți),1288.44,50249.01,False
-2024,item:security-crews,2024-06-30,6.0,echipaje (4 agenți),2372.95,14237.73,True
-2024,item:ambulances,2024-02-05,6.0,buc,2223.5,13340.98,False
-2024,item:ambulances,2024-06-30,1.0,buc,4382.39,4382.39,True
-2025,item:fences,2025-02-13,130.0,m,22.36,2906.73,False
-2025,item:fences,2025-07-04,70.0,m,46.28,3239.27,True
-2025,item:toilets,2025-02-20,495.0,buc,78.61,38911.65,False
-2025,item:toilets,2025-07-07,70.0,buc,150.73,10551.34,True
-2025,item:generators,2025-03-28,10.0,buc (500 kVA),2901.65,29016.46,False
-2025,item:security-crews,2025-03-04,39.0,echipaje (4 agenți),1362.72,53146.19,False
-2025,item:security-crews,2025-07-03,5.0,echipaje (4 agenți),2690.02,13450.09,True
-2025,item:ambulances,2025-02-15,6.0,buc,2217.07,13302.45,False
-2025,item:ambulances,2025-07-07,1.0,buc,4679.32,4679.32,True
-2026,item:fences,2026-03-14,130.0,m,22.48,2922.51,False
-2026,item:fences,2026-07-06,160.0,m,54.71,8753.4,True
-2026,item:toilets,2026-03-31,555.0,buc,85.56,47487.63,False
-2026,item:toilets,2026-07-04,40.0,buc,152.28,6091.02,True
-2026,item:generators,2026-03-18,9.0,buc (500 kVA),3408.2,30673.76,False
-2026,item:generators,2026-07-05,1.0,buc (500 kVA),7813.5,7813.5,True
-2026,item:security-crews,2026-04-01,43.0,echipaje (4 agenți),1445.33,62149.28,False
-2026,item:security-crews,2026-07-02,7.0,echipaje (4 agenți),2801.62,19611.35,True
-2026,item:ambulances,2026-03-02,7.0,buc,2227.67,15593.71,False
+2023,item:fences,2023-03-11,20.0,m,32.17,643.39,False
+2023,item:fences,2023-07-03,20.0,m,75.55,1510.91,True
+2023,item:toilets,2023-03-09,960.0,buc,70.09,67288.05,False
+2023,item:toilets,2023-07-02,295.0,buc,135.47,39962.34,True
+2023,item:generators,2023-03-24,16.0,buc (500 kVA),2819.54,45112.7,False
+2023,item:generators,2023-06-29,3.0,buc (500 kVA),7031.86,21095.59,True
+2023,item:security-crews,2023-03-26,91.0,echipaje (4 agenți),1203.66,109532.73,False
+2023,item:security-crews,2023-06-29,32.0,echipaje (4 agenți),2473.78,79161.02,True
+2023,item:ambulances,2023-03-18,11.0,buc,2046.38,22510.16,False
+2023,item:ambulances,2023-07-03,3.0,buc,3852.72,11558.17,True
+2023,item:power-cables,2023-02-22,9150.0,m,5.35,48969.85,False
+2023,item:power-cables,2023-06-30,10250.0,m,10.34,105997.82,True
+2023,item:extension-leads,2023-02-14,495.0,buc,18.64,9224.38,False
+2023,item:extension-leads,2023-06-30,265.0,buc,31.71,8401.86,True
+2023,item:fiber-optic,2023-03-25,5950.0,m,1.55,9235.23,False
+2023,item:fiber-optic,2023-06-30,5750.0,m,3.97,22852.5,True
+2023,item:signal-cables,2023-03-09,7150.0,m,1.27,9081.56,False
+2023,item:signal-cables,2023-07-01,6450.0,m,2.17,14021.49,True
+2023,item:cable-ties-plastic,2023-02-08,69500.0,buc,0.04,2728.75,False
+2023,item:cable-ties-plastic,2023-07-02,52000.0,buc,0.1,5154.64,True
+2023,item:cable-ties-metal,2023-02-20,6600.0,buc,0.38,2476.07,False
+2023,item:cable-ties-metal,2023-06-29,4100.0,buc,0.76,3131.39,True
+2024,item:fences,2024-03-05,30.0,m,32.49,974.74,False
+2024,item:fences,2024-06-28,130.0,m,76.01,9881.25,True
+2024,item:toilets,2024-02-29,1145.0,buc,70.77,81026.77,False
+2024,item:toilets,2024-06-28,200.0,buc,152.47,30493.06,True
+2024,item:generators,2024-03-19,18.0,buc (500 kVA),2858.81,51458.57,False
+2024,item:generators,2024-07-01,2.0,buc (500 kVA),7243.95,14487.91,True
+2024,item:security-crews,2024-02-07,113.0,echipaje (4 agenți),1288.44,145593.28,False
+2024,item:security-crews,2024-06-30,8.0,echipaje (4 agenți),2372.95,18983.63,True
+2024,item:ambulances,2024-02-05,13.0,buc,2223.5,28905.46,False
+2024,item:ambulances,2024-06-30,2.0,buc,4382.39,8764.78,True
+2024,item:power-cables,2024-02-24,14900.0,m,5.5,82013.16,False
+2024,item:power-cables,2024-07-01,4500.0,m,10.72,48262.01,True
+2024,item:extension-leads,2024-03-16,585.0,buc,19.39,11340.47,False
+2024,item:extension-leads,2024-06-27,175.0,buc,32.66,5715.31,True
+2024,item:fiber-optic,2024-02-25,9100.0,m,1.55,14138.96,False
+2024,item:fiber-optic,2024-06-29,2600.0,m,3.88,10081.33,True
+2024,item:signal-cables,2024-02-13,7900.0,m,1.36,10708.37,False
+2024,item:signal-cables,2024-06-28,5700.0,m,2.43,13867.69,True
+2024,item:cable-ties-plastic,2024-02-08,72000.0,buc,0.04,3119.88,False
+2024,item:cable-ties-plastic,2024-06-29,49500.0,buc,0.09,4689.52,True
+2024,item:cable-ties-metal,2024-02-20,6800.0,buc,0.4,2703.67,False
+2024,item:cable-ties-metal,2024-06-29,3900.0,buc,0.79,3080.34,True
+2025,item:fences,2025-02-13,100.0,m,35.4,3540.25,False
+2025,item:fences,2025-07-04,320.0,m,73.27,23446.17,True
+2025,item:toilets,2025-02-20,1245.0,buc,78.61,97868.7,False
+2025,item:toilets,2025-07-07,170.0,buc,150.73,25624.68,True
+2025,item:generators,2025-03-28,19.0,buc (500 kVA),2901.65,55131.28,False
+2025,item:generators,2025-07-05,1.0,buc (500 kVA),7524.37,7524.37,True
+2025,item:security-crews,2025-02-13,107.0,echipaje (4 agenți),1401.78,149990.27,False
+2025,item:security-crews,2025-07-03,28.0,echipaje (4 agenți),2762.89,77361.06,True
+2025,item:ambulances,2025-04-03,15.0,buc,2215.29,33229.35,False
+2025,item:ambulances,2025-07-04,1.0,buc,4295.18,4295.18,True
+2025,item:power-cables,2025-03-20,13250.0,m,5.72,75737.2,False
+2025,item:power-cables,2025-07-05,6150.0,m,11.37,69936.1,True
+2025,item:extension-leads,2025-02-21,465.0,buc,19.03,8847.56,False
+2025,item:extension-leads,2025-07-05,295.0,buc,34.13,10068.12,True
+2025,item:fiber-optic,2025-03-07,6450.0,m,1.61,10390.96,False
+2025,item:fiber-optic,2025-07-07,5250.0,m,4.43,23282.14,True
+2025,item:signal-cables,2025-02-13,7950.0,m,1.46,11585.52,False
+2025,item:signal-cables,2025-07-06,5650.0,m,2.57,14505.82,True
+2025,item:cable-ties-plastic,2025-02-18,79000.0,buc,0.05,3703.46,False
+2025,item:cable-ties-plastic,2025-07-05,42500.0,buc,0.1,4314.66,True
+2025,item:cable-ties-metal,2025-03-28,8400.0,buc,0.41,3416.71,False
+2025,item:cable-ties-metal,2025-07-07,2300.0,buc,0.8,1829.93,True
+2026,item:fences,2026-03-14,270.0,m,35.59,9610.56,False
+2026,item:fences,2026-07-06,110.0,m,86.62,9528.44,True
+2026,item:toilets,2026-03-31,1400.0,buc,85.56,119788.61,False
+2026,item:toilets,2026-07-04,95.0,buc,152.28,14466.17,True
+2026,item:generators,2026-03-18,17.0,buc (500 kVA),3408.2,57939.33,False
+2026,item:generators,2026-07-05,3.0,buc (500 kVA),7813.5,23440.49,True
+2026,item:security-crews,2026-04-01,131.0,echipaje (4 agenți),1445.33,189338.49,False
+2026,item:security-crews,2026-07-02,14.0,echipaje (4 agenți),2801.62,39222.7,True
+2026,item:ambulances,2026-03-02,14.0,buc,2227.67,31187.43,False
+2026,item:ambulances,2026-07-04,2.0,buc,4726.62,9453.23,True
+2026,item:power-cables,2026-02-11,12250.0,m,6.29,77099.52,False
+2026,item:power-cables,2026-07-03,7150.0,m,11.55,82597.63,True
+2026,item:extension-leads,2026-02-28,575.0,buc,21.02,12084.27,False
+2026,item:extension-leads,2026-07-06,185.0,buc,32.84,6075.42,True
+2026,item:fiber-optic,2026-03-24,7100.0,m,1.71,12128.78,False
+2026,item:fiber-optic,2026-07-04,4600.0,m,4.24,19507.89,True
+2026,item:signal-cables,2026-02-14,9950.0,m,1.47,14616.58,False
+2026,item:signal-cables,2026-07-02,3650.0,m,2.71,9899.81,True
+2026,item:cable-ties-plastic,2026-02-25,67000.0,buc,0.05,3300.03,False
+2026,item:cable-ties-plastic,2026-07-02,54500.0,buc,0.12,6270.81,True
+2026,item:cable-ties-metal,2026-04-03,8000.0,buc,0.41,3303.56,False
+2026,item:cable-ties-metal,2026-07-04,2700.0,buc,0.82,2226.83,True

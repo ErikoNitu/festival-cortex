@@ -89,4 +89,7 @@ def iso_utc(t: dt.datetime | dt.date) -> str:
 
 
 # Procurement items owned by models.
-ITEMS = ["item:fences", "item:toilets", "item:generators", "item:security-crews", "item:ambulances"]
+ITEMS = ["item:fences", "item:toilets", "item:generators", "item:security-crews", "item:ambulances",
+         # technical consumables usually bought at the last minute
+         "item:power-cables", "item:extension-leads", "item:fiber-optic", "item:signal-cables",
+         "item:cable-ties-plastic", "item:cable-ties-metal"]
