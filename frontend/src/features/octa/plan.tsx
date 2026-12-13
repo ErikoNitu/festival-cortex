@@ -1,7 +1,7 @@
 // Înainte: "what if". Run a scenario, then read what it changes: money, crowds per zone and hour,
 // what to buy and by when, power. Everything comes from models (via the twin's layers).
 import { useEffect, useMemo, useState } from 'react'
-import { models, twin, type Campaign, type Envelope, type ScenarioSummary } from './api'
+import { models, twin, type Campaign, type Envelope, type Learning, type ScenarioSummary } from './api'
 import type { Layer } from './layers'
 import { setRoute, type OctaRoute } from './route'
 import { loadScenarios, toast, useOcta } from './store'
@@ -609,6 +609,38 @@ function SalesChart({ base, scenario, campaign }: { base: Curve; scenario?: Curv
 }
 
 // ---------- Achiziții: what to order, by when, and what waiting costs ----------
+/** Self-learning: shortage tickets from the last edition corrected this edition's sizing. */
+function Learned({ names }: { names: Record<string, string> }) {
+  const [l, setL] = useState<Learning | null>(null)
+  useEffect(() => void models.learning().then(setL).catch(() => setL(null)), [])
+  if (!l) return null
+  const last = l.history.at(-1)
+  const rows = Object.entries(l.factors).filter(([, f]) => Math.abs(f - 1) >= 0.01)
+  const name = (k: string) => names[k] ?? k.replace('item:', '').replace(/-/g, ' ')
+  return (
+    <Section title="Învățat din teren">
+      {rows.length ? (
+        <ul className="olist">
+          {rows.map(([k, f]) => {
+            const ev = last?.evidence[k]
+            return (
+              <li key={k} className="orow">
+                <b>{name(k)}</b>{' '}
+                <span className="num">{f > 1 ? '+' : '−'}{Math.round(Math.abs(f - 1) * 100)}%</span>
+                {ev && <small className="muted"> · {ev.shortage_tickets} tichete de lipsă, {ev.overstock_tickets} de surplus (ediția {last?.edition})</small>}
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <p className="hint">Încă nicio corecție. După festival, tichetele „s-au terminat prelungitoarele” sau „au rămas toalete nefolosite” ajustează necesarul ediției următoare.</p>
+      )}
+      <img className="olearn" src="/models/learning.png" alt="Simulare pe mai multe ediții: cheltuielile de urgență scad pe măsură ce modelul învață din tichetele de lipsă" />
+      <p className="hint">Simulare pe 4 ediții: regulile de bază subestimează nevoia; din tichetele de lipsă modelul își corectează necesarul, iar cumpărăturile de urgență scad la zero.</p>
+    </Section>
+  )
+}
+
 function Procurement({ route, hovered, onHover }: { route: OctaRoute; hovered?: string; onHover: (id: string | null) => void }) {
   const up = useOcta((s) => s.modelsUp)
   const [items, setItems] = useState<Envelope[] | null>(null)
@@ -697,6 +729,7 @@ function Procurement({ route, hovered, onHover }: { route: OctaRoute; hovered?: 
           )
         })}
       </ul>
+      <Learned names={NAME} />
     </div>
   )
 }
