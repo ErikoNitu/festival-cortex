@@ -38,11 +38,101 @@ const lineSegs = (pts: XY[]) => pts.slice(1).map((p, i) => [pts[i], p] as [XY, X
 
 const SURF: Record<string, [string, number]> = { iarbă: ['#27442f', 1.0], beton: ['#2a2827', 1.08], terasă: ['#3a322b', 1.16], piațetă: ['#4a423a', 1.24], alee: ['#3b342d', 1.32], nisip: ['#2a2518', 1.4] }
 const FLAT: Record<string, [string, number]> = { park: ['#262625', 1.4], bus: ['#262625', 1.4], camp: ['#183222', 1.45], court_p: ['#244584', 1.6], court_b: ['#8f5224', 1.6], skate: ['#4a5a68', 1.55], track: ['#4a2c3e', 1.55] }
+// ---------- procedural textures (drawn on a canvas, nothing copied): one tile, repeated in metres ----------
+type Paint = (g: CanvasRenderingContext2D, n: number, r: () => number) => void
+const lighten = (hex: string, k: number) => shade(hex, k)
+const PAINT: Record<string, [Paint, number]> = {
+  // grass: speckles of lighter and darker blades
+  iarbă: [(g, n, r) => {
+    for (let i = 0; i < 2600; i++) {
+      g.fillStyle = r() < 0.5 ? 'rgb(120 200 110 / .16)' : 'rgb(0 20 0 / .22)'
+      g.fillRect(r() * n, r() * n, 1 + r() * 2, 2 + r() * 4)
+    }
+  }, 6],
+  // pavers: running-bond bricks, 0.5 x 0.25 m
+  alee: [(g, n, r) => bricks(g, n, r, 16, 8), 4],
+  piațetă: [(g, n, r) => bricks(g, n, r, 8, 8), 4],
+  // deck: planks with a few darker boards
+  terasă: [(g, n, r) => {
+    const rows = 14
+    for (let i = 0; i < rows; i++) {
+      g.fillStyle = `rgb(0 0 0 / ${0.05 + r() * 0.18})`
+      g.fillRect(0, (i * n) / rows, n, n / rows - 2)
+      g.fillStyle = 'rgb(0 0 0 / .45)'
+      g.fillRect(0, ((i + 1) * n) / rows - 2, n, 2)
+      g.fillRect(((i * 37) % 7) * (n / 7), (i * n) / rows, 2, n / rows)
+    }
+  }, 4],
+  // concrete: big slabs with joints and stains
+  beton: [(g, n, r) => {
+    for (let i = 0; i < 60; i++) {
+      g.fillStyle = `rgb(${r() < 0.5 ? '255 255 255' : '0 0 0'} / ${0.03 + r() * 0.05})`
+      g.beginPath()
+      g.arc(r() * n, r() * n, 6 + r() * 30, 0, 7)
+      g.fill()
+    }
+    g.fillStyle = 'rgb(0 0 0 / .4)'
+    for (const k of [0, n / 2]) (g.fillRect(k, 0, 2, n), g.fillRect(0, k, n, 2))
+  }, 6],
+  // sand: fine grain
+  nisip: [(g, n, r) => {
+    for (let i = 0; i < 4000; i++) {
+      g.fillStyle = r() < 0.5 ? 'rgb(255 230 170 / .12)' : 'rgb(0 0 0 / .14)'
+      g.fillRect(r() * n, r() * n, 1.5, 1.5)
+    }
+  }, 5],
+}
+function bricks(g: CanvasRenderingContext2D, n: number, r: () => number, cols: number, rows: number) {
+  const w = n / cols
+  const h = n / (rows * 2)
+  for (let y = 0; y < rows * 2; y++)
+    for (let x = -1; x < cols; x++) {
+      const ox = (y % 2) * (w / 2)
+      g.fillStyle = `rgb(${r() < 0.5 ? '255 255 255' : '0 0 0'} / ${0.02 + r() * 0.08})`
+      g.fillRect(x * w + ox + 1, y * h + 1, w - 2, h - 2)
+      g.fillStyle = 'rgb(0 0 0 / .5)'
+      g.fillRect(x * w + ox, y * h, 1.5, h)
+    }
+  g.fillStyle = 'rgb(0 0 0 / .5)'
+  for (let y = 0; y < rows * 2; y++) g.fillRect(0, y * h, n, 1.5)
+}
+// facades: panel seams, a lit band of windows / serving hatches at eye height, a dark plinth
+const FACADE: Paint = (g, n, r) => {
+  g.fillStyle = 'rgb(0 0 0 / .25)'
+  for (let x = 0; x < n; x += n / 4) g.fillRect(x, 0, 2, n)
+  g.fillStyle = 'rgb(0 0 0 / .35)'
+  g.fillRect(0, n * 0.86, n, n * 0.14)
+  for (let i = 0; i < 4; i++) {
+    const lit = r() < 0.7
+    g.fillStyle = lit ? 'rgb(255 214 150 / .95)' : 'rgb(20 10 20 / .8)'
+    g.fillRect(i * (n / 4) + 6, n * 0.42, n / 4 - 12, n * 0.2)
+    if (lit) (g.fillStyle = 'rgb(255 255 255 / .35)'), g.fillRect(i * (n / 4) + 6, n * 0.42, n / 4 - 12, 3)
+  }
+  g.fillStyle = 'rgb(255 255 255 / .12)'
+  g.fillRect(0, n * 0.04, n, 3) // roof edge highlight
+}
+
 const GROUND_TEXT: Record<string, number> = { CAMPING: 200, PARCARE: 160, HELIPORT: 160, 'STAȚIE\nAUTOBUZ': 150, 'DN 39': 140, 'STR. EMIL COSTINESCU': 300, 'MAREA NEAGRĂ': 300 }
 
 export function addOfficialBase(scene: THREE.Scene, renderer: THREE.WebGLRenderer, world: World, base: BaseMap, keep: <T extends { dispose(): void }>(x: T) => T, beams: Beam[]) {
   const mat = (color: string, extra: THREE.MeshStandardMaterialParameters = {}) => keep(new THREE.MeshStandardMaterial({ color, roughness: 0.92, ...extra }))
   const glowMat = (color: string, emissive: string, k: number) => mat(color, { emissive, emissiveIntensity: k }) // night: the pinks glow
+  // A repeating canvas texture: `base` filled, `paint` on top, one tile = `metres` (x and y; facades: w x h).
+  const tile = (base: string, paint: Paint, metres: number, mh = metres, seed = 7) => {
+    const n = 256
+    const cv = document.createElement('canvas')
+    cv.width = cv.height = n
+    const g = cv.getContext('2d')!
+    g.fillStyle = base
+    g.fillRect(0, 0, n, n)
+    paint(g, n, rng(seed))
+    const t = keep(new THREE.CanvasTexture(cv))
+    t.colorSpace = THREE.SRGBColorSpace
+    t.wrapS = t.wrapT = THREE.RepeatWrapping
+    t.repeat.set(1 / metres, 1 / mh)
+    t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+    return t
+  }
   const slab = (ring: XY[], top: number, thick: number) => {
     const g = new THREE.ExtrudeGeometry(new THREE.Shape(ring.map((p) => new THREE.Vector2(p[0], p[1]))), { depth: thick, bevelEnabled: false })
     g.rotateX(Math.PI / 2)
@@ -159,7 +249,9 @@ export function addOfficialBase(scene: THREE.Scene, renderer: THREE.WebGLRendere
     spin.push((t) => (seaUniforms.uT.value = t))
   }
   for (const [t, [color, y]] of Object.entries(SURF)) {
-    const m = mat(color)
+    const p = PAINT[t]
+    // textured surfaces carry their colour in the map (a bit lighter, so the pattern reads at night)
+    const m = p ? mat('#ffffff', { map: tile(lighten(color, 1.35), p[0], p[1], p[1], t.length * 11) }) : mat(color)
     for (const q of base.surf.filter((s) => s.type === t)) add(flat(q.ring, y), m)
   }
   if (base.rail) {
@@ -455,7 +547,17 @@ export function addOfficialBase(scene: THREE.Scene, renderer: THREE.WebGLRendere
   }
 
   // ---------- buildings, flat areas, fences ----------
-  const BM: Record<string, THREE.Material> = { food: mat('#8a4a6c'), bar: bld3, spons: bld2, gate: bld2, util: mat('#4a2e45'), med: bld3 }
+  // walls: the same palette, with a facade texture (one tile = 2.4 m wide, 3.6 m tall: one storey)
+  const facade = (color: string, extra: THREE.MeshStandardMaterialParameters = {}, seed = 3) =>
+    mat('#ffffff', { map: tile(color, FACADE, 2.4, 3.6, seed), emissiveMap: null, ...extra })
+  const BM: Record<string, THREE.Material> = {
+    food: facade('#8a4a6c', {}, 3),
+    bar: facade('#4a1d40', {}, 5),
+    spons: facade('#a20f5f', { emissive: '#E0157A', emissiveIntensity: 0.6 }, 9),
+    gate: facade('#a20f5f', { emissive: '#E0157A', emissiveIntensity: 0.6 }, 13),
+    util: facade('#4a2e45', {}, 17),
+    med: facade('#4a1d40', {}, 19),
+  }
   const flatM: Record<string, THREE.Material> = {}
   const fenceM = mat('#a20f5f')
   const roofM = glowMat('#a56a8a', '#ff5fb0', 0.4)
@@ -472,6 +574,37 @@ export function addOfficialBase(scene: THREE.Scene, renderer: THREE.WebGLRendere
       const h = b.h || 3.6
       add(slab(b.ring, Y + h, h), BM[k] ?? BM.food, true)
       add(slab(b.ring, Y + h + 0.3, 0.3), roofM)
+    }
+  }
+
+  // ---------- street lamps along the walkways: a pole and a glowing pink head every ~22 m ----------
+  {
+    const nodes = world.walk.nodes
+    const poles: Inst[] = []
+    const heads: Inst[] = []
+    const seen = new Set<string>()
+    nodes.forEach((a, i) =>
+      world.walk.adj[i]?.forEach(([j]) => {
+        const key = i < j ? `${i}-${j}` : `${j}-${i}`
+        if (seen.has(key) || !nodes[j]) return
+        seen.add(key)
+        const b = nodes[j]
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1])
+        const nx = -(b[1] - a[1]) / (len || 1)
+        const nz = (b[0] - a[0]) / (len || 1)
+        for (let d = 11; d < len - 5; d += 22) {
+          const k = d / len
+          const side = (poles.length % 2 ? 1 : -1) * 3
+          const x = a[0] + (b[0] - a[0]) * k + nx * side
+          const z = a[1] + (b[1] - a[1]) * k + nz * side
+          poles.push({ x, y: Y + 2.5, z, sy: 5 })
+          heads.push({ x, y: Y + 5.1, z })
+        }
+      }),
+    )
+    if (poles.length) {
+      inst(new THREE.CylinderGeometry(0.08, 0.12, 1, 6), mat('#1a1a1f', { metalness: 0.6, roughness: 0.4 }), poles, false)
+      inst(new THREE.SphereGeometry(0.32, 10, 8), keep(new THREE.MeshStandardMaterial({ color: '#ffd0ea', emissive: '#ff4fa8', emissiveIntensity: 3 })), heads, false)
     }
   }
 
