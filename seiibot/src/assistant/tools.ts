@@ -100,7 +100,7 @@ declare const festival: {
   create_ticket(args: { title: string; description: string; location: string; priority: Priority; assignee_id?: string; deadline?: string; carry_kg?: number; skills?: string[]; languages?: string[] }): Promise<Ticket & { sent_to?: string | null }>;
   /** Organizers only. assignee_id: an id from find_available_volunteers, or simply the person's name ("Matei"). */
   assign_ticket(args: { ticket_id: string; assignee_id: string }): Promise<Ticket>;
-  /** Needs the user's "da" to "#<ref> <title>. Confirmi? da/nu" in this turn. */
+  /** The assignee's own "e gata" needs no confirmation; anyone else needs the user's "da" to "#<ref> <title>. Confirmi? da/nu" in this turn. */
   mark_done(args: { ticket_id: string; note?: string }): Promise<Ticket>;
   /** Only tickets the user created. Needs the user's "da" to "#<ref> <title>. Confirmi? da/nu" in this turn. */
   cancel_ticket(args: { ticket_id: string }): Promise<Ticket>;
@@ -152,6 +152,26 @@ export function taskText(t: Ticket): string {
 class Refused extends Error {}
 
 const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+const STOP = new Set(['pentru', 'care', 'unde', 'este', 'sunt', 'trebuie', 'urgent', 'repede', 'acum', 'la', 'de', 'si', 'cu', 'pe', 'in', 'din', 'un', 'o', 'cineva']);
+const words = (s: string) => new Set(fold(s).split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !STOP.has(w)).map((w) => w.slice(0, 6)));
+/**
+ * Un tichet deschis despre același lucru (același mesaj trimis de două ori, aceeași cerere în grup și în privat):
+ * cuvintele comune sunt cel puțin jumătate din toate (prefixe de 6 litere, ca „microfoane”/„microfon”); doar locul comun nu ajunge.
+ */
+export function findDuplicate(tickets: Ticket[], title: string): Ticket | undefined {
+  const a = words(title);
+  if (a.size < 2) return undefined;
+  let best: { t: Ticket; s: number } | undefined;
+  for (const t of tickets) {
+    if (t.status === 'done' || t.status === 'canceled') continue;
+    const b = words(t.title);
+    const common = [...a].filter((w) => b.has(w)).length;
+    const s = common / (a.size + b.size - common);
+    if (common >= 2 && s >= 0.5 && s > (best?.s ?? 0)) best = { t, s };
+  }
+  return best?.t;
+}
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 function ticketNumber(ref: unknown, all: Ticket[]): Ticket | undefined {
@@ -265,6 +285,9 @@ export function makeTools(ctx: ToolContext): Fns {
       const priority = PRIORITIES.includes(a.priority as never) ? (a.priority as string) : 'medium';
       const deadline = /^\d{4}-\d{2}-\d{2}$/.test(str(a.deadline, 10)) ? str(a.deadline, 10) : null;
       const description = `${str(a.description, 2000)}\n\nLocație: ${location}`.trim();
+      const dup = findDuplicate(await backend.tickets(), title);
+      if (dup && canSee(dup)) return { ...view(dup), duplicate: true, note: 'Există deja un tichet deschis pentru asta; nu am creat altul.' };
+      if (dup) return { duplicate: true, note: 'Problema e deja raportată și cineva se ocupă; nu am creat alt tichet.' };
       let to: Member | undefined;
       let org: ToolContext['team'][number] | undefined;
       if (a.assignee_id !== undefined && a.assignee_id !== null && a.assignee_id !== '') {
@@ -334,7 +357,8 @@ export function makeTools(ctx: ToolContext): Fns {
       const t = await visible(a.ticket_id);
       if (!isOrg && !assignedToMe(t)) throw new Refused('Poți marca gata doar tichetele asignate ție.');
       if (t.status === 'done') return view(t);
-      needConfirmation(t);
+      // „e gata” de la cel care are taskul e chiar confirmarea; un coordonator care închide taskul altcuiva confirmă întâi.
+      if (!assignedToMe(t)) needConfirmation(t);
       const note = str(a.note, 500);
       const updated = await backend.update(t.id, {
         status: 'done',
@@ -358,14 +382,26 @@ export function makeTools(ctx: ToolContext): Fns {
 
     async list_my_tickets() {
       const all = await backend.tickets();
-      // Coordonator: ce a creat el. Voluntar: ce a creat sau ce i s-a dat.
-      return all.filter((t) => mine(t) || (!isOrg && assignedToMe(t))).slice(0, 20).map(view);
+      // Ce a creat omul sau ce i s-a dat (și coordonatorilor care sunt și voluntari).
+      return all.filter((t) => mine(t) || assignedToMe(t)).slice(0, 20).map(view);
     },
 
     async accept_ticket(a) {
-      const t = await visible(a.ticket_id);
-      if (!assignedToMe(t)) throw new Refused('Poți prelua doar tichetele asignate ție.');
+      // „iau eu #WA-7”: se poate prelua și un task dat altcuiva, cât timp nu l-a preluat deja acela.
+      const t = ticketNumber(a.ticket_id, await backend.tickets());
+      if (!t) throw new Refused(`Nu găsesc tichetul ${String(a.ticket_id ?? '')}.`);
       if (t.status === 'done' || t.status === 'canceled') throw new Refused(`#${t.key} e deja închis.`);
+      if (!assignedToMe(t)) {
+        if (who.memberId === undefined) throw new Refused('Nu ești în lista de voluntari din aplicație, deci nu-ți pot asigna taskul. Spune cui să-l dau.');
+        if (t.status === 'in_progress' && t.assignee_id !== null) throw new Refused(`#${t.key} e deja preluat de altcineva.`);
+        const prev = t.assignee_id === null ? undefined : (await backend.members()).find((m) => m.id === t.assignee_id);
+        hooks.accepted?.(t.id); // nu-l mai dăm mai departe
+        hooks.delivered(t.id);
+        const mineNow = await backend.update(t.id, { assignee_id: who.memberId, status: 'in_progress' });
+        const jid = prev?.whatsapp_jid ? parseJidInput(prev.whatsapp_jid) : null;
+        if (jid && jid !== who.jid) await hooks.notify(jid, `👍 #${t.key} a fost preluat de altcineva. Nu mai e nevoie să te ocupi.`, `vol-${prev!.id}`).catch(() => undefined);
+        return view(mineNow);
+      }
       hooks.accepted?.(t.id);
       return view(t.status === 'in_progress' ? t : await backend.update(t.id, { status: 'in_progress' }));
     },

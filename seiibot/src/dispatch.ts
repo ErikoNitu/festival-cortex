@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import type { Needs, Triage } from './ai.js';
 import { parseJidInput } from './jid.js';
 import { personalData } from './assistant/privacy.js';
-import { taskText, type Backend, type Member, type Profile, type Ticket } from './assistant/tools.js';
+import { findDuplicate, taskText, type Backend, type Member, type Profile, type Ticket } from './assistant/tools.js';
 
 /**
  * Task-uri din grupuri -> tichet -> omul potrivit, în privat:
@@ -89,7 +89,7 @@ export type DispatchDeps = {
   watch?(ticket: Ticket, member: Member, t: Triage, from: string[]): void;
 };
 
-export type Dispatched = { ticket: Ticket; sentTo: 'person' | 'coordinators' };
+export type Dispatched = { ticket: Ticket; sentTo: 'person' | 'coordinators' | 'duplicate' };
 
 const PRIORITY_RO: Record<string, string> = { low: 'mică', medium: 'normală', high: 'mare', urgent: 'urgentă' };
 const REASON: Record<string, string> = {
@@ -105,6 +105,9 @@ export async function dispatch(
   t: Triage,
   from: { name: string; jid: string; ids: string[] },
 ): Promise<Dispatched> {
+  // Aceeași cerere deja deschisă (mesaj repetat, sau întâi în privat și apoi în grup): nu facem alt tichet.
+  const dup = findDuplicate(await deps.backend.tickets(), t.title);
+  if (dup) return { ticket: dup, sentTo: 'duplicate' };
   const members = await deps.backend.members();
   const where = t.zone ?? t.location;
   const near = where && deps.near ? await deps.near(where).catch(() => undefined) : undefined;
