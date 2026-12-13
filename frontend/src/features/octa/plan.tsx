@@ -756,6 +756,10 @@ type BudgetPayload = {
   total_if_late_eur: number
   savings_eur: number
 }
+// shortcut: share of purchases made at the last minute today vs with Cortex, a pitch assumption; replace with the organizers' real figure.
+const LATE_NOW = 0.02
+const LATE_CORTEX = 0.002
+const pct = (x: number) => `${(x * 100).toLocaleString('ro-RO', { maximumFractionDigits: 1 })}%`
 const LOSS: Record<string, string> = {
   base_price_eur: 'preț normal',
   rush_price_eur: 'suprapreț de urgență',
@@ -790,14 +794,20 @@ function Budget({ route }: { route: OctaRoute }) {
     <div className="oscroll">
       <Section title="Propunere de buget pre-event">
         <p className="orow-detail">
-          <b className="num">{eur(b.total_eur)}</b> dacă se aprobă la timp (plus rezervă <span className="num">{eur(b.contingency_eur)}</span>) față de{' '}
-          <b className="num">{eur(b.total_if_late_eur)}</b> dacă totul se decide în ultimul moment: <b className="num">{eur(b.savings_eur)}</b> economie.
+          <b className="num">{eur(b.total_eur)}</b> dacă se aprobă la timp (plus rezervă <span className="num">{eur(b.contingency_eur)}</span>).
+        </p>
+        <p className="orow-detail">
+          Dacă azi ~{pct(LATE_NOW)} din achiziții ajung cumpărate în ultimul moment și Cortex coboară asta la ~{pct(LATE_CORTEX)}, supraprețul evitat e{' '}
+          <b className="num">{eur((LATE_NOW - LATE_CORTEX) * b.savings_eur)}</b> pe ediție.
+        </p>
+        <p className="hint">
+          Calcul: ({pct(LATE_NOW)} − {pct(LATE_CORTEX)}) × {eur(b.savings_eur)}, adică diferența de cost dintre a cumpăra totul în ultima săptămână ({eur(b.total_if_late_eur)}: preț de urgență, transport urgent, risc de stoc epuizat) și la data recomandată. Se economisește doar supraprețul, nu tot costul achiziției. Procentele sunt o ipoteză; de confirmat cu organizatorii.
         </p>
       </Section>
       <Section title="Pe departamente">
         <ul className="olist">
           {depts.map(([d, v]) => (
-            <Row key={d} id={`dept:${d}`} sel={false} hov={false} onHover={noop} onOpen={noop} title={<>{d[0].toUpperCase() + d.slice(1)}</>} meta={<span className="num">{eur(v.cost_eur)} · economie {eur(v.savings_eur)}</span>} side={<span className="num">{v.lines === 1 ? '1 linie' : `${v.lines} linii`}</span>} />
+            <Row key={d} id={`dept:${d}`} sel={false} hov={false} onHover={noop} onOpen={noop} title={<>{d[0].toUpperCase() + d.slice(1)}</>} meta={<span className="num">{eur(v.cost_eur)} · +{eur(v.savings_eur)} dacă totul se decide în ultimul moment</span>} side={<span className="num">{v.lines === 1 ? '1 linie' : `${v.lines} linii`}</span>} />
           ))}
         </ul>
       </Section>
