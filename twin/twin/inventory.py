@@ -134,14 +134,11 @@ def setup(app) -> None:
     ):
         rows = assets + _item_rows(store, scenario)
         needle = _plain(q)
-        for field, wanted in (
-            ("group", _csv(group)),
-            ("kind", _csv(kind)),
-            ("zone", _csv(zone)),
-            ("department", _csv(department)),
-        ):
-            if wanted:
-                rows = [r for r in rows if r.get(field) in wanted]
+        filters = {"group": _csv(group), "kind": _csv(kind), "zone": _csv(zone), "department": _csv(department)}
+
+        def keep(r: dict, skip: str = "") -> bool:
+            return all(not w or r.get(f) in w for f, w in filters.items() if f != skip)
+
         if needle:
             rows = [
                 r
@@ -153,14 +150,16 @@ def setup(app) -> None:
                     + KIND_RO.get(r.get("kind"), "")
                 )
             ]
+        # each facet counts with every filter except its own: picking a department keeps the other departments' counts
+        facets = {
+            f: dict(Counter(r[f] for r in rows if r.get(f) is not None and keep(r, f)))
+            for f in ("group", "kind", "zone", "department")
+        }
+        rows = [r for r in rows if keep(r)]
         present = [r for r in rows if r.get(sort) is not None]
         missing = [r for r in rows if r.get(sort) is None]  # None always last
         present.sort(key=lambda r: _sort_key(r[sort]), reverse=order == "desc")
         rows = present + missing
-        facets = {
-            f: dict(Counter(r[f] for r in rows if r.get(f) is not None))
-            for f in ("group", "kind", "zone", "department")
-        }
         return {"total": len(rows), "rows": rows[offset : offset + limit], "facets": facets}
 
     app.include_router(router)
