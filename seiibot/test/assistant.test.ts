@@ -97,12 +97,12 @@ test('voluntar: vede doar tichetele lui; al altcuiva „nu există”', async ()
   await assert.rejects(f.cancel_ticket({ ticket_id: 'WA-2' }), /doar tichetele create de tine/);
 });
 
-test('mark_done și cancel cer „da” la „Confirmi?”; după, coordonatorul care l-a cerut află', async () => {
+test('„e gata” de la cine are taskul închide direct; altfel mark_done și cancel cer „da”; coordonatorul care l-a cerut află', async () => {
   const w = world();
-  await assert.rejects(w.tools(ANA).mark_done({ ticket_id: 'WA-2' }), /Confirmi\? da\/nu/);
-  assert.equal(w.tickets[1].status, 'todo');
-  await assert.rejects(w.tools(ANA, 'WA-1').mark_done({ ticket_id: 'WA-2' }), /Confirmi/); // „da” dat altui tichet
-  await w.tools(ANA, 'WA-2').mark_done({ ticket_id: '#WA-2', note: 'am pus banda' });
+  await assert.rejects(w.tools(ORG).mark_done({ ticket_id: 'WA-3' }), /Confirmi\? da\/nu/); // taskul lui Bogdan
+  await assert.rejects(w.tools(ORG, 'WA-1').mark_done({ ticket_id: 'WA-3' }), /Confirmi/); // „da” dat altui tichet
+  assert.equal(w.tickets[2].status, 'todo');
+  await w.tools(ANA).mark_done({ ticket_id: '#WA-2', note: 'am pus banda' }); // al ei: fără „Confirmi?”
   assert.equal(w.tickets[1].status, 'done');
   assert.match(w.tickets[1].description, /Notă la închidere: am pus banda/);
   assert.equal(w.sent.at(-1)!.jid, ORG.jid);
@@ -195,23 +195,23 @@ test('agent: Code Mode cap-coadă, cu confirmare în două mesaje', async () => 
   forgetConversations();
   const w = world();
   const ctx = { who: ANA, backend: w.backend, hooks: w.hooks, organizerJids: new Set([ORG.jid]), team: TEAM };
-  // 1) „am terminat la poartă”: modelul încearcă direct, unealta cere confirmare, modelul întreabă.
-  const one = scripted([{ code: `return await festival.mark_done({ ticket_id: "WA-2" })` }, { text: '#WA-2 Tichet 2. Confirmi? da/nu' }]);
+  // „am terminat la poartă” de la cine are taskul: se închide direct, fără „Confirmi?”.
+  const one = scripted([{ code: `const t = await festival.mark_done({ ticket_id: "WA-2" }); return t.status` }, { text: 'Gata, #WA-2 e închis.' }]);
   const r1 = await reply({ key: 'chat|vol-1', text: 'am terminat la poartă', tools: ctx, complete: one.complete, others: ['Bogdan Ionescu'] });
-  assert.equal(r1.text, '#WA-2 Tichet 2. Confirmi? da/nu');
-  assert.equal(w.tickets[1].status, 'todo');
-  const toolResult = (one.seen[1] as { messages: { role: string; content: string }[] }).messages.at(-1)!;
-  assert.equal(toolResult.role, 'tool');
-  assert.match(toolResult.content, /Cere întâi confirmarea/);
+  assert.equal(r1.text, 'Gata, #WA-2 e închis.');
+  assert.equal(w.tickets[1].status, 'done');
   // Blocul de context vine din backend, cu rolul din număr.
   const system = (one.seen[0] as { messages: { role: string; content: string }[] }).messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n');
   assert.match(system, /role: volunteer/);
   assert.match(system, /declare const festival/);
-  // 2) „da”: acum merge.
-  const two = scripted([{ code: `const t = await festival.mark_done({ ticket_id: "WA-2" }); return t.status` }, { text: 'Gata, #WA-2 e închis.' }]);
-  const r2 = await reply({ key: 'chat|vol-1', text: 'da', tools: ctx, complete: two.complete, others: ['Bogdan Ionescu'] });
-  assert.equal(r2.text, 'Gata, #WA-2 e închis.');
-  assert.equal(w.tickets[1].status, 'done');
+  // Anularea cere în continuare „da”: unealta refuză, modelul întreabă.
+  const two = scripted([{ code: `return await festival.cancel_ticket({ ticket_id: "WA-1" })` }, { text: '#WA-1 Tichet 1. Confirmi? da/nu' }]);
+  const r2 = await reply({ key: 'chat|vol-1', text: 'anulează WA-1', tools: ctx, complete: two.complete, others: ['Bogdan Ionescu'] });
+  assert.equal(r2.text, '#WA-1 Tichet 1. Confirmi? da/nu');
+  const toolResult = (two.seen[1] as { messages: { role: string; content: string }[] }).messages.at(-1)!;
+  assert.equal(toolResult.role, 'tool');
+  assert.match(toolResult.content, /Cere întâi confirmarea/);
+  assert.equal(w.tickets[0].status, 'todo');
 });
 
 test('agent: răspunsul cu date despre alt voluntar nu pleacă; urgența primește 112', async () => {
@@ -351,10 +351,18 @@ test('voluntar: „preiau” / „nu pot” / „sunt la…” pe tichetele lui'
   };
   const f = makeTools({ who: ANA, backend: w.backend, hooks, confirmed: new Set(), organizerJids: new Set([ORG.jid]), team: TEAM });
   assert.equal(((await f.accept_ticket({ ticket_id: 'WA-2' })) as { status: string }).status, 'in_progress');
-  await assert.rejects(f.accept_ticket({ ticket_id: 'WA-1' }), /doar tichetele asignate ție/); // creat de ea, nu dat ei
-  await assert.rejects(f.accept_ticket({ ticket_id: 'WA-3' }), /nu există|Nu găsesc|nu/i); // al lui Bogdan
   await f.decline_ticket({ ticket_id: 'WA-2' });
   assert.deepEqual(calls.slice(0, 2), ['accepted:2', 'declined:2']);
+  // „iau eu #WA-3”: dat lui Bogdan, dar nepreluat încă -> trece la Ana, Bogdan află că nu mai e nevoie
+  const sentBefore = w.sent.length;
+  assert.equal(((await f.accept_ticket({ ticket_id: 'WA-3' })) as { status: string }).status, 'in_progress');
+  assert.equal(w.tickets[2].assignee_id, 1);
+  assert.ok(calls.includes('accepted:3'));
+  assert.match(w.sent.slice(sentBefore).map((m) => m.text).join('\n'), /#WA-3 a fost preluat de altcineva/);
+  // preluat deja de altcineva: nu se poate lua
+  w.tickets[0].assignee_id = 2;
+  w.tickets[0].status = 'in_progress';
+  await assert.rejects(f.accept_ticket({ ticket_id: 'WA-1' }), /deja preluat de altcineva/);
   assert.deepEqual(await f.set_status({ location: 'food court 2' }), { available: undefined, zone: 'Food Court 2', recognized: true });
   assert.equal(((await f.set_status({ location: 'acasă' })) as { recognized: boolean }).recognized, false);
   assert.deepEqual(await f.set_status({ available: false }), { available: false, zone: undefined, recognized: true });

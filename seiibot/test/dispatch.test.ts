@@ -255,3 +255,21 @@ test('followups: un restart (deploy) nu pierde taskurile neconfirmate', async ()
   assert.match(b.sent[1].text, /Sarcină nouă.*#WA-12/);
   b.f.done(12);
 });
+
+test('findDuplicate: aceeași cerere deschisă e găsită; alt subiect sau tichet închis nu', async () => {
+  const { findDuplicate } = await import('../src/assistant/tools.js');
+  const mk = (id: number, title: string, status = 'todo') => ({ id, key: `WA-${id}`, title, description: '', priority: 'medium', status, assignee_id: null, reporter_jid: '', reporter_name: '', due_date: null });
+  const open = [mk(3, 'Microfoane cu cablu la Scena Principală'), mk(7, 'Trimite fișierul md cu prompt history'), mk(9, 'Apă la Poarta 2', 'done')];
+  assert.equal(findDuplicate(open, 'Microfon cu cablu la scena principala')?.key, 'WA-3');
+  assert.equal(findDuplicate(open, 'Fișierul md cu prompt history pentru Alex')?.key, 'WA-7');
+  assert.equal(findDuplicate(open, 'Apă la Poarta 2'), undefined); // cel vechi e închis: e o cerere nouă
+  assert.equal(findDuplicate(open, 'Prelungitoare la Scena Principală'), undefined); // același loc, alt lucru
+});
+
+test('dispatch: aceeași cerere deja deschisă nu face alt tichet', async () => {
+  const f = fake();
+  await dispatch(f.deps, task({}), FROM);
+  const r = await dispatch({ ...f.deps, backend: { ...f.deps.backend, tickets: async () => f.created.map((c, i) => ({ id: 20 + i, key: `WA-${20 + i}`, title: String(c.title), description: '', priority: 'medium', status: 'todo', assignee_id: null, reporter_jid: '', reporter_name: '', due_date: null })) } }, task({}), FROM);
+  assert.equal(r.sentTo, 'duplicate');
+  assert.equal(f.created.length, 1);
+});

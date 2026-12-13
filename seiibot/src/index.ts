@@ -536,7 +536,12 @@ async function autoTicket(msg: WAMessage, chat: string, text: string, ids: strin
     // În grup fără nume: acolo pot fi și voluntari, care nu află cine a primit taskul.
     await sender.send(
       chat,
-      { text: `📋 *#${ticket.key} ${ticket.title}*: trimis ${sentTo === 'person' ? 'cui se ocupă' : 'coordonatorilor'}.\n_(Detectat automat. Dacă nu era nevoie, un coordonator îl închide.)_` },
+      {
+        text:
+          sentTo === 'duplicate'
+            ? `📋 Există deja *#${ticket.key} ${ticket.title}*, deschis: nu fac altul.`
+            : `📋 *#${ticket.key} ${ticket.title}*: trimis ${sentTo === 'person' ? 'cui se ocupă' : 'coordonatorilor'}.\n_(Detectat automat. Dacă nu era nevoie, un coordonator îl închide.)_`,
+      },
       { quoted: msg },
     );
   } catch (err) {
