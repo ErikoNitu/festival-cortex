@@ -1,6 +1,6 @@
 # Video demo Festival Cortex: scenele
 
-Țintă: **3:00 min**, 7 scene. O singură poveste: *Beach, Please! 2027, de la anunțul headlinerului până în seara de sâmbătă*. Fiecare scenă arată o problemă reală a organizatorilor, apoi cum o rezolvă Cortex. Fără slide-uri: totul se filmează din aplicația live.
+Țintă: **3:00 min**, 6 scene, câte una pentru fiecare funcție din pitch. O singură poveste: *Beach, Please! 2027, de la anunțul headlinerului până în seara de sâmbătă*. Fiecare scenă arată o problemă reală a organizatorilor, apoi cum o rezolvă Cortex. Fără slide-uri: totul se filmează din aplicația live.
 
 Linkuri:
 - Cortex: https://mountainthankyou.alexmicu.site/octa
@@ -18,67 +18,83 @@ Linkuri:
 - **Captură:** OBS la 60 fps; vocea se înregistrează separat, după montaj.
 - **Repetiție:** rulăm o dată „Rulează simularea” cap-coadă, ca să știm la ce minut apare incidentul (19:10Z, adică 22:10 ora României).
 
-## Scena 1: problema, 0:00–0:20
+## Cele 6 funcții, și unde le arătăm
 
-- **Pe ecran:** harta 2D în modul *Înainte*, sâmbătă, cursorul de timp trecând de la 14:00 la 21:00. Zonele se umplu și Main Stage devine roșu.
-- **Voce:** „Beach, Please! are 160 de mii de oameni în cinci zile. Toate deciziile se iau azi, pe Excel și pe WhatsApp: câte toalete comanzi, câți oameni pui la poartă, cine aleargă când se rupe un gard. Cortex e un geamăn digital al festivalului: vede înainte și reacționează pe loc.”
-- **Acțiune:** tragem cursorul de timp încet. Ne oprim pe Sâm 21:00 și facem zoom pe Main Stage la 100%.
+| # | Funcția | Unde se vede | Scena |
+|---|---|---|---|
+| 1 | **Prognoză care se adaptează live**: rezolvi un tichet și riscul se recalculează | Board tichete → Cortex, strat *Risc* | 4 |
+| 2 | **Achiziții care învață din lipsuri**: tichetele de lipsă corectează necesarul ediției următoare | *Achiziții* → „Învățat din teren” | 6 |
+| 3 | **Simulări what-if**: schimbi o decizie și vezi consecințele | *Scenarii* (vânzări) + *Asistent* (mulțime: „dacă închidem poarta nord?”) | 2, 5 |
+| 4 | **Optimizare financiară**: cost planificat vs. cumpărat de urgență | *Achiziții* + *Buget* | 3 |
+| 5 | **Asistent care știe contextul**: întrebi, iar el consultă modelele și datele live | Butonul *Asistent* | 5 |
+| 6 | **Prognoza resurselor**: electricitate, mâncare, personal, consumabile | *Energie*, straturile *Cerere mâncare* / *Personal*, *Achiziții* | 1 |
 
-## Scena 2: „Dacă anunțăm Travis Scott?”, 0:20–0:50
+Ordinea din video urmează ziua organizatorului (*planific → anunț → cumpăr → festival → învăț*), nu lista.
+
+## Scena 1: ce va fi nevoie (#6), 0:00–0:25
+
+- **Pe ecran:** harta 2D în modul *Înainte*, sâmbătă. Cursorul de timp trece de la 14:00 la 23:00 și zonele se umplu.
+- **Acțiune:** schimbăm stratul hărții (butonul *Ocupare* din colț), 2–3 secunde pe fiecare:
+  1. *Ocupare*;
+  2. *Energie* (kW pe zone, vârful serii);
+  3. *Cerere mâncare* (food court-urile se aprind la 19–20);
+  4. *Personal* (câți oameni pe tură în fiecare zonă).
+- **Voce:** „Beach, Please! are 160 de mii de oameni. Cortex e un geamăn digital al festivalului: știe câți oameni vor fi în fiecare zonă, la fiecare oră, și de acolo câtă energie, câtă mâncare și câți oameni de staff trebuie.”
+
+## Scena 2: what-if „anunțăm Travis Scott?” (#3), 0:25–0:50
 
 - **Pe ecran:** tabul *Scenarii*.
 - **Acțiune:**
-  1. Apăsăm „🎤 Anunț Travis Scott (Headliner)” și arătăm câmpurile: popularitate 98%, „Poziția pe afiș: Headliner”.
-  2. Apăsăm „Simulează”. Se deschide *Vânzări*, cu curba de bilete cu și fără anunț și banda p10–p90.
-  3. Trecem pe *Zone*: Main Stage și Golden Circle trec de capacitate în scenariu (hașurat roșu).
-- **Voce:** „Modelul de vânzări e învățat pe istoricul real al festivalului, ediții 2023–2025. Un anunț de headliner aduce cumpărători noi, nu doar mută cumpărările mai devreme: plus atâtea mii de bilete, cu tot cu incertitudine. Și vedem imediat unde nu mai încap oamenii.”
-- **Atenție:** ne uităm la cifra de bilete din scenariu înainte de filmare și o spunem exact.
+  1. Apăsăm „🎤 Anunț Travis Scott (Headliner)”, cu „Poziția pe afiș: Headliner”.
+  2. „Simulează” deschide *Vânzări*: curba de bilete cu anunț vs. fără, cu banda de incertitudine.
+  3. Trecem pe *Zone*: Main Stage și Golden Circle trec de capacitate în scenariu.
+- **Voce:** „Schimbi o decizie, vezi consecințele: un headliner aduce cumpărători noi, iar asta înseamnă că Main Stage nu mai încape. Modelul de vânzări e învățat pe edițiile 2023–2025.”
+- **Atenție:** citim cifra de bilete din scenariu înainte de filmare și o spunem exact.
 
-## Scena 3: ce cumpărăm și până când, 0:50–1:20
+## Scena 3: cât costă să decizi târziu (#4), 0:50–1:15
 
-- **Pe ecran:** tabul *Achiziții*, apoi *Buget*.
+- **Pe ecran:** *Achiziții*, apoi *Buget*.
 - **Acțiune:**
-  1. Deschidem rândul *toalete*: cantitatea, data „comandă până pe…” și motivul în clar.
-  2. Deschidem rândul *generatoare*.
-  3. Trecem pe *Buget*: totalul pe departamente și termenul de aprobare.
-- **Voce:** „Pentru fiecare achiziție, Cortex spune cât, până când și de ce. Prețurile cresc spre festival, dar și incertitudinea scade. Data recomandată e momentul în care costul așteptat e minim. Directorul aprobă un buget pe departamente, cu rezervă pentru scenariul pesimist.”
-- **Nu spunem** „economisim 800 de mii” fără context: cifra compară cu *totul cumpărat de urgență în ultima săptămână* (vezi nota de la final). Spunem „cost evitat față de cumpărarea de urgență”.
+  1. Deschidem *Toalete*: 1.360 buc, comandă până pe 8 mai, €131k acum vs. €255k dacă întârzii.
+  2. Pe *Buget*: totalul pe departamente, cu termenul de aprobare.
+- **Voce:** „Pentru fiecare achiziție, data recomandată e cea la care costul așteptat e minim: prețul crește spre festival, dar incertitudinea scade. Decis în ultima săptămână, același plan costă €1,9M în loc de €1,1M.”
+- **Formulare:** nu spunem „economisim 800k” (vezi nota de la final).
 
-## Scena 4: inventarul pe hartă, 1:20–1:35
+## Scena 4: seara de sâmbătă, live (#1), 1:15–2:00
 
-- **Pe ecran:** tabul *Inventar*.
-- **Acțiune:**
-  1. Apăsăm chipul *Securitate*: pe hartă apar camerele, porțile și gardurile, iar celelalte categorii își păstrează numărul.
-  2. Căutăm „generator”.
-- **Voce:** „Tot ce e pe teren, de la camere CCTV la generatoare, e în geamănul digital, pe hartă.”
-
-## Scena 5: seara de sâmbătă, live, 1:35–2:20
-
-Este scena principală.
-
-- **Pe ecran:** *Live* plus „Rulează simularea” (scenariul saturday-headliner). Ecranul e împărțit: Cortex în stânga, WhatsApp Web al coordonatorului în dreapta.
-- **Acțiune:**
-  1. Pornim simularea. Main Stage urcă la ~112%, Golden Circle se înroșește și apar oamenii pe hartă (stratul *Oameni*).
-  2. **Pe telefonul voluntarului**, în grupul de WhatsApp: *„s-a rupt bariera din stânga la main stage, se împing oamenii”*.
-  3. În câteva secunde:
-     - pinul roșu cade pe hartă exact la Main Stage;
-     - botul răspunde în grup: „📋 #WA-1 … trimis cui se ocupă”;
-     - cel mai apropiat voluntar liber care poate căra primește în privat „Sarcină nouă… Răspunde «preiau»”.
-  4. Voluntarul răspunde „preiau”. Tichetul trece în lucru pe board-ul de la hack.alexmicu.site (arătăm 2 secunde).
-- **Voce:** „Nimeni nu instalează nimic: voluntarii rămân pe WhatsApp. Un model mic citește mesajul și înțelege că e o cerere, cât e de urgentă și unde. Pe cine trimite nu decide AI-ul, ci o regulă simplă: cine poate face treaba, cine e cel mai aproape, cine e liber. Dacă nu răspunde în 3 minute, taskul trece singur la următorul.”
-
-## Scena 6: „e gata” și asistentul, 2:20–2:40
+Este scena principală. Ecranul e împărțit: Cortex *Live* în stânga, WhatsApp Web al coordonatorului în dreapta.
 
 - **Acțiune:**
-  1. Voluntarul scrie „e gata”: tichetul se închide pe board, iar coordonatorul primește „✅ #WA-1 marcat gata”.
-  2. În Cortex, butonul *Asistent*: „Ce zone vor fi peste capacitate sâmbătă la 22 și ce fac?”. Răspunsul citează zonele și propune măsuri.
-- **Voce:** „Coordonatorul poate întreba sistemul în limbaj natural; răspunsurile vin din datele geamănului, nu din imaginație.”
+  1. „Rulează simularea” (saturday-headliner). Main Stage urcă la ~112% și oamenii apar pe hartă.
+  2. **Pe telefonul voluntarului**, în grup: *„s-a rupt bariera din stânga la main stage, se împing oamenii”*.
+  3. Pinul roșu cade pe Main Stage. Botul răspunde în grup cu #WA-1, iar cel mai apropiat voluntar potrivit primește taskul în privat.
+  4. Voluntarul: „preiau”, apoi „e gata”. Tichetul se închide.
+  5. **Funcția #1:** trecem pe stratul *Risc*. Main Stage are acum motivul „N tichete închise aici (risc ×1,x față de istoric)”: prognoza de risc s-a recalculat din ce s-a întâmplat pe teren.
+- **Voce:** „Voluntarii rămân pe WhatsApp. Un model mic înțelege cererea; pe cine trimite decide o regulă clară: cine poate, cine e aproape, cine e liber. Și fiecare tichet închis se întoarce în model: zonele unde terenul raportează mai mult decât istoricul devin mai riscante în prognoză, live.”
+- **Repetiție obligatorie:** factorul apare în motiv doar de la ×1,15 în sus. Închidem 2–3 tichete pe Main Stage înainte de filmare și verificăm că apare.
 
-## Scena 7: învățăm pentru anul viitor, 2:40–3:00
+## Scena 5: întrebi asistentul (#5 + #3), 2:00–2:30
 
-- **Pe ecran:** harta 3D (butonul *3D*), cu o rotire lentă peste festival noaptea și felinarele aprinse. Apoi un cadru cu tabul *Achiziții*, unde un factor de corecție s-a schimbat după tichetele de lipsă (`make -C models demo-learning`, rulat înainte).
-- **Voce:** „Fiecare tichet de lipsă din teren (nu mai e apă, nu mai sunt prelungitoare) se întoarce în model. Ediția următoare comandă corect din prima. Festival Cortex: festivalul, înainte să se întâmple.”
-- **Final:** logo-ul Cortex pe negru, plus echipa.
+- **Acțiune:** butonul *Asistent*, cu întrebarea „Ce se întâmplă sâmbătă dacă închidem poarta nord la 20:00?”.
+- **Ce răspunde** (testat pe server): rulează simularea de mulțime și spune că problema se mută, nu dispare:
+  - în fața porții nord ajung ~11.800 de oameni (231%);
+  - poarta camping urcă la 242%;
+  - la 21:00 sunt încă ~47.000 de oameni afară.
+  
+  Recomandarea lui: nu închide.
+- **Voce:** „Asistentul nu ghicește: consultă modelele (vânzări, achiziții, simularea de mulțime antrenată pe harta oficială) și starea live, și spune de unde are cifrele.”
+- **Atenție:** răspunsul durează 20–40 de secunde. În montaj tăiem așteptarea.
+
+## Scena 6: învățăm pentru anul viitor (#2), 2:30–3:00
+
+- **Pe ecran:** *Achiziții* → secțiunea „Învățat din teren”.
+- **Acțiune:**
+  1. Înainte de filmare rulăm `make -C models demo-learning URL=https://mountainthankyou.alexmicu.site/models --keep`. Comanda trimite tichete de tipul „s-au terminat prelungitoarele la food court 2, mai trebuie 120”.
+  2. În video arătăm lista: *Prelungitoare +x%*, *Cabluri de alimentare +y%*, cu „N tichete de lipsă”.
+  3. Arătăm graficul de sub listă: cheltuielile de urgență scad de la ~€108k la 0 în 4 ediții.
+  4. **După filmare** restaurăm corecțiile: rulăm scriptul fără `--keep` sau facem `PUT /learning` cu snapshotul salvat.
+- **Voce:** „Fiecare «s-a terminat X» din teren corectează necesarul ediției următoare. După câteva ediții, festivalul nu mai cumpără nimic de urgență. Festival Cortex: festivalul, înainte să se întâmple.”
+- **Final:** harta 3D, cu o rotire lentă noaptea, apoi logo-ul și echipa.
 
 ## Note pentru montaj
 
