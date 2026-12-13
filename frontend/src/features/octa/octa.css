@@ -509,3 +509,5 @@
 .o3d-ship-help { position: absolute; left: 50%; bottom: 62px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 140px); margin: 0; padding: 8px 14px; border-radius: 16px; text-align: center; background: rgb(5 5 5 / 0.82); border: 1px solid var(--rule-2); color: var(--ink-2); font-size: 13px; pointer-events: none; }
 .o3d-ship-help b { color: var(--ink); font-weight: 700; }
 .omap-tools .icon-btn.on { border-color: var(--accent); color: var(--accent); }
+
+.octa .olearn { width: 100%; border-radius: 8px; margin-top: 10px; background: #fff; }
