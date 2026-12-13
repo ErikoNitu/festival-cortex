@@ -15,7 +15,7 @@ PRESENCE = dict(zip(HOURS, [0.25, 0.38, 0.5, 0.62, 0.75, 0.88, 0.95, 1.0, 1.0, 0
 STAGE_SHARE = 0.31  # recalibrated for the official-map stage capacities (main-stage ~21.5k): headliner main-stage ~1.0 of capacity
 KIND_SHARE = {
     "food": 0.07, "bar": 0.006, "path": 0.03, "camping": 0.02, "vip": 0.01, "leisure": 0.02, "plaza": 0.02,
-    "beach": 0.03,
+    "beach": 0.008,  # official map: the beach strip is ~1.5k places, so ~75% at the evening peak (0.03 put it at 240%)
 }  # fmt: skip
 # parking and bus terminal: people only around arrival (<=15Z) and departure (>=23Z), by share of the day's total
 ARRIVAL_ONLY = {"parking": 0.03, "transport": 0.025}

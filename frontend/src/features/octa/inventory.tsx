@@ -1,6 +1,7 @@
 // Inventar: every asset on the map and every thing the models say to buy, as a searchable table of rows.
 import { Search } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState } from 'react'
+import { useOcta } from './store'
 import { twin, type InventoryResponse, type InventoryRow } from './api'
 import './inventory.css'
 import type { OctaRoute } from './route'
@@ -81,6 +82,10 @@ export function Inventory({ route, onHover, world }: { route: OctaRoute; onHover
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, limit])
+
+  // the facilities in the list appear on the map (map points only; procurement items have none)
+  useEffect(() => useOcta.setState({ shownAssets: (data?.rows ?? []).filter((r) => r.group === 'asset').map((r) => r.id) }), [data])
+  useEffect(() => () => useOcta.setState({ shownAssets: [] }), [])
 
   const f = data?.facets
   const active = !!(q || group || dept.length || kind || zone)

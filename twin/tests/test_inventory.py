@@ -20,6 +20,11 @@ def test_inventory_search_filter_sort():
         names = [x["name"] for x in r["rows"]]
         assert r["total"] > 0 and names == sorted(names, key=str.lower, reverse=True)
         assert all(x["group"] == "asset" and x["department"] == "d-sec" for x in r["rows"])
-        assert r["facets"]["kind"] == {"gate": r["total"]}
+        assert r["facets"]["kind"]["gate"] == r["total"] and r["facets"]["department"] == {"d-sec": r["total"]}
+
+        # picking a department keeps the other departments' counts (each facet ignores its own filter)
+        allr = c.get("/inventory").json()["facets"]["department"]
+        one = c.get("/inventory", params={"department": "d-sec"}).json()
+        assert one["facets"]["department"] == allr and one["total"] == allr["d-sec"]
 
         assert c.get("/inventory", params={"limit": 5, "sort": "cost_now_eur"}).json()["rows"][0]["id"] == "item:fences"

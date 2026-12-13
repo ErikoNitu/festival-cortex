@@ -40,6 +40,11 @@ def test_attendance_to_occupancy():
         assert 0.15 <= q["people"] / q["capacity"] <= 0.45, sid
     assert zones["zone:golden-circle"]["zone.forecast.occupancy"]["payload"]["people"] > 0
     assert zones["zone:parking"]["zone.forecast.occupancy"]["payload"]["people"] == 0  # arrival hours only
+    # baseline: only the headliner's stage may reach capacity; no other zone is overcrowded (beach was at 240%)
+    for zid, layers in zones.items():
+        q = layers["zone.forecast.occupancy"]["payload"]
+        if zid not in ("zone:main-stage", "zone:golden-circle"):
+            assert q["people"] <= q["capacity"], (zid, q["people"], q["capacity"])
     over, _, _ = _run("scn-test2", 1.2)  # +20% attendance goes clearly over capacity
     assert over["zone:main-stage"]["zone.forecast.occupancy"]["payload"]["people"] > 1.15 * p["capacity"]
 
