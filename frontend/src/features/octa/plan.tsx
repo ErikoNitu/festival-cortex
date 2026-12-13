@@ -328,12 +328,20 @@ function Scenarios({ route }: { route: OctaRoute }) {
                 </span>
                 <input type="range" min={30} max={100} step={5} value={pop} onChange={(e) => setPop(Number(e.target.value))} />
               </label>
-              <label className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <input type="checkbox" checked={headliner} onChange={(e) => setHeadliner(e.target.checked)} />
-                <span className="label" style={{ margin: 0 }}>
-                  Headliner Main Stage
+              <div className="field">
+                <span className="label" id="hl-l">
+                  Poziția pe afiș
                 </span>
-              </label>
+                <div className="seg" role="radiogroup" aria-labelledby="hl-l">
+                  <button type="button" role="radio" aria-checked={headliner} onClick={() => setHeadliner(true)}>
+                    Headliner (Main Stage)
+                  </button>
+                  <button type="button" role="radio" aria-checked={!headliner} onClick={() => setHeadliner(false)}>
+                    Restul afișului
+                  </button>
+                </div>
+                <p className="hint">Un headliner aduce public nou de 1,5 ori mai mult decât un artist de aceeași popularitate din restul afișului.</p>
+              </div>
             </>
           ) : (
             <>

@@ -45,6 +45,8 @@ interface State {
   toasts: { id: number; text: string; tone?: 'error' }[]
   /** incident id -> when it arrived over the WebSocket (not in a snapshot): its pin drops in */
   fresh: Record<string, number>
+  /** assets listed in the Inventar tab, drawn on the map */
+  shownAssets: string[]
 }
 
 export const useOcta = create<State>(() => ({
@@ -56,6 +58,7 @@ export const useOcta = create<State>(() => ({
   incidents: {},
   staffStatus: {},
   people: {},
+  shownAssets: [],
   messages: {},
   sim: { allowed: false, running: false },
   modelsUp: null,

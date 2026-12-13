@@ -191,6 +191,7 @@ function MapPane({
   const fresh = useOcta((s) => s.fresh)
   const staff = useOcta((s) => s.staffStatus)
   const who = useOcta((s) => s.people)
+  const shownAssets = useOcta((s) => s.shownAssets)
   const layers = useOcta((s) => s.layers)
   const live = route.mode === 'live'
   const points = layers.filter((l) => l.kind === 'points' && (live ? l.live : !l.live))
@@ -256,6 +257,10 @@ function MapPane({
   )
 
   const marks: Mark[] = live && on['incident.reported'] ? pinMarks(world, incidents, fresh) : []
+  if (!live && route.tab === 'inventar' && shownAssets.length) {
+    const want = new Set(shownAssets)
+    for (const a of world.assets) if (want.has(a.id)) marks.push({ id: a.id, at: a.at, look: 'square', size: 3, label: a.name })
+  }
   if (live && on['staff.status']) {
     let k = 0
     for (const [id, e] of Object.entries(staff)) {
